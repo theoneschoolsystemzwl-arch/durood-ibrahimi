@@ -411,7 +411,12 @@
 .wz-launch-ornament{color:#e6bc62;font-size:1.1rem;line-height:1;border-inline-start:1px solid #dcb56580;padding-inline-start:7px}
 
 /* Last completed recitation duration: seconds with millisecond precision. */
-.wz-hero-reader .wz-hero-dial .wz-tap-duration{display:flex;flex-direction:column;justify-content:center;align-items:center;flex:none;width:clamp(37px,13vw,55px);aspect-ratio:1;box-sizing:border-box;border:1px solid #b9ffe6;border-radius:50%;background:#004e40;color:#fff;gap:1px;line-height:1;direction:ltr;pointer-events:none}
-.wz-hero-reader .wz-hero-dial .wz-tap-duration bdi{font:750 clamp(.58rem,2.45vw,.78rem)/1.1 system-ui,sans-serif;font-variant-numeric:tabular-nums;max-width:100%;overflow-wrap:anywhere;text-align:center}
-.wz-hero-reader .wz-hero-dial .wz-tap-duration>span{font:600 .55rem/1 system-ui,sans-serif}
-.wz-hero-reader .wz-hero-dial.is-floating .wz-tap-duration{width:34px}
+.wz-hero-reader .wz-hero-dial .wz-tap-duration{display:flex;flex-direction:column;justify-content:center;align-items:center;flex:none;width:clamp(55.5px,19.5vw,82.5px);aspect-ratio:1;box-sizing:border-box;border:1px solid #b9ffe6;border-radius:50%;background:#004e40;color:#fff;gap:1px;line-height:1;direction:ltr;pointer-events:none}
+.wz-hero-reader .wz-hero-dial .wz-tap-duration bdi{font:750 clamp(.87rem,3.675vw,1.17rem)/1.1 system-ui,sans-serif;font-variant-numeric:tabular-nums;max-width:100%;overflow-wrap:anywhere;text-align:center}
+.wz-hero-reader .wz-hero-dial .wz-tap-duration>span{font:600 .825rem/1 system-ui,sans-serif}
+.wz-hero-reader .wz-hero-dial.is-floating .wz-tap-duration{width:51px}
+
+/* Keep the larger duration circle inside narrow and floating dials. */
+@media(max-width:360px){.wz-hero-reader .wz-hero-dial{gap:2px;padding:8px}.wz-hero-reader .wz-hero-dial .wz-dial-plus{font-size:2rem}}
+.wz-hero-reader .wz-hero-dial.is-floating .wz-tap-duration bdi{font-size:.77rem}
+.wz-hero-reader .wz-hero-dial.is-floating .wz-tap-duration>span{font-size:.65rem}

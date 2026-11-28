@@ -1762,7 +1762,7 @@ function draftStorageKey(){
  return auth.currentUser&&id?"durood-wazifa-draft-v2-"+auth.currentUser.uid+"-"+id:null;
 }
 function lastTapDurationText(ms){
- return Number.isFinite(ms)&&ms>0?(Math.round(ms)/1000).toFixed(3):"—";
+ return Number.isFinite(ms)&&ms>0?(Math.round(ms/100)/10).toFixed(1):"—";
 }
 function elapsedTime(){
  return Math.max(0,Math.floor(state.clockMs+(state.clockStart===null?0:performance.now()-state.clockStart)));
