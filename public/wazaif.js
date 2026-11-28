@@ -1,7 +1,7 @@
 // Authenticated Wazaif: one owner-controlled group task and private member tasks.
 // No personal task is ever stored in another member's browser or Firestore path.
 import {auth,db} from "./firebase-client.js";
-import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=reconnect-save-20261126-v6";
+import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=audit-safety-20261129-v1";
 import {readingDay,groupReadingDay,recordPersonalWazifa,recordGroupWazifaOnly} from "./wazaif-counter.js?v=share-pause-20261126-v1";
 import {collection,doc,onSnapshot,query,limit,serverTimestamp,setDoc,updateDoc,deleteDoc,runTransaction,getDocFromServer}
   from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
@@ -14,7 +14,7 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const builtinInstructionTexts=new Set(["ہر مرتبہ مکمل درودِ ابراہیمی پڑھنے کے بعد تسبیح کو ایک بار دبائیں۔","درودِ ابراہیمی کی مشترکہ روزانہ تلاوت","ہر مرتبہ مکمل وظیفہ پڑھ کر تسبیح کو ایک بار دبائیں۔","مقصد درج نہیں کیا گیا۔"]);
 function localizeBuiltin(value){return builtinInstructionTexts.has(value)?globalThis.duroodStaticLocale?.textFor(value)||value:value;}
 const fmt=n=>new Intl.NumberFormat("en").format(Math.max(0,Number(n)||0));
-const dayOk=s=>/^\d{4}-\d{2}-\d{2}$/.test(String(s||"")) && !Number.isNaN(Date.parse(s+"T12:00:00Z"));
+const dayOk=s=>typeof s==="string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s+"T12:00:00Z")) && new Date(s+"T12:00:00Z").toISOString().slice(0,10)===s;
 const spanDays=(a,b)=>dayOk(a)&&dayOk(b)&&b>=a?Math.floor((Date.parse(b+"T12:00:00Z")-Date.parse(a+"T12:00:00Z"))/86400000)+1:0;
 const addDays=(start,offset)=>dayOk(start)&&Number.isSafeInteger(offset)?
   new Date(Date.parse(start+"T12:00:00Z")+offset*86400000).toISOString().slice(0,10):"";
@@ -181,7 +181,7 @@ const state={
 };
 
 const wzSync=createDurableTasbihSync({
- prefix:"durood-wazaif-sync-v3",
+ prefix:"durood-wazaif-sync-v3",autoSaveMs:300000,
  getUid:()=>auth.currentUser?.uid,
  send:op=>op.taskId==="_group_"?
   recordGroupWazifaOnly(op.count,op.day,op.id):
@@ -201,10 +201,10 @@ function updateWzSyncStatus(){
  else if(error==="auth-required")why="اکاؤنٹ کی تصدیق درکار ہے۔";
  else if(error)why="Save ناکام: "+error;
  el.dataset.pending=String(pending>0);
- // Local journaling is invisible during ordinary reading; show only an active Save or a failure.
- el.hidden=!(busy||state.tapBusy||pending&&why);
+ // Distinguish locally durable counts from server-confirmed counts.
+ el.hidden=!(busy||state.tapBusy||pending);
  el.style.display=el.hidden?"none":"block";
- el.textContent=busy||state.tapBusy?"محفوظ کیا جا رہا ہے…":pending&&why?why+" • "+fmt(pending)+" گنتی باقی ہے؛ دوبارہ محفوظ کریں۔":"";
+ el.textContent=busy||state.tapBusy?"محفوظ کیا جا رہا ہے…":pending?((why?why+" • ":"")+fmt(pending)+" گنتی فون میں محفوظ؛ خودکار سنک باقی ہے۔"):"";
 }
 function resetWzSession(){
  state.tapQueue=0;state.lastTapAt=0;state.clockMs=0;state.clockStart=null;
@@ -1802,13 +1802,25 @@ function restoreDraft(){
   }
  }catch{}
  state.tapQueue=wzSync.pending(taskId);
- if(state.mode==="personal-reader"&&state.tapQueue&&!wzSync.pending(taskId,state.draftDay))state.draftDay=Object.keys(wzSync.byDay(taskId)).sort()[0]||readingDay();
+ if(state.mode==="personal-reader"&&canEnterDay(state.personal.find(w=>w.id===state.readerId),readingDay()))state.draftDay=readingDay();
+ else if(state.mode==="personal-reader"&&state.tapQueue&&!wzSync.pending(taskId,state.draftDay))state.draftDay=Object.keys(wzSync.byDay(taskId)).sort()[0]||readingDay();
 }
 function startClock(){
  state.clockStart=null;state.clockLastTap=null;state.clockMs=0;state.clockIntervals=0;state.tapGapMs=0;state.tapGapTotalMs=0;
  state.tapQueue=0;state.lastTapAt=0;state.tapMetaQueue=[];state.draftDay=readingDay();
 }
+function rollPersonalReadingDay(){
+ const today=readingDay(),previous=state.seenDay;
+ if(previous===today)return;
+ state.seenDay=today;
+ if(state.mode==="personal-reader"&&(!state.draftDay||state.draftDay===previous)){
+  state.draftDay=today;state.clockLastTap=null;state.clockIntervals=0;state.tapGapMs=0;state.tapGapTotalMs=0;
+  const picker=$("#wz-save-date");if(picker)picker.value=today;
+  const selected=$("#wz-selected-date");if(selected)selected.textContent=displayRecordDate(today);
+ }
+}
 function tap(){
+ rollPersonalReadingDay();
  if(state.skipDialClick){state.skipDialClick=false;return;}
  if(state.busy||state.tapBusy||!auth.currentUser||!["group-reader","personal-reader"].includes(state.mode))return;
  if(state.mode==="group-reader"&&window.duroodEnsureMemberDailyGoal?.()===false)return;
@@ -1885,9 +1897,8 @@ function tick(){
  if(clock)clock.textContent=compactTasbihClock(value);
  const tapDuration=$("#wz-last-tap-duration");
  if(tapDuration){const text=lastTapDurationText(state.tapGapMs);if(tapDuration.textContent!==text)tapDuration.textContent=text;}
- // Calculate live pace as elapsed session time divided by completed taps.
- // The first tap starts the session, so both time and projection update continuously.
- const seconds=state.tapQueue>0?value/(1000*state.tapQueue):0;
+ // Pace uses completed intervals, independent of pending/server-confirmed counts.
+ const seconds=state.clockIntervals>0?state.tapGapTotalMs/(1000*state.clockIntervals):0;
  const pace=n=>Number.isFinite(n)&&n>0?n.toLocaleString("en",{minimumFractionDigits:1,maximumFractionDigits:1}):"—";
  const perZikr=seconds>0?pace(seconds):"—";
  const perMinute=seconds>0?pace(60/seconds):"—";
@@ -1900,13 +1911,7 @@ function tick(){
   state.seenGroupDay=groupReadingDay();
   if(state.mode==="group-reader"){state.draftDay=groupReadingDay();refreshHeroReader();}
  }
- if(state.seenDay!==readingDay()){
-  state.seenDay=readingDay();
-  if(!state.tapQueue&&state.mode==="personal-reader"){
-   state.draftDay=readingDay();const picker=$("#wz-save-date");if(picker)picker.value=state.draftDay;
-   const selected=$("#wz-selected-date");if(selected)selected.textContent=displayRecordDate(state.draftDay);
-  }
- }
+ rollPersonalReadingDay();
 }
 setInterval(tick,125);
 let longHoldTimer=null;
@@ -2254,6 +2259,7 @@ document.addEventListener("click",event=>{
  }
  if(action==="tap"){if(!consumeFeedbackClick(event,action))return tap();return;}
  if(action==="delete-personal"&&id){
+   if(wzSync.pending(id)){setError("پہلے فون میں محفوظ گنتی Firebase پر منتقل کریں؛ وظیفہ ابھی حذف نہیں ہو سکتا۔");return;}
    if(!window.confirm("یہ ذاتی وظیفہ حذف کریں؟ اس کا ذاتی ریکارڈ بھی ختم ہوگا۔"))return;
    deleteDoc(doc(db,"memberWazaif",auth.currentUser.uid,"items",id)).then(back).catch(setError);return;
  }

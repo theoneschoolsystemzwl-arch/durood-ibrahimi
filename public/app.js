@@ -1,6 +1,6 @@
 import {prepareApproval,requestOwnerApproval,approveRecovery,checkRecoveryCode,redeemRecoveryCode} from "./member-recovery.js";
 import {auth,db} from "./firebase-client.js";
-import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=reconnect-save-20261126-v6";
+import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=audit-safety-20261129-v1";
 import {globalDay} from "./global-clock.js";
 import {createOfflineSession} from "./offline-session.js";
 import "./password-change.js";
@@ -626,7 +626,7 @@ async function addRecitations(amount,tasbih=false){
   finally{updateBusy(false);}
 }
 const fallbackTasbih=createDurableTasbihSync({
- prefix:"durood-classic-counts-v3",getUid:()=>auth.currentUser?.uid,
+ prefix:"durood-classic-counts-v3",autoSaveMs:300000,getUid:()=>auth.currentUser?.uid,
  send:op=>readingsSpark(op.count,op.day,true,true,op.id),
  onChange:({pending,busy})=>{const n=$("#fallback-tasbih-count");if(n)n.textContent=number.format(pending);const b=$("#fallback-tasbih-save");if(b)b.disabled=busy||!pending;}
 });
@@ -634,7 +634,7 @@ function fallbackTap(count){
  const uid=auth.currentUser?.uid;if(!uid||appState.busy||fallbackTasbih.status().busy)return;
  fallbackTasbih.start(uid);
  if(fallbackTasbih.enqueue({taskId:"_durood_",day:globalDay(),count,source:"tasbih"}))
-   message("#reading-message","گنتی فون میں محفوظ ہے؛ Firebase کے لیے Save دبائیں۔",true);
+   message("#reading-message","گنتی فون میں محفوظ ہے؛ خودکار سنک باقی ہے۔",true);
  else message("#reading-message","فون میں گنتی محفوظ نہیں ہو سکی۔");
 }
 $("#add-one").addEventListener("click",()=>fallbackTap(1));

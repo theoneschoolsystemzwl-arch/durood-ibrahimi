@@ -2,13 +2,17 @@
 // Every accepted tap is written to its own immutable localStorage record BEFORE the UI increments.
 // Distinct records avoid lost updates when two tabs share the same browser storage.
 // Firebase transactions use that record's stable id as a sync receipt to prevent double counting.
-export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{}}){
+export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},autoSaveMs=0}){
  let ownerUid=null,busy=false,timer=null,timerDue=0,lastError="",retryAfter=0,quotaFailures=0,reconnectRequested=false,recovery=false;
  // A page owns its mutable draft under a browser-wide Web Lock. A different
  // page may recover it only after that lock is released. Without Web Locks,
  // preserve the original immutable per-tap journal rather than risk data.
  const pageId=crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
  const lockName=id=>prefix+"-draft-"+id;
+ let idleTimer=null;
+ function clearIdle(){if(idleTimer!==null)clearTimeout(idleTimer);idleTimer=null;}
+ function requestAutoSave(){if(!autoSaveMs||!ownerUid||getUid()!==ownerUid)return;clearIdle();if(!pending())return;recovery=true;schedule(0);}
+ function armIdle(){if(!autoSaveMs)return;clearIdle();idleTimer=setTimeout(()=>{idleTimer=null;requestAutoSave();},autoSaveMs);}
  let draftLease=false,draftId=null,releaseLease=null,leaseRequested=false;
  function acquireLease(){
   if(leaseRequested||!navigator.locks?.request)return;
@@ -106,7 +110,7 @@ export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{}}){
  function start(uid){
   if(!uid||ownerUid===uid)return;
   try{sealOwnDraft();}catch{}
-  clearTimeout(timer);timer=null;timerDue=0;
+  clearIdle();clearTimeout(timer);timer=null;timerDue=0;
   ownerUid=uid;lastError="";retryAfter=0;quotaFailures=0;draftId=null;reconnectRequested=false;
   migrateLegacy(uid);
   // An online reload has no online event. Resume the original dated journal
@@ -141,7 +145,7 @@ export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{}}){
    notify();return false;
   }
   if(Date.now()>=retryAfter)lastError="";
-  notify();return true;
+  armIdle();notify();return true;
  }
 
  function sealOwnDraft(uid=ownerUid){
@@ -238,10 +242,10 @@ export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{}}){
    if(uid===ownerUid&&reconnectRequested){reconnectRequested=false;await resumeOnReconnect();}
   }
  }
- function stop(){try{sealOwnDraft();}catch{}clearTimeout(timer);timer=null;timerDue=0;ownerUid=null;reconnectRequested=false;recovery=false;lastError="";retryAfter=0;quotaFailures=0;notify();}
- window.addEventListener("pagehide",()=>{try{sealOwnDraft();}catch{}finally{draftLease=false;releaseLease?.();}});
+ function stop(){try{sealOwnDraft();}catch{}clearIdle();clearTimeout(timer);timer=null;timerDue=0;ownerUid=null;reconnectRequested=false;recovery=false;lastError="";retryAfter=0;quotaFailures=0;notify();}
+ window.addEventListener("pagehide",()=>{try{sealOwnDraft();}catch{}finally{draftLease=false;releaseLease?.();}requestAutoSave();});
  window.addEventListener("pageshow",()=>{acquireLease();schedule(0);});
- document.addEventListener("visibilitychange",()=>{if(document.hidden){try{sealOwnDraft();}catch{}}});
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){try{sealOwnDraft();}catch{}requestAutoSave();}});
  window.addEventListener("offline",()=>{clearTimeout(timer);timer=null;timerDue=0;if(ownerUid&&pending()>0){recovery=true;lastError="offline";}notify();});
  window.addEventListener("online",()=>resumeOnReconnect());
  window.addEventListener("storage",event=>{

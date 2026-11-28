@@ -6021,11 +6021,11 @@ document.addEventListener('keydown',event => {
 
 <script type="module">
 import "./profile-contacts.js";
-import "./wazaif.js?release=last-tap-duration-20261129-v2";
+import "./wazaif.js?release=audit-safety-20261129-v1";
 import {qazaReadSpark,qazaSaveSpark} from "./qaza-firebase.js?v=qaza-audit-1";
 import "./owner-recovery.js";
 import {auth,db} from "./firebase-client.js";
-import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=reconnect-save-20261126-v6";
+import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=audit-safety-20261129-v1";
 import {loadMemberProfile,claimDeviceSession,watchDeviceSession,signOut,onAuthStateChanged,sessionId} from "./member-auth.js?release=latest-device-v1";
 import {globalDay,globalNow,globalDayEnd,globalWeekStart,syncGlobalClock} from "./global-clock.js";
 import {localReadingDate,readingsSpark,invitationSpark,memberActiveSpark,memberDeleteSpark,classifyLegacyMemberSpark,profileNameSpark,prayerSaveSpark,prayerMonthSpark,prayerHistorySpark,groupMessagesSpark,sendGroupMessageSpark,resetMemberSessionSpark} from "./spark-data.js?release=last-tap-duration-20261129-v1";
@@ -6274,7 +6274,7 @@ window.duroodRefreshGroupHistory=async function(){
  }
 };
 const tasbihSync=createDurableTasbihSync({
- prefix:"durood-classic-counts-v3",
+ prefix:"durood-classic-counts-v3",autoSaveMs:300000,
  getUid:()=>auth.currentUser?.uid,
  send:op=>readingsSpark(op.count,op.day,true,true,op.id),
  onChange:()=>{

@@ -16,7 +16,7 @@ function storage(){
   removeItem(k){values.delete(k);}
  };
 }
-function client(store,send,locks=null){
+function client(store,send,locks=null,autoSaveMs=0){
  const navigator={onLine:true,...(locks?{locks}:{})};
  const timers=[],events={};
  const context=vm.createContext({
@@ -26,7 +26,7 @@ function client(store,send,locks=null){
   window:{addEventListener(name,fn){events[name]=fn;}},document:{hidden:false,addEventListener(name,fn){events[name]=fn;}}
  });
  vm.runInContext(source+"\nthis.createSync=createDurableTasbihSync;",context);
- const sync=context.createSync({prefix,getUid:()=>uid,send});
+ const sync=context.createSync({prefix,getUid:()=>uid,send,autoSaveMs});
  sync.start(uid);
  return {sync,navigator,timers,events};
 }
@@ -37,6 +37,10 @@ const tap={taskId:"WAZIFA00123",day,source:"tasbih",count:1,durationMs:0,interva
   assert.match(op.id,/^[a-f0-9]{32}$/);
   if(!receipts.has(op.id)){receipts.add(op.id);backend.total+=op.count;}
  };
+ // Opt-in five-minute auto-save keeps taps local until idle, then schedules replay.
+ const auto=client(storage(),async()=>{},null,300000);
+ assert(auto.sync.enqueue(tap));assert.equal(auto.sync.pending(),1);assert.equal(auto.timers.length,1);
+ auto.timers[0]();assert.equal(auto.timers.length,2);await auto.sync.flush();assert.equal(auto.sync.pending(),0);auto.sync.stop();
  // Ordinary online taps stay local; restored journals auto-submit after startup.
  const draftStore=storage(), draft=client(draftStore,send);
  assert(draft.sync.enqueue(tap));

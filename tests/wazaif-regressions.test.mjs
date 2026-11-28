@@ -741,3 +741,17 @@ console.log("Wazifa regression checks passed (numbering, fixed continuation, dat
  assert(source.indexOf('state.tapGapMs=gap;')>source.indexOf('if(!wzSync.enqueue({taskId:state.mode'));
  assert(source.includes('id="wz-last-tap-duration"')&&source.includes('lastTapDurationText(state.tapGapMs)'));
 }
+
+// Audit: strict dates, timer independent of sync, midnight rollover retains old dated journal.
+{
+ const source=fs.readFileSync("public/wazaif.js","utf8");
+ const a=source.indexOf("const dayOk="),b=source.indexOf("const spanDays=",a);
+ const ctx=vm.createContext({Date,Number});vm.runInContext(source.slice(a,b),ctx);
+ const valid=vm.runInContext("dayOk",ctx);
+ assert.equal(valid("2026-02-30"),false);assert.equal(valid("2028-02-29"),true);
+ assert(source.includes("state.tapGapTotalMs/(1000*state.clockIntervals)"));
+ const start=source.indexOf("function rollPersonalReadingDay("),end=source.indexOf("function tap(",start);
+ const clock=vm.createContext({readingDay:()=>"2026-11-30",state:{seenDay:"2026-11-29",mode:"personal-reader",draftDay:"2026-11-29",tapQueue:17},$:()=>null});
+ vm.runInContext(source.slice(start,end)+"\nrollPersonalReadingDay()",clock);
+ assert.equal(clock.state.draftDay,"2026-11-30");assert.equal(clock.state.tapQueue,17);
+}
