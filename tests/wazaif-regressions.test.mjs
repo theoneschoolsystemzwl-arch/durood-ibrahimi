@@ -712,7 +712,7 @@ console.log("Wazifa regression checks passed (numbering, fixed continuation, dat
 // Offline attendance is journaled before any network write, survives a new workspace, and
 // preserves individual prayer statuses rather than replacing the whole day.
 {
- const source=fs.readFileSync("public/offline-session.js","utf8").replace(/^import[^\n]*\n/g,"").replace("export function","function");
+ const source=fs.readFileSync("public/offline-session.js","utf8").replace(/^import[^\n]*\n/gm,"").replace("export function","function");
  const values=new Map(),localStorage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v)};
  const navigator={onLine:false},auth={currentUser:{uid:"test-user"}},window={addEventListener(){}};
  const writes=[];let verified=true;
