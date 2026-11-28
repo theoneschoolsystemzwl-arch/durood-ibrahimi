@@ -1312,6 +1312,7 @@ function readerMarkup(group){
  '<strong id="wz-dial-number">'+fmt(state.tapQueue)+'</strong>'+
  '<span class="wz-dial-clock"><span>سیشن کا وقت <bdi id="wz-clock" dir="ltr">0.0</bdi></span></span>'+
  '<span class="wz-dial-plus" aria-hidden="true">+</span><span class="wz-dial-invite">پڑھیں یا تسبیح کریں</span>'+
+ '<span class="wz-tap-duration" title="ایک تسبیح کا دورانیہ"><bdi id="wz-last-tap-duration" dir="ltr">'+lastTapDurationText(state.tapGapMs)+'</bdi><span>sec</span></span>'+
  '</button></section>'+
   (group?'<button type="button" class="wz-button" data-group-daily-goal>روزانہ ہدف مقرر کریں</button>':"")+
   '<h3 class="wz-record-title">روزانہ محفوظ ریکارڈ</h3>'+
@@ -1760,6 +1761,9 @@ function draftStorageKey(){
  const id=state.mode==="group-reader"?"_group_":state.readerId;
  return auth.currentUser&&id?"durood-wazifa-draft-v2-"+auth.currentUser.uid+"-"+id:null;
 }
+function lastTapDurationText(ms){
+ return Number.isFinite(ms)&&ms>0?(Math.round(ms)/1000).toFixed(3):"—";
+}
 function elapsedTime(){
  return Math.max(0,Math.floor(state.clockMs+(state.clockStart===null?0:performance.now()-state.clockStart)));
 }
@@ -1818,10 +1822,7 @@ function tap(){
  // Only suppress events closer than 50 ms; no minimum touch/hold duration.
  if(state.clockLastTap!==null&&pressedAt-state.clockLastTap<50)return false;
  if(state.clockStart===null)state.clockStart=pressedAt;
- if(state.clockLastTap!==null){
-   const gap=pressedAt-state.clockLastTap;
-   if(gap>0){state.tapGapMs=gap;state.tapGapTotalMs+=gap;state.clockIntervals++;}
- }
+ const gap=state.clockLastTap===null?0:pressedAt-state.clockLastTap;
  const today=state.mode==="group-reader"?groupReadingDay():readingDay();
  const day=state.mode==="group-reader"?today:state.draftDay||today,isToday=day===today;
  const durationMs=isToday&&state.clockLastTap!==null?
@@ -1831,6 +1832,9 @@ function tap(){
    durationMs,intervals:isToday?1:0})){
   setError("فون کی اسٹوریج میں محفوظ نہیں ہو سکا؛ گنتی نہیں بڑھائی گئی۔");return;
  }
+ // Display only the interval between two successfully recorded taps.
+ state.tapGapMs=gap;
+ if(gap>0){state.tapGapTotalMs+=gap;state.clockIntervals++;}
  state.clockLastTap=pressedAt;
  state.tapQueue=wzSync.pending(state.mode==="group-reader"?"_group_":state.readerId);state.lastTapAt=Date.now();
  // Trigger the motor on the confirmed tap, before rendering or sound.
@@ -1879,6 +1883,8 @@ function tick(){
  const value=elapsedTime();
  const clock=$("#wz-clock");
  if(clock)clock.textContent=compactTasbihClock(value);
+ const tapDuration=$("#wz-last-tap-duration");
+ if(tapDuration){const text=lastTapDurationText(state.tapGapMs);if(tapDuration.textContent!==text)tapDuration.textContent=text;}
  // Calculate live pace as elapsed session time divided by completed taps.
  // The first tap starts the session, so both time and projection update continuously.
  const seconds=state.tapQueue>0?value/(1000*state.tapQueue):0;

@@ -729,3 +729,15 @@ console.log("Wazifa regression checks passed (numbering, fixed continuation, dat
  assert.equal(window.duroodQueuePrayer("other-user","2026-11-28",{fajr:"solo"}),false);
  console.log("Offline attendance persistence, verified replay and account isolation passed.");
 }
+
+// Last tap interval is not session average; seconds always show three decimals.
+{
+ const source=fs.readFileSync("public/wazaif.js","utf8");
+ const a=source.indexOf("function lastTapDurationText("),b=source.indexOf("function elapsedTime(",a);
+ assert(a>=0&&b>a);
+ const ctx=vm.createContext({});vm.runInContext(source.slice(a,b),ctx);
+ const duration=vm.runInContext("lastTapDurationText",ctx);
+ assert.equal(duration(0),"—");assert.equal(duration(1234),"1.234");assert.equal(duration(2500),"2.500");assert.equal(duration(75),"0.075");assert.equal(duration(NaN),"—");
+ assert(source.indexOf('state.tapGapMs=gap;')>source.indexOf('if(!wzSync.enqueue({taskId:state.mode'));
+ assert(source.includes('id="wz-last-tap-duration"')&&source.includes('lastTapDurationText(state.tapGapMs)'));
+}
