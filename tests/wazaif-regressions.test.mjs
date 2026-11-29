@@ -751,7 +751,8 @@ console.log("Wazifa regression checks passed (numbering, fixed continuation, dat
  assert.equal(valid("2026-02-30"),false);assert.equal(valid("2028-02-29"),true);
  assert(source.includes("state.tapGapTotalMs/(1000*state.clockIntervals)"));
  const start=source.indexOf("function rollPersonalReadingDay("),end=source.indexOf("function tap(",start);
- const clock=vm.createContext({readingDay:()=>"2026-11-30",state:{seenDay:"2026-11-29",mode:"personal-reader",draftDay:"2026-11-29",tapQueue:17},$:()=>null});
+ let refreshed=0;
+ const clock=vm.createContext({readingDay:()=>"2026-11-30",state:{seenDay:"2026-11-29",mode:"personal-reader",draftDay:"2026-11-29",tapQueue:17},$:()=>null,refreshHeroReader:()=>{refreshed++;}});
  vm.runInContext(source.slice(start,end)+"\nrollPersonalReadingDay()",clock);
- assert.equal(clock.state.draftDay,"2026-11-30");assert.equal(clock.state.tapQueue,17);
+ assert.equal(clock.state.draftDay,"2026-11-30");assert.equal(clock.state.tapQueue,17);assert.equal(refreshed,1,"midnight refreshes the daily progress line");
 }
