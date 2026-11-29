@@ -1640,6 +1640,58 @@ recovery-notices[hidden]{display:none!important}
 .qibla-live .qibla-live-controls{display:flex;justify-content:center;margin:6px 0}
 .qibla-live .qibla-live-controls button{min-height:40px}
 </style>
+<style id="prayer-settings-readable-contrast">
+/* Keep settings cards readable without changing prayer attendance or compass. */
+:root[data-theme] body .prayer-timing .prayer-details {
+  --prayer-settings-bg:var(--ui-surface);
+  --prayer-settings-ink:var(--ui-ink);
+  --prayer-settings-muted:var(--ui-muted);
+  --prayer-settings-good:var(--ui-good);
+  --prayer-settings-bad:var(--ui-bad);
+  --prayer-settings-border:var(--ui-line);
+  background:var(--prayer-settings-bg)!important;
+  color:var(--prayer-settings-ink)!important;
+  border-color:var(--prayer-settings-border)!important;
+}
+/* Preserve the existing light settings cards in the green theme. */
+:root[data-theme=emerald] body .prayer-timing .prayer-details {
+  --prayer-settings-bg:#f7fbf8;
+  --prayer-settings-ink:#143c31;
+  --prayer-settings-muted:#34594b;
+  --prayer-settings-good:#12683c;
+  --prayer-settings-bad:#9e263b;
+  --prayer-settings-border:#9ebfb1;
+}
+:root[data-theme] body .prayer-timing .prayer-details :is(summary,label,.field,legend,h1,h2,h3,h4,strong) {
+  color:var(--prayer-settings-ink)!important;
+  -webkit-text-fill-color:var(--prayer-settings-ink)!important;
+  text-shadow:none!important;
+}
+:root[data-theme] body .prayer-timing .prayer-details :is(.prayer-note,.muted,.field-help,small) {
+  color:var(--prayer-settings-muted)!important;
+  -webkit-text-fill-color:var(--prayer-settings-muted)!important;
+  opacity:1!important;
+  text-shadow:none!important;
+}
+:root[data-theme] body .prayer-timing .prayer-details .feedback:not(:empty) {
+  color:var(--prayer-settings-bad)!important;
+  -webkit-text-fill-color:var(--prayer-settings-bad)!important;
+  background:transparent!important;
+  opacity:1!important;
+  text-shadow:none!important;
+}
+:root[data-theme] body .prayer-timing .prayer-details .feedback.ok {
+  color:var(--prayer-settings-good)!important;
+  -webkit-text-fill-color:var(--prayer-settings-good)!important;
+}
+:root[data-theme] body .prayer-timing .prayer-details .prayer-checks {
+  border-color:var(--prayer-settings-border)!important;
+  background:transparent!important;
+}
+:root[data-theme] body .prayer-timing .prayer-details summary:focus-visible {
+  outline-color:var(--prayer-settings-ink)!important;
+}
+</style>
 </head>
 <body>
 <div id="app"></div>
