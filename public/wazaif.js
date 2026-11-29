@@ -3,7 +3,7 @@
 import {auth,db} from "./firebase-client.js";
 import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=audit-safety-20261129-v1";
 import {readingDay,groupReadingDay,recordPersonalWazifa,recordGroupWazifaOnly} from "./wazaif-counter.js?v=wazifa-entry-log-20261129-v1";
-import {collection,doc,onSnapshot,query,limit,serverTimestamp,setDoc,updateDoc,deleteDoc,runTransaction,getDocFromServer,getDocsFromServer,where,startAfter}
+import {collection,doc,onSnapshot,query,limit,serverTimestamp,setDoc,updateDoc,deleteDoc,runTransaction,getDocFromServer,getDocsFromServer,where,startAfter,orderBy}
   from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import {wazifaSerial,validMemberSerial,assignLegacyWazifaSerial,createPersonalWazifaWithSerial,
   sharePersonalWazifa,acceptSharedWazifa,discardSharedWazifa,inboxCollection}
@@ -426,7 +426,7 @@ function setMember(profile){
   if(!profile?.uid)return;
   if(state.profile?.uid===profile.uid){state.profile=profile;return;}
   stop();
-  logBook={task:"_group_",day:"",key:"",events:[],busy:false,complete:false,error:false};
+  logBook={task:"_all_",day:"",key:"",events:[],busy:false,complete:false,error:false};
   state.profile=profile;state.noticeDismissed=false;state.noticeManual=false;state.noticeAutoOpen=false;wzSync.start(profile.uid);state.group=null;state.groupExists=false;state.groupStats=null;
   state.yearStats=null;state.groupMember=null;state.groupDays={};state.groupDaysReady=false;state.personal=[];state.inbox=[];state.shareFor=null;state.shareNotice="";state.mode="list";state.error="";
   state.bootstrapTried=false;state.tapQueue=0;state.lastTapAt=0;state.tapMetaQueue=[];state.historyDay=null;state.continueFor=null;state.continueEdit=false;state.tapBusy=false;state.historyLimit=60;state.draftDay=null;
@@ -1034,7 +1034,7 @@ function wazifaCalendarMarkup(record){
   '<button type="button" class="wz-cal-arrow" data-wazifa-action="calendar-next" aria-label="اگلا مہینہ">›</button></div>'+
   '<div class="wz-cal-grid wz-cal-weekdays">'+["اتوار","پیر","منگل","بدھ","جمعرات","جمعہ","ہفتہ"].map(x=>'<span>'+x+'</span>').join("")+'</div>'+
   '<div class="wz-cal-grid">'+cells+'</div>'+
-  '<label class="wz-cal-native-label">یا تاریخ منتخب کریں <input id="wz-cal-native-date" type="date" min="'+esc(record.startDate)+'" max="'+readingDay()+'" value="'+esc(selected)+'"></label>'+
+  '<label class="wz-cal-native-label">یا تاریخ منتخب کریں <input id="wz-cal-native-date" type="date" min="'+esc(record.startDate)+'" max="'+(all?groupReadingDay():readingDay())+'" value="'+esc(selected)+'"></label>'+
   '<p class="wz-cal-note">آج کی تسبیح سبز، پچھلی منتخب تاریخ کی تسبیح پیلے دستی شمار میں محفوظ ہوگی۔</p>'+
   '<button type="button" class="wz-button" data-wazifa-action="calendar-close">منسوخ</button></div>';
 }
@@ -1483,28 +1483,34 @@ function syncContinuationForm(changed=""){
 }
 
 
-let logBook={task:"_group_",day:"",key:"",events:[],busy:false,complete:false,error:false};
+let logBook={task:"_all_",day:"",key:"",events:[],busy:false,complete:false,error:false};
 function logText(en,ur,id){
  const lang=document.documentElement.lang;
  return lang==="ur"?ur:lang==="id"?id:en;
 }
 function renderLog(root){
- const t=logText, group=logBook.task==="_group_";
+ const t=logText, all=logBook.task==="_all_", group=logBook.task==="_group_";
  const task=group?currentGroup():state.personal.find(row=>row.id===logBook.task);
  const ledger=group?state.groupDays:task?.dailyLedger||{};
  const days=Object.keys(ledger).filter(dayOk).sort().reverse();
- if(!logBook.day)logBook.day=days[0]||readingDay();
+ if(!logBook.day)logBook.day=all?groupReadingDay():days[0]||readingDay();
  const day=logBook.day;
  const option=(value,label,selected)=>'<option value="'+esc(value)+'"'+(selected?' selected':'')+'>'+esc(label)+'</option>';
- const choices=option("_group_",t("Group wazifa","گروپ وظیفہ","Wazifa grup")+" · "+currentGroup().title,group)+
+ const choices=option("_all_",t("All wazaif · full day","تمام وظائف · پورا دن","Semua wazifa · sehari penuh"),all)+option("_group_",t("Group wazifa","گروپ وظیفہ","Wazifa grup")+" · "+currentGroup().title,group)+
    personalList().map(row=>option(row.id,wazifaSerial(row)+" · "+row.title,row.id===logBook.task)).join("");
  const stamp=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Karachi",day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
  const rows=logBook.events.slice().sort((a,b)=>b.createdAt.seconds-a.createdAt.seconds||b.createdAt.nanoseconds-a.createdAt.nanoseconds);
+ const names=new Map(personalList().map(row=>[row.id,wazifaSerial(row)+" · "+row.title]));
+ const groupLabel=t("Group","گروپ","Grup")+" · "+currentGroup().title;
+ function nameOf(id){
+   if(id==="_group_"||id==="_durood_")return groupLabel;
+   return names.get(id)||t("Archived wazifa","سابقہ وظیفہ","Wazifa arsip")+" · "+id;
+ }
  const body=rows.map(row=>{
    const method=row.inputMethod||row.source;
    const source=method==="manual"?t("Manual","دستی","Manual"):t("Tasbih","تسبیح","Tasbih");
    const amount=row.delta??row.amount;
-   return '<tr><td dir="ltr">'+esc(stamp.format(row.createdAt.toDate()))+'</td><td>'+esc(source)+'</td><td dir="ltr">'+(amount<0?'−':row.delta>0?'+':'')+fmt(Math.abs(amount))+'</td></tr>';
+   return '<tr><td dir="ltr">'+esc(stamp.format(row.createdAt.toDate()))+'</td>'+(all?'<td>'+esc(nameOf(row.taskId))+'<br><small dir="ltr">'+esc(row.day)+'</small></td>':'')+'<td>'+esc(source)+'</td><td dir="ltr">'+(amount<0?'−':row.delta>0?'+':'')+fmt(Math.abs(amount))+'</td></tr>';
  }).join("");
  const key=JSON.stringify([state.profile.uid,logBook.task,day]);
  const hasDay=Object.hasOwn(ledger,day);
@@ -1514,18 +1520,32 @@ function renderLog(root){
    if(Number.isFinite(e.manualCount))summary+=" · "+t("Manual","دستی","Manual")+" "+fmt(e.manualCount);
    if(Number.isFinite(e.tasbihCount))summary+=" · "+t("Tasbih","تسبیح","Tasbih")+" "+fmt(e.tasbihCount);
  }
+ let breakdown="";
+ if(all&&logBook.complete&&rows.length){
+   const totals=new Map();
+   for(const row of rows){
+     const id=row.taskId==="_durood_"?"_group_":row.taskId;
+     const line=totals.get(id)||{entries:0,net:0,unsigned:0};
+     line.entries++;
+     if(row.source==="manual"&&row.delta==null)line.unsigned+=row.amount;
+     else line.net+=row.delta??row.amount;
+     totals.set(id,line);
+   }
+   breakdown='<table style="width:100%"><thead><tr><th>'+t("Wazifa","وظیفہ","Wazifa")+'</th><th>'+t("Entries","انٹریاں","Entri")+'</th><th>'+t("Confirmed change","معلوم تبدیلی","Perubahan pasti")+'</th><th>'+t("Amount with unknown sign","اضافہ یا کمی نامعلوم","Jumlah tanpa tanda")+'</th></tr></thead><tbody>'+
+     Array.from(totals,([id,line])=>'<tr><td>'+esc(nameOf(id))+'</td><td>'+line.entries+'</td><td dir="ltr">'+(line.net>0?'+':'')+line.net+'</td><td>'+line.unsigned+'</td></tr>').join("")+'</tbody></table>';
+ }
  const dateList=days.map(d=>option(d,d+" · "+fmt(ledger[d].count),d===day)).join("");
  root.innerHTML='<h1>'+t("Log","لاگ","Riwayat")+'</h1><div style="display:flex;justify-content:flex-start;direction:ltr;flex-wrap:wrap;gap:.5rem">'+
   '<select class="wz-button" id="wz-log-task" dir="auto" aria-label="'+t("Wazifa","وظیفہ","Wazifa")+'">'+choices+'</select>'+
-  '<input type="date" class="wz-button" id="wz-log-day" aria-label="'+t("Ledger date","کھاتے کی تاریخ","Tanggal catatan")+'" value="'+esc(day)+'" max="'+readingDay()+'">'+
+  '<input type="date" class="wz-button" id="wz-log-day" aria-label="'+(all?t("Date saved (Pakistan)","محفوظ ہونے کی تاریخ (پاکستان)","Tanggal simpan (Pakistan)"):t("Ledger date","کھاتے کی تاریخ","Tanggal catatan"))+'" value="'+esc(day)+'" max="'+readingDay()+'">'+
   (days.length?'<select class="wz-button" id="wz-log-history" aria-label="'+t("Saved dates","محفوظ تاریخیں","Tanggal tersimpan")+'"><option value="">'+t("Saved dates","محفوظ تاریخیں","Tanggal tersimpan")+'</option>'+dateList+'</select>':'')+'</div>'+
-  '<h2><bdi>'+esc(day)+'</bdi> · '+t("Ledger","کھاتہ","Catatan")+'</h2><p>'+esc(summary)+'</p>'+
-  '<table style="width:100%;font-variant-numeric:tabular-nums"><thead><tr><th>'+t("Saved at (PKT)","محفوظ ہونے کا وقت (پاکستان)","Disimpan (PKT)")+'</th><th>'+t("Source","ذریعہ","Sumber")+'</th><th>'+t("Count","تعداد","Jumlah")+'</th></tr></thead><tbody>'+body+'</tbody></table>'+
+  '<h2><bdi>'+esc(day)+'</bdi> · '+(all?t("Full day (PKT)","پورا دن (پاکستانی وقت)","Sehari penuh (PKT)"):t("Ledger","کھاتہ","Catatan"))+'</h2><p>'+esc(summary)+'</p>'+breakdown+
+  '<table style="width:100%;font-variant-numeric:tabular-nums"><thead><tr><th>'+t("Saved at (PKT)","محفوظ ہونے کا وقت (پاکستان)","Disimpan (PKT)")+'</th>'+(all?'<th>'+t("Wazifa / ledger date","وظیفہ / کھاتے کی تاریخ","Wazifa / tanggal catatan")+'</th>':'')+'<th>'+t("Source","ذریعہ","Sumber")+'</th><th>'+t("Count","تعداد","Jumlah")+'</th></tr></thead><tbody>'+body+'</tbody></table>'+
   '<p role="status">'+(logBook.error?t("Could not load receipts.","رسیدیں لوڈ نہیں ہو سکیں۔","Gagal memuat bukti."):logBook.busy?t("Loading…","لوڈ ہو رہا ہے…","Memuat…"):!body&&logBook.complete?t("No saved receipts for this date.","اس تاریخ کی کوئی رسید موجود نہیں۔","Tidak ada bukti untuk tanggal ini."):"")+'</p>'+
   (rows.some(row=>row.source==="manual"&&row.delta==null)?'<small>'+t("Earlier manual receipts show the amount only. Addition or subtraction was not recorded.","پرانی دستی رسیدوں میں صرف مقدار محفوظ ہے۔ اضافہ یا کمی کی سمت دستیاب نہیں۔","Bukti manual lama hanya menyimpan jumlah tanpa arah koreksi.")+'</small>':'')+
   (!logBook.busy?'<button class="wz-button" id="wz-log-refresh">'+t("Refresh log","لاگ تازہ کریں","Muat ulang")+'</button>':'');
- root.querySelector("#wz-log-task").onchange=e=>resetLog(e.target.value,"");
- for(const field of root.querySelectorAll("#wz-log-day,#wz-log-history"))field.onchange=e=>{if(dayOk(e.target.value)&&e.target.value<=readingDay())resetLog(logBook.task,e.target.value);};
+ root.querySelector("#wz-log-task").onchange=e=>resetLog(e.target.value,day);
+ for(const field of root.querySelectorAll("#wz-log-day,#wz-log-history"))field.onchange=e=>{if(dayOk(e.target.value)&&e.target.value<=(all?groupReadingDay():readingDay()))resetLog(logBook.task,e.target.value);};
  const refresh=root.querySelector("#wz-log-refresh");
  if(refresh)refresh.onclick=()=>resetLog(logBook.task,day);
  if(logBook.key!==key)void readLogDay(key);
@@ -1541,11 +1561,14 @@ async function readLogDay(key){
  if(root)renderLog(root);
  try{
    const ref=collection(db,"memberWazaif",uid,"syncReceipts");
-   const ids=book.task==="_group_"?["_group_","_durood_"]:[book.task];
+   const all=book.task==="_all_";
+   const start=new Date(book.day+"T00:00:00+05:00");
+   const end=new Date(start.getTime()+86400000);
+   const ids=all?[null]:book.task==="_group_"?["_group_","_durood_"]:[book.task];
    for(const id of ids){
      let cursor=null;
      do{
-       const filters=[where("taskId","==",id),where("day","==",book.day)];
+       const filters=all?[where("createdAt",">=",start),where("createdAt","<",end),orderBy("createdAt","desc")]:[where("taskId","==",id),where("day","==",book.day)];
        if(cursor)filters.push(startAfter(cursor));
        const page=await getDocsFromServer(query(ref,...filters,limit(100)));
        if(logBook!==book||auth.currentUser?.uid!==uid)return;
