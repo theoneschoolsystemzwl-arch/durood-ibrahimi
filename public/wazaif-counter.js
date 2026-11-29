@@ -145,7 +145,7 @@ export async function recordPersonalWazifa(id,amount=1,day=readingDay(),
    lastReadingDay:day,lastReadingSource:source,updatedAt:serverTimestamp()
   });
   if(receipt)tx.set(receipt,{uid:user.uid,kind:"personal",taskId:id,
-    day,amount:Math.abs(amount),delta:amount,inputMethod,source,createdAt:serverTimestamp()});
+    delta:amount,inputMethod,day,amount:Math.abs(amount),source,createdAt:serverTimestamp()});
   return {duplicate:false};
  });
 }
