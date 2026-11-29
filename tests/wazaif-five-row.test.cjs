@@ -255,6 +255,12 @@ const selectedFigures=dayFiguresContext.selectedDayFigures(false,{kind:"daily",g
 assert.equal(selectedFigures.goal,6000,"selected date target includes carried debt");
 assert.equal(selectedFigures.read,3000);
 assert.equal(selectedFigures.pending,3000);
+assert.equal(dayFiguresContext.fiveTargetProgress({goal:100,read:0}),0,"new day starts red");
+assert.equal(dayFiguresContext.fiveTargetProgress({goal:100,read:25},25),50,"local taps advance the line immediately");
+assert.equal(dayFiguresContext.fiveTargetProgress({goal:100,read:90},20),100,"completed target fills green");
+assert.equal(dayFiguresContext.fiveTargetProgress({goal:0,read:0}),0,"zero target avoids invalid division");
+assert(reader.includes('(group?"":fiveTargetLine(w,record))'),"line only in personal reader");
+assert(reader.indexOf('fiveTargetLine(w,record)')<reader.indexOf('fiveFigureMarkup(group,w,record)'),"line immediately above the five boxes");
 // Unified neon counting card and 100-tap ring cycle (UI only).
 assert(reader.includes('class="wz-session-card"')&&reader.includes('</button></section>'),
   "all counter summary lines and round dial share one bordered card");

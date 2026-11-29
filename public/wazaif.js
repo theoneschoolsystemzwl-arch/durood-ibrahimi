@@ -976,6 +976,17 @@ function selectedDayFigures(group,w,record,day=readingDay()){
  const manual=group?0:source.manual;
  return {goal,tasbih,manual,read,pending:Math.max(0,goal-read)};
 }
+function fiveTargetProgress(d,pending=0){
+ const goal=Math.max(0,Number(d.goal)||0);
+ const read=Math.max(0,Number(d.read)||0)+Math.max(0,Number(pending)||0);
+ return goal>0?Math.min(100,100*read/goal):0;
+}
+function fiveTargetLine(w,record){
+ const day=state.draftDay||readingDay();
+ const d=selectedDayFigures(false,w,record,day);
+ const percent=fiveTargetProgress(d,wzSync.pending(state.readerId,day));
+ return '<progress class="wz-five-target-line" id="wz-five-target-line" max="100" value="'+percent+'" aria-label="آج کے باقی ہدف کی تکمیل" dir="ltr"></progress>';
+}
 function fiveFigureMarkup(group,w,record){
  const day=group?groupReadingDay():state.draftDay||readingDay();
  const d=selectedDayFigures(group,w,record,day);
@@ -1300,6 +1311,7 @@ function readerMarkup(group){
   '<button type="button" data-wazifa-action="vibration-up" aria-label="وائبریشن بڑھائیں">+</button></div></div>'+
  '<button type="button" class="wz-reader-fullscreen" data-wazifa-action="toggle-fullscreen" aria-pressed="false">فل سکرین</button>'+
  '</div>'+
+ (group?"":fiveTargetLine(w,record))+
  fiveFigureMarkup(group,w,record)+
  '</div>'+
  '<div class="wz-reader-controls-row">'+
@@ -1368,6 +1380,8 @@ function refreshHeroReader(){
  set("wz-today-read",fmt(d.read));
  for(const [id,value] of [["wz-five-goal",d.goal],["wz-five-tasbih",d.tasbih],
   ["wz-five-manual",d.manual],["wz-five-read",d.read],["wz-five-pending",d.pending]])set(id,fmt(value));
+ const fiveLine=root.querySelector("#wz-five-target-line");
+ if(fiveLine&&!group)fiveLine.value=fiveTargetProgress(d,wzSync.pending(state.readerId,state.draftDay||readingDay()));
  const pendingCell=root.querySelector("#wz-five-pending");
  if(pendingCell){pendingCell.classList.toggle("is-pending",d.pending>0);
   pendingCell.classList.toggle("is-done",d.pending===0);}
@@ -1833,6 +1847,7 @@ function rollPersonalReadingDay(){
   state.draftDay=today;state.clockLastTap=null;state.clockIntervals=0;state.tapGapMs=0;state.tapGapTotalMs=0;
   const picker=$("#wz-save-date");if(picker)picker.value=today;
   const selected=$("#wz-selected-date");if(selected)selected.textContent=displayRecordDate(today);
+  refreshHeroReader();
  }
 }
 function tap(){
