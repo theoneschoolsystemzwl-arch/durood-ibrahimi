@@ -7381,31 +7381,36 @@ ui.addEventListener("submit",event=>{
   "use strict";
   const normalize=n=>((n%360)+360)%360;
   const delta=(target,heading)=>((target-heading+540)%360)-180;
-  let panel=null,audio=null,master=null,timer=0,started=0,lastReading=0,heading=null,needleAngle=0,aligned=false,nextChime=0,source="",badTilt=false,generation=0,voices=[];
+  let panel=null,audio=null,master=null,timer=0,started=0,lastReading=0,heading=null,needleAngle=0,aligned=false,nextChime=0,source="",badTilt=false,generation=0,voices=[],sensor=null,eventTargets=[],sensorError=false,sourcePriority=0;
   const t=(en,ur,id)=>document.documentElement.lang==='id'?id:document.documentElement.lang==='ur'?ur:en;
   const setStatus=(node,text)=>{const el=node?.querySelector('[data-qibla-status]');if(el&&el.textContent!==text)el.textContent=text;};
   const stopVoices=()=>{for(const voice of voices){try{voice.stop();}catch{}}voices=[];};
   const clearAlignment=()=>{aligned=false;nextChime=0;stopVoices();panel?.querySelector('.qibla-rose')?.classList.remove('qibla-aligned');};
   function stop(reason){
     const old=panel;generation++;clearAlignment();panel=null;
-    clearInterval(timer);timer=0;window.removeEventListener('deviceorientationabsolute',onOrientation,true);window.removeEventListener('deviceorientation',onOrientation,true);
+    clearInterval(timer);timer=0;for(const target of eventTargets){target.removeEventListener("deviceorientationabsolute",onOrientation,true);target.removeEventListener("deviceorientation",onOrientation,true);}eventTargets=[];if(sensor){try{sensor.stop();}catch{}sensor=null;}
     if(audio){try{void audio.close().catch(()=>{});}catch{}}audio=null;master=null;
-    heading=null;lastReading=0;source="";badTilt=false;
-    if(old?.isConnected){const button=old.querySelector('[data-qibla-toggle]');button.textContent=t('Enable compass & sound','کمپاس اور آواز چلائیں','Aktifkan kompas & suara');button.removeAttribute('aria-pressed');if(reason)setStatus(old,reason);old.querySelector('[data-qibla-angle]').textContent='—';const needle=old.querySelector('.qibla-needle');needle.style.transform='rotate('+Number(old.dataset.bearing)+'deg)';}
+    heading=null;lastReading=0;source="";badTilt=false;sensorError=false;sourcePriority=0;
+    if(old?.isConnected){const button=old.querySelector('[data-qibla-toggle]');button.textContent=t('Enable compass & sound','کمپاس اور آواز چلائیں','Aktifkan kompas & suara');button.removeAttribute('aria-pressed');if(reason)setStatus(old,reason);old.querySelector('[data-qibla-angle]').textContent='—';const needle=old.querySelector('.qibla-needle');needle.style.transform='rotate('+Number(old.dataset.bearing)+'deg)';needle.style.visibility='visible';}
   }
   function onOrientation(event){
     if(!panel?.isConnected||document.hidden)return;
     const apple=Number.isFinite(event.webkitCompassHeading)&&event.webkitCompassHeading>=0;
     const absolute=event.type==='deviceorientationabsolute'||event.absolute===true;
     if(!apple&&(!absolute||!Number.isFinite(event.alpha)))return;
-    if(apple&&Number.isFinite(event.webkitCompassAccuracy)&&(event.webkitCompassAccuracy<0||event.webkitCompassAccuracy>25)){heading=null;lastReading=0;clearAlignment();return;}
-    if(Number.isFinite(event.beta)&&Number.isFinite(event.gamma)&&(Math.abs(event.beta)>35||Math.abs(event.gamma)>35)){badTilt=true;heading=null;lastReading=0;clearAlignment();return;}
-    badTilt=false;
-    const angle=Number.isFinite(screen.orientation?.angle)?screen.orientation.angle:(Number(window.orientation)||0);
-    const raw=normalize((apple?event.webkitCompassHeading:360-event.alpha)+angle);
-    heading=heading===null?raw:normalize(heading+delta(raw,heading)*.45);
-    source=apple?'magnetic':'absolute';
-    lastReading=performance.now();
+    if(apple&&Number.isFinite(event.webkitCompassAccuracy)&&(event.webkitCompassAccuracy<0||event.webkitCompassAccuracy>45))return;
+    if(Number.isFinite(event.beta)&&Number.isFinite(event.gamma)&&(Math.abs(event.beta)>65||Math.abs(event.gamma)>65)){badTilt=true;return;}
+    acceptHeading(apple?event.webkitCompassHeading:360-event.alpha,apple?'magnetic':'absolute',apple?2:3);
+  }
+  function acceptHeading(raw,kind,priority){
+    if(!panel?.isConnected||document.hidden||!Number.isFinite(raw))return;
+    const now=performance.now();
+    if(priority<sourcePriority&&lastReading&&now-lastReading<1500)return;
+    const screenAngle=Number.isFinite(screen.orientation?.angle)?screen.orientation.angle:(Number(window.orientation)||0);
+    raw=normalize(raw+screenAngle);
+    heading=heading===null||source!==kind?raw:normalize(heading+delta(raw,heading)*.5);
+    source=kind;sourcePriority=priority;badTilt=false;lastReading=now;
+    panel.querySelector('.qibla-needle').style.visibility='visible';
     // Leave the needle unwrapped to avoid a full turn when crossing 0 degrees.
     const relative=delta(Number(panel.dataset.bearing),heading);
     needleAngle+=delta(normalize(relative),normalize(needleAngle));
@@ -7438,10 +7443,11 @@ ui.addEventListener("submit",event=>{
   function tick(){
     if(!panel?.isConnected||document.hidden){stop();return;}
     const now=performance.now();
-    if(!lastReading||now-lastReading>1800){
-      heading=null;clearAlignment();
-      if(badTilt)setStatus(panel,t('Hold the phone flat.','موبائل ہموار رکھیں۔','Letakkan ponsel mendatar.'));
-      else if(now-started>3500)setStatus(panel,t('Compass signal unavailable. Move the phone in a figure eight, check sensor permission or use a physical compass.','کمپاس سگنل دستیاب نہیں۔ فون کو آٹھ کی شکل میں گھمائیں، سینسر کی اجازت دیکھیں یا اصل کمپاس استعمال کریں۔','Sinyal kompas tidak tersedia. Gerakkan ponsel membentuk angka delapan, periksa izin sensor atau gunakan kompas fisik.'));
+    if(!lastReading||now-lastReading>2500){
+      heading=null;sourcePriority=0;clearAlignment();
+      panel.querySelector('.qibla-needle').style.visibility='hidden';
+      if(badTilt)setStatus(panel,t('Hold the phone flatter.','موبائل ذرا ہموار رکھیں۔','Letakkan ponsel lebih mendatar.'));
+      else if(now-started>4500)setStatus(panel,t('Live compass unavailable. Open in Chrome or Safari, or use a physical compass. The Qibla bearing is shown below.','لائیو کمپاس دستیاب نہیں۔ Chrome یا Safari میں کھولیں، یا عام کمپاس پر نیچے درج زاویہ دیکھیں۔','Kompas langsung tidak tersedia. Buka di Chrome atau Safari, atau gunakan sudut kiblat di bawah pada kompas fisik.'));
       panel.querySelector('[data-qibla-angle]').textContent='—';return;
     }
     if(aligned&&now>=nextChime){chime();nextChime=now+2200;}
@@ -7449,19 +7455,37 @@ ui.addEventListener("submit",event=>{
   async function start(node){
     stop();panel=node;const request=++generation;started=performance.now();needleAngle=Number(node.dataset.bearing);
     const button=node.querySelector('[data-qibla-toggle]');
-    button.textContent=t('Stop compass & sound','کمپاس اور آواز بند کریں','Hentikan kompas & suara');button.setAttribute('aria-pressed','true');
+    button.textContent=t('Stop compass & sound','کمپاس اور آواز بند کریں','Hentikan kompas & suara');button.setAttribute('aria-pressed','true');node.querySelector('.qibla-needle').style.visibility='hidden';
     setStatus(node,t('Waiting for compass sensor…','کمپاس سینسر کا انتظار…','Menunggu sensor kompas…'));
-    if(!window.DeviceOrientationEvent){stop(t('This device/browser does not provide a compass sensor.','اس موبائل یا براؤزر میں کمپاس سینسر دستیاب نہیں۔','Perangkat/peramban ini tidak menyediakan sensor kompas.'));return;}
-    // Request permission and unlock sound during the same user tap.
+    // One tap requests absolute (north-referenced) orientation and unlocks audio.
     let permission;
-    try{permission=typeof DeviceOrientationEvent.requestPermission==='function'?DeviceOrientationEvent.requestPermission():Promise.resolve('granted');}
+    try{permission=typeof window.DeviceOrientationEvent?.requestPermission==='function'?window.DeviceOrientationEvent.requestPermission(true):Promise.resolve('granted');}
     catch{permission=Promise.resolve('denied');}
     try{const Audio=window.AudioContext||window.webkitAudioContext;if(Audio){audio=new Audio();master=audio.createGain();master.gain.value=.55;master.connect(audio.destination);void audio.resume().catch(()=>{});}}catch{}
     let granted;try{granted=await permission;}catch{granted='denied';}
     if(request!==generation||panel!==node)return;
     if(granted!=='granted'){stop(t('Compass permission was not granted.','کمپاس کی اجازت نہیں ملی۔','Izin kompas tidak diberikan.'));return;}
     if(!node.isConnected||document.hidden){stop();return;}
-    window.addEventListener('deviceorientationabsolute',onOrientation,true);window.addEventListener('deviceorientation',onOrientation,true);
+    // Same-origin parent may receive legacy events on some embedded browsers.
+    eventTargets=[window];try{if(window.parent!==window&&window.parent.location.origin===location.origin)eventTargets.push(window.parent);}catch{}
+    for(const target of eventTargets){target.addEventListener('deviceorientationabsolute',onOrientation,true);target.addEventListener('deviceorientation',onOrientation,true);}
+    // Alternate standards-based absolute sensor; never treat relative-only yaw as north.
+    try{
+      const Sensor=window.AbsoluteOrientationSensor;
+      if(typeof Sensor==='function'){
+        sensor=new Sensor({frequency:12,referenceFrame:'device'});
+        sensor.addEventListener('reading',()=>{
+          if(request!==generation||!sensor)return;
+          const q=sensor.quaternion;if(!q||q.length!==4||!Array.from(q).every(Number.isFinite))return;
+          const [x,y,z,w]=q;
+          const east=2*(x*y-z*w),north=1-2*(x*x+z*z);
+          if(Math.hypot(east,north)<.4){badTilt=true;return;}
+          acceptHeading(Math.atan2(east,north)*180/Math.PI,'absolute-sensor',4);
+        });
+        sensor.addEventListener('error',()=>{sensorError=true;});
+        sensor.start();
+      }
+    }catch{sensorError=true;}
     timer=setInterval(tick,180);
   }
   document.addEventListener('click',event=>{
