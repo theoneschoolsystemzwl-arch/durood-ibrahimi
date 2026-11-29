@@ -2,7 +2,7 @@
 // Every accepted tap is written to its own immutable localStorage record BEFORE the UI increments.
 // Distinct records avoid lost updates when two tabs share the same browser storage.
 // Firebase transactions use that record's stable id as a sync receipt to prevent double counting.
-export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},autoSaveMs=0}){
+export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},autoSaveMs=0,autoSaveTaskId=null}){
  let ownerUid=null,busy=false,timer=null,timerDue=0,lastError="",retryAfter=0,quotaFailures=0,reconnectRequested=false,recovery=false;
  // A page owns its mutable draft under a browser-wide Web Lock. A different
  // page may recover it only after that lock is released. Without Web Locks,
@@ -11,7 +11,7 @@ export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},auto
  const lockName=id=>prefix+"-draft-"+id;
  let idleTimer=null;
  function clearIdle(){if(idleTimer!==null)clearTimeout(idleTimer);idleTimer=null;}
- function requestAutoSave(){if(!autoSaveMs||!ownerUid||getUid()!==ownerUid)return;clearIdle();if(!pending())return;recovery=true;schedule(0);}
+ function requestAutoSave(){if(!autoSaveMs||!ownerUid||getUid()!==ownerUid)return;clearIdle();if(!pending(autoSaveTaskId))return;if(autoSaveTaskId){void flush(autoSaveTaskId);return;}recovery=true;schedule(0);}
  function armIdle(){if(!autoSaveMs)return;clearIdle();idleTimer=setTimeout(()=>{idleTimer=null;requestAutoSave();},autoSaveMs);}
  let draftLease=false,draftId=null,releaseLease=null,leaseRequested=false;
  function acquireLease(){
@@ -94,8 +94,8 @@ export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},auto
   }
  }
  function notify(){try{onChange(status());}catch{}}
- function pending(taskId=null,day=null){
-  return listOps().filter(op=>(!taskId||op.taskId===taskId)&&(!day||op.day===day))
+ function pending(taskId=null,day=null,source=null){
+  return listOps().filter(op=>(!taskId||op.taskId===taskId)&&(!day||op.day===day)&&(!source||op.source===source))
    .reduce((n,op)=>n+op.count,0);
  }
  function byDay(taskId=null){
