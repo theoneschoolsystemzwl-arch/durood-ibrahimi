@@ -659,9 +659,8 @@ function dueStatus(left){
 function personalTodayLeft(task){
  const day=readingDay();
  if(task.kind==="open"||!canEnterDay(task,day))return null;
- const goal=targetForDay(task,day);
- const saved=Number(task.dailyLedger?.[day]?.count??(task.day===day?task.today:0))||0;
- return goal>0?Math.max(0,goal-saved-wzSync.pending(task.id,day)):null;
+ // The list, fixed-plan card and reader share the same accrued balance.
+ return selectedDayFigures(false,task,task,day,task.id).pending;
 }
 function wazifaLaunchTitle(title,serial,left){
  return '<bdi class="wz-launch-serial" dir="ltr">'+esc(serial)+'</bdi><span class="wz-cta-single" lang="ur" dir="rtl">'+esc(tasbihTabLabel(title))+'</span><span class="wz-target-light" data-wz-due="'+dueStatus(left)+'" aria-hidden="true"></span>';
@@ -973,11 +972,11 @@ function dailyFigures(group,w,record,queued=0){
  return {goal,previous,tasbih:(group?saved:sources.tasbih)+queuedToday,
   manual:group?0:sources.manual,read,pending:Math.max(0,goal+previous-credit-read)};
 }
-function selectedDayFigures(group,w,record,day=readingDay()){
+function selectedDayFigures(group,w,record,day=readingDay(),personalId=w?.id||state.readerId){
  const selected=group?groupReadingDay():day;
  const entry=record?.dailyLedger?.[selected]||{};
  const dated=group?null:datedProgress(record).find(item=>item.day===selected);
- const taskId=group?"_group_":state.readerId;
+ const taskId=group?"_group_":personalId;
  const queuedManual=group?0:wzSync.pending(taskId,selected,"manual");
  const queuedTasbih=wzSync.pending(taskId,selected,"tasbih");
  const base=group?ownGroupDay(selected):
@@ -1082,7 +1081,7 @@ function datedProgress(record){
  let cumulativeGoal=0,cumulativeRead=0;
  for(let d=start,i=0;d<=today&&i<3660;i++,d=addDays(d,1)){
   if(pausedOn(record,d)&&!savedOn(record,d))continue;
-  const entry=ledger[d]||{},goal=targetForDay(record,d),count=Math.max(0,Number(entry.count||0));
+  const entry=ledger[d]||{},goal=targetForDay(record,d),count=Math.max(0,Number(entry.count??(record?.day===d?record.today:0))||0);
   const previousDue=Math.max(0,cumulativeGoal-cumulativeRead);
   const previousCredit=Math.max(0,cumulativeRead-cumulativeGoal);
   cumulativeGoal+=goal;cumulativeRead+=count;
@@ -1209,7 +1208,7 @@ function heroReadingState(group,w,record){
   group?Number(window.duroodAggregateGroupTargets?.()?.yearlyGoal||0):Number(w.goal||0);
  const left=Math.max(0,totalGoal-total);
  const percent=totalGoal?Math.min(100,total*100/totalGoal):0;
- const dayLeft=Math.max(0,dailyGoal-todayCount);
+ const dayLeft=group?Math.max(0,dailyGoal-todayCount):(personalTodayLeft(w)??Math.max(0,dailyGoal-todayCount));
  return {todayCount,total,plan,dailyGoal,totalGoal,left,percent,dayLeft,continuing};
 }
 // Reader-only Arabic ticker preferences; no impact on the saved recitation count.
@@ -1385,7 +1384,7 @@ function refreshHeroReader(){
  const taskId=group?"_group_":state.readerId;
  state.tapQueue=wzSync.pending(taskId);
  const todayCount=s.todayCount,total=s.total;
- const dayLeft=Math.max(0,s.dailyGoal-todayCount);
+ const dayLeft=s.dayLeft;
   const left=Math.max(0,s.totalGoal-total);
   const percent=s.totalGoal?Math.min(100,total*100/s.totalGoal):0;
  const set=(id,value)=>{const el=root.querySelector("#"+id);if(el)el.textContent=value;};
@@ -2003,6 +2002,8 @@ function rollPersonalReadingDay(){
   const picker=$("#wz-save-date");if(picker)picker.value=today;
   const selected=$("#wz-selected-date");if(selected)selected.textContent=displayRecordDate(today);
   refreshHeroReader();
+ }else if(state.mode==="list"){
+  render();
  }
 }
 function tap(){
