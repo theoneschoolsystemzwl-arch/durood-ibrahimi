@@ -124,10 +124,10 @@
 }
 :root[data-theme] body :is(.field,label,legend,summary,dt,.panel h1,.panel h2,.panel h3,.panel h4,.profile-title strong,.theme-option span){color:var(--ui-ink)!important}
 :root[data-theme] body :is(.field-help,.muted,.panel .muted,.footnote,.panel small,.profile-title small){color:var(--ui-muted)!important}
-:root[data-theme] body :is(.button,button.primary,button.secondary,.wz-button,.wz-primary,button[type=submit],.password-eye,.eye,.corner-link,.wz-cal-arrow,.wz-date-button,.wz-feedback-button,.wz-day-step,.wz-ticker-setting button,.wz-reader-fullscreen,.wz-pending-close,.wz-history-edit,.wz-ledger-edit-button,.wz-hero-back):not(.danger):not(.wz-delete):not(.dial):not(.wz-dial):not(.wz-hero-dial):not(.namaz-jamat):not(.namaz-solo):not(.namaz-made):not(.namaz-missed):not(.qaza-paid){
+:root[data-theme] body :is(.button,button.primary,button.secondary,.wz-button,.wz-primary,button[type=submit],.password-eye,.eye,.corner-link,.wz-cal-arrow,.wz-date-button,.wz-feedback-button,.wz-day-step,.wz-ticker-setting button,.wz-reader-fullscreen,.wz-pending-close,.wz-history-edit,.wz-ledger-edit-button,.wz-hero-back):not(.danger):not(.wz-delete):not(.dial):not(.wz-dial):not(.wz-hero-dial):not(.namaz-jamat):not(.namaz-solo):not(.namaz-made):not(.namaz-missed):not(.qaza-paid):not([data-group-daily-goal]):not([data-action="save-durood"]):not([data-action="manual-day"]){
  background:var(--ui-raised)!important;color:var(--ui-ink)!important;border-color:var(--ui-line)!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important;
 }
-:root[data-theme] body :is(.button:not(.secondary):not(.soft):not(.danger),button.primary,button[type=submit],.wz-primary,.wz-reader-save):not(.dial):not(.wz-dial):not(.wz-hero-dial){
+:root[data-theme] body :is(.button:not(.secondary):not(.soft):not(.danger),button.primary,button[type=submit],.wz-primary,.wz-reader-save):not(.dial):not(.wz-dial):not(.wz-hero-dial):not([data-group-daily-goal]):not([data-action="save-durood"]):not([data-action="manual-day"]){
  background:var(--ui-primary)!important;color:var(--ui-on-primary)!important;-webkit-text-fill-color:var(--ui-on-primary)!important;border-color:var(--ui-primary)!important;
 }
 :root[data-theme] body :is(button,.button) :is(svg,.nav-icon){color:inherit!important}
@@ -164,7 +164,7 @@
 :root[data-theme]:not([data-theme=emerald]) body :is(.recitation-banner #global-total,.all-time-durood-card #global-total,.wz-tasbih-cta,.wz-hero-title,.dashboard-salam,.dashboard-salam>b,.dashboard-salam>span){
  color:var(--ui-accent)!important;-webkit-text-fill-color:var(--ui-accent)!important;text-shadow:none!important;
 }
-:root[data-theme]:not([data-theme=emerald]) body :is(.reader-metric,.qaza-metric,.qaza-column,.qaza-next-card,.stat,.detail-grid>div,.pace-grid>*,.wz-metric,.wz-stat,.wz-hero-stat,.wz-hero-tile,.wz-inline-count,.wz-clear-cell,.wz-ledger-item,.wz-five-cell,.wz-time-three span,.wz-hero-speed,.wz-progress-line,.wz-continuation-grid>div,.wz-kind-choice,.wz-edit-saved,.tree-group-wird,.tree-activity,.wz-feedback-control,.wz-date-select,.wz-cal-day,.wz-history-edit,.wz-hero-remaining,.wz-serial,.wz-received,.wz-state,.wz-reading-text,.reader .arabic,.durood-copy){
+:root[data-theme]:not([data-theme=emerald]) body :is(.reader-metric,.qaza-metric,.qaza-column,.qaza-next-card,.stat,.detail-grid>div,.pace-grid>*,.wz-metric,.wz-stat,.wz-hero-stat,.wz-hero-tile,.wz-inline-count,.wz-clear-cell,.wz-ledger-item,.wz-five-cell,.wz-time-three span,.wz-hero-speed,.wz-progress-line,.wz-continuation-grid>div,.wz-kind-choice,.wz-edit-saved,.tree-group-wird,.tree-activity,.wz-feedback-control,.wz-date-select,.wz-cal-day,.wz-history-edit,.wz-hero-remaining,.wz-serial,.wz-received,.wz-state,.wz-reading-text,.reader .arabic,.durood-copy):not([data-group-daily-goal]):not([data-action="save-durood"]):not([data-action="manual-day"]){
  background:var(--ui-raised)!important;color:var(--ui-ink)!important;border-color:var(--ui-line)!important;
 }
 :root[data-theme]:not([data-theme=emerald]) body :is(.dial,.wz-dial,.wz-hero-dial){color:var(--ui-ink)!important;}
@@ -275,3 +275,13 @@
  font-variant-numeric:tabular-nums;direction:ltr;
 }
 :root[data-theme] body .target-audit-total .target-audit-split span{white-space:nowrap;color:inherit!important}
+
+/* Fixed action colors across every theme; no icons, no change to handlers. */
+:root[data-theme] body .reader .reader-inner button:is([data-group-daily-goal],[data-action="save-durood"],[data-action="manual-day"]){
+  border:1.5px solid #f6d36b!important;color:#fff!important;-webkit-text-fill-color:#fff!important;
+  box-shadow:inset 0 1px 1px #ffffff80,0 0 8px #f6d36b55!important;text-shadow:0 1px 2px #0008!important;
+}
+:root[data-theme] body .reader .reader-inner button[data-group-daily-goal]{background:linear-gradient(155deg,#f75255,#b8172d)!important}
+:root[data-theme] body .reader .reader-inner button[data-action="save-durood"]{background:linear-gradient(155deg,#3898ef,#064da8)!important}
+:root[data-theme] body .reader .reader-inner button[data-action="manual-day"]{background:linear-gradient(155deg,#24bd67,#08743b)!important}
+:root[data-theme] body .reader .reader-inner button[data-action="save-durood"] b{color:#fff!important;-webkit-text-fill-color:#fff!important}
