@@ -1365,6 +1365,25 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 .reader .pace-grid .reader-metric strong{font-size:clamp(.8rem,3.5vw,1.15rem)}
 .reader .group-save-inline{min-width:0;padding:3px;font-size:clamp(.65rem,2.7vw,.85rem);display:grid;place-content:center;gap:2px;white-space:normal}
 .reader .group-save-inline b{font-size:1.1rem}
+/* Distinct reader actions: bright colors, gold outline, clear disabled state. */
+.reader button[data-group-daily-goal],
+.reader button[data-action="save-durood"],
+.reader button[data-action="manual-day"]{
+ border:1.5px solid #f6d36b!important;
+ border-radius:10px!important;
+ color:#fff!important;
+ font-weight:850;
+ text-shadow:0 1px 2px #0008;
+ box-shadow:inset 0 1px 1px #ffffff80,0 0 7px #f6d36b42!important;
+}
+.reader button[data-group-daily-goal]{background:linear-gradient(155deg,#fa6262,#c91d32)!important}
+.reader button[data-action="save-durood"]{background:linear-gradient(155deg,#43a7ff,#0759bd)!important}
+.reader button[data-action="manual-day"]{background:linear-gradient(155deg,#28ce7b,#087e42)!important}
+.reader button[data-action="save-durood"]:disabled{opacity:.82!important;cursor:not-allowed;box-shadow:inset 0 1px 1px #ffffff45!important}
+.reader button[data-group-daily-goal]:focus-visible,
+.reader button[data-action="save-durood"]:focus-visible,
+.reader button[data-action="manual-day"]:focus-visible{outline:2px solid #fff2b3;outline-offset:2px}
+
 .wz-group-counter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;direction:rtl}
 .wz-group-counter-grid>div{border:1px solid #35b995;border-radius:8px;padding:6px;min-width:0;text-align:center}
 .wz-group-counter-grid small,.wz-group-counter-grid strong{display:block;overflow-wrap:anywhere}
