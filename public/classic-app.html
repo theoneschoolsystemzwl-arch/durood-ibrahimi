@@ -1619,6 +1619,15 @@ recovery-notices[hidden]{display:none!important}
 </style>
 <script src="./app-theme.js?v=theme-contrast-20261127-v2"></script>
 <link rel="stylesheet" href="./theme-contrast.css?v=reader-button-colors-20261129-v2">
+<style id="prayer-attendance-status-palette">
+/* Fixed semantic colors across all themes; unmarked and upcoming cells remain unchanged. */
+:root[data-theme] body .namaz-card :is(button.namaz-jamat){background:#a7e6b5!important;border-color:#6ab981!important;color:#15452b!important;--namaz-text:#15452b}
+:root[data-theme] body .namaz-card :is(button.namaz-solo){background:#e2f8e7!important;border-color:#b1dfbc!important;color:#244e34!important;--namaz-text:#244e34}
+:root[data-theme] body .namaz-card :is(button.namaz-missed,button.qaza-options-missed){background:#f9bfd6!important;border-color:#d989a8!important;color:#75233f!important;--namaz-text:#75233f}
+:root[data-theme] body .namaz-card :is(button.namaz-made,button.qaza-paid,button.qaza-options-paid):not(.qaza-holding){background:#17458b!important;border-color:#285ea8!important;color:#fff!important;--namaz-text:#fff}
+:root[data-theme] body .namaz-card :is(button.namaz-jamat,button.namaz-solo,button.namaz-missed,button.qaza-options-missed,button.namaz-made,button.qaza-paid,button.qaza-options-paid):not(.qaza-holding) :is(span,strong,small,time){color:inherit!important;-webkit-text-fill-color:currentColor!important}
+:root[data-theme] body .namaz-card button.namaz-made:not(.qaza-holding) .namaz-icon{color:inherit!important}
+</style>
 </head>
 <body>
 <div id="app"></div>
@@ -3897,10 +3906,10 @@ let prayerModes = {
   solo:{label:tr("Prayed alone", 'بغیر جماعت'),cell:tr("Prayed", 'ادا'),symbol:'✓'},
   made:{label:tr("Made up", 'قضا ادا'),cell:tr("Made up", 'قضا ادا'),symbol:'✓'},
   clear:{label:tr("Clear", 'خالی کریں'),cell:'',symbol:'○'},
-  missed:{cell:tr("Missed", 'قضا'),symbol:'○'},
+  missed:{label:tr("Missed", 'قضا'),cell:tr("Missed", 'قضا'),symbol:'○'},
   upcoming:{cell:tr("Upcoming", 'وقت باقی'),symbol:'◷'}
 };
-const modeButtons = ['jamat','solo','made','clear'];
+const modeButtons = ['jamat','solo','made','missed'];
 let namazDateFormat = new Intl.DateTimeFormat(locale(),{day:'numeric',month:'long',year:'numeric'});
 let namazMonthFormat = new Intl.DateTimeFormat(locale(),{month:'long',year:'numeric'});
 let namazWeekdayFormat = new Intl.DateTimeFormat(locale(),{weekday:'short'});
@@ -4055,7 +4064,7 @@ function setPrayerAttendance(personId,day,prayer,status,today=prayerDate(personI
   if (start && day<start) return false;
   // Attendance records what the member reports; no prayer-time gate.
   const paid=qazaPlans[personId]?.done?.[prayer];
-  if ((status==='clear'||status==='jamat'||status==='solo')&&paid?.[day]){
+  if ((status==='clear'||status==='missed'||status==='jamat'||status==='solo')&&paid?.[day]){
     delete paid[day];
     qazaLocalRevision++;
   }
@@ -4669,7 +4678,7 @@ function qazaEligible(id,day,prayer,now,today) {
   const plan = qazaPlan(id);
   if (!plan.start || day<plan.start || day>today) return false;
   const status = knownPrayerStatus(id,day,prayer);
-  return !alreadyOnTime(status) && (status==='made' || attendancePhase(id,day,prayer,now,today)==='missed');
+  return !alreadyOnTime(status) && (status==='made' || status==='missed' || attendancePhase(id,day,prayer,now,today)==='missed');
 }
 
 function qazaSnapshot(id,now,today) {
@@ -5130,7 +5139,7 @@ function refreshLocale() {
     solo:{label:tr("Prayed alone", 'بغیر جماعت'),cell:tr("Prayed", 'ادا'),symbol:'✓'},
     made:{label:tr("Made up", 'قضا ادا'),cell:tr("Made up", 'قضا ادا'),symbol:'✓'},
     clear:{label:tr("Clear", 'خالی کریں'),cell:'',symbol:'○'},
-    missed:{cell:tr("Missed", 'قضا'),symbol:'○'},
+    missed:{label:tr("Missed", 'قضا'),cell:tr("Missed", 'قضا'),symbol:'○'},
     upcoming:{cell:tr("Upcoming", 'وقت باقی'),symbol:'◷'}
   };
   extraPrayers = [['tahajjud',tr("Tahajjud", 'تہجد')],['ishraq',tr("Ishraq", 'اشراق')],['chasht',tr("Duha", 'چاشت')],['awwabin',tr("Awwabin", 'اوّابین')]];
