@@ -2820,7 +2820,7 @@ function dashboardDatedTotal(){return combinedSum(combinedSideCount("male","all"
 function dashboardTotalText(){return combinedNumber(dashboardDatedTotal());}
 function refreshDashboardDatedTotal(){
  const value=dashboardTotalText();
- document.querySelectorAll("[data-profile-community-wird], #global-total").forEach(el=>{if(el.textContent!==value)el.textContent=value;});
+ document.querySelectorAll("[data-profile-community-wird], #global-total, #read-community-total").forEach(el=>{if(el.textContent!==value)el.textContent=value;});
  const split=document.getElementById("global-total-mf");if(split){const html=combinedBreakdown(combinedSideCount("male","all"),combinedSideCount("female","all"));if(split.innerHTML!==html)split.innerHTML=html;}
 }
 let dashboardGroupTitle='';
@@ -3504,9 +3504,9 @@ function groupCounterBoxes(){
  const box=(label,id)=>'<div class="reader-metric"><small>'+label+'</small><strong id="'+id+'">—</strong></div>';
  const info=(label,id)=>'<div><small>'+label+'</small><strong><bdi id="'+id+'">—</bdi></strong></div>';
  return '<div class="reader-grid group-counter-grid">'+
- '<div class="reader-blue-strip">'+box(tr("Today total read","آج کل پڑھا گیا"),"read-today-top")+
+ '<div class="reader-blue-strip">'+box(tr("My total read to date","آج تک میرا کل پڑھا گیا"),"read-all")+
  box(tr("Annual goal","سالانہ ہدف"),"read-annual-goal")+
- box(tr("Total read to date","اب تک کل پڑھا گیا"),"read-all")+'</div>'+
+ box(tr("All members total Durood","اب تک کل درود شریف"),"read-community-total")+'</div>'+
  '<div class="reader-group-strip">'+
  info(tr("Membership date","تاریخِ رکنیت"),"read-joined")+
  info(tr("Total days","کل دن"),"read-days")+
@@ -3519,7 +3519,7 @@ function refreshGroupCounterBoxes(){
  if(!document.getElementById("read-joined"))return;
  const s=window.duroodGroupCounterSummary();
  const fmt=n=>Number.isSafeInteger(n)&&n>=0?formatNumber(n):"—";
- for(const [id,value] of [["read-joined",s.joined||"—"],["read-days",fmt(s.membershipDays)],["read-global",s.ownedGroupTotal||"—"],["read-joined-group",s.joinedCode||"—"],["read-owned-group",s.ownedCode||"—"],["read-all",fmt(s.total)],["read-annual-goal",fmt(s.annualGoal)],["read-today-top",fmt(s.today)],["read-target",fmt(s.goal)],["read-today",fmt(s.today)],["read-remaining",fmt(s.remaining)]]){
+ for(const [id,value] of [["read-joined",s.joined||"—"],["read-days",fmt(s.membershipDays)],["read-global",s.ownedGroupTotal||"—"],["read-joined-group",s.joinedCode||"—"],["read-owned-group",s.ownedCode||"—"],["read-all",fmt(s.total)],["read-annual-goal",fmt(s.annualGoal)],["read-community-total",dashboardTotalText()],["read-target",fmt(s.goal)],["read-today",fmt(s.today)],["read-remaining",fmt(s.remaining)]]){
   const node=document.getElementById(id);if(node)node.textContent=value;
  }
  const node=document.getElementById("read-remaining");if(node)node.style.color=s.remaining==null?"":s.remaining===0?"#6effa0":"#ff777f";
