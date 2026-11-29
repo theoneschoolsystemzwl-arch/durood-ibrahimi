@@ -559,6 +559,12 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
   await assertSucceeds(ctx.recordGroupWazifaOnly(100,day,receipt2));
   await assertSucceeds(ctx.recordGroupWazifaOnly(100,day,receipt2));
   if((await getDoc(groupStats(member))).data().total!==priorGroup+100)throw Error("Group Save must add exactly 100 once");
+  const logRef=client=>collection(client,"memberWazaif",memberUid,"syncReceipts");
+  const logQuery=client=>query(logRef(client),where("taskId","==",privateRef.id),where("day","==","2026-11-24"),limit(100));
+  const log=await assertSucceeds(getDocs(logQuery(member)));
+  if(!log.docs.some(row=>row.id===receipt1&&row.data().delta===100&&row.data().inputMethod==="tasbih"))throw Error("Saved count missing from member log");
+  await assertFails(getDocs(logQuery(other)));
+  await assertFails(getDocs(logRef(member)));
   console.log("Production personal/group Save 100 and receipt retry passed.");
   console.log("Fixed-to-daily continuation tests passed: opt-in, next-day counting, immutable history, safe daily goal.");
   console.log("W serial and share tests passed: per-UID W-1, migration, same-gender DI lookup, inbox accept/reject, recycled vacant serials.");

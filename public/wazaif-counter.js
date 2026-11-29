@@ -81,7 +81,7 @@ export async function recordGroupWazifaOnly(amount=1,day=globalDay(),syncId=null
 // Each Save is one atomic addition/correction on the selected day.
 // The latest-day summary never rewinds when a previous date is saved.
 export async function recordPersonalWazifa(id,amount=1,day=readingDay(),
-  {durationMs=0,intervals=0,source="tasbih",syncId=null}={}){
+  {durationMs=0,intervals=0,source="tasbih",syncId=null,inputMethod=source}={}){
  const user=auth.currentUser;
  if(!user)throw Error("لاگ اِن ضروری ہے۔");
  if(typeof id!=="string"||!/^[A-Za-z0-9]{10,30}$/.test(id)||
@@ -145,7 +145,7 @@ export async function recordPersonalWazifa(id,amount=1,day=readingDay(),
    lastReadingDay:day,lastReadingSource:source,updatedAt:serverTimestamp()
   });
   if(receipt)tx.set(receipt,{uid:user.uid,kind:"personal",taskId:id,
-    day,amount:Math.abs(amount),source,createdAt:serverTimestamp()});
+    day,amount:Math.abs(amount),delta:amount,inputMethod,source,createdAt:serverTimestamp()});
   return {duplicate:false};
  });
 }

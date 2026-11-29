@@ -192,7 +192,8 @@ export async function readingsSpark(amount,day=null,tasbih=false,groupWazifa=fal
   if(!Number.isSafeInteger(amount)||amount<1||amount>10000)throw Error("1 سے 10000 تک مکمل عدد درج کریں۔");
   if(syncId!==null&&(!/^[a-f0-9]{32}$/.test(syncId)||!tasbih||amount>1000))
     throw Error("غلط تسبیح سنک شناخت۔");
-  const receipt=syncId?doc(db,"memberWazaif",uid,"syncReceipts",syncId):null;
+  const receiptId=syncId||(!tasbih?crypto.randomUUID().replace(/-/g,""):null);
+  const receipt=receiptId?doc(db,"memberWazaif",uid,"syncReceipts",receiptId):null;
   await runTransaction(db,async tx=>{
     if(receipt && (await tx.get(receipt)).exists())return;
     const personal=doc(db,"memberCounts",uid);
@@ -234,7 +235,7 @@ export async function readingsSpark(amount,day=null,tasbih=false,groupWazifa=fal
     }
     tx.set(doc(sideRef,"days",day),{day,total:increment(amount),updatedAt:serverTimestamp()},{merge:true});
     if(receipt)tx.set(receipt,{uid,kind:"durood",taskId:"_durood_",day,amount,
-      source:"tasbih",createdAt:serverTimestamp()});
+      source:tasbih?"tasbih":"manual",delta:amount,createdAt:serverTimestamp()});
   });
   return {recorded:amount};
 }

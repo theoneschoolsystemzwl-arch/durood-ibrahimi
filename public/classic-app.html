@@ -5244,19 +5244,19 @@ function dashboardMetricIcon(key){
  return '<svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(bits[key]||bits.today)+'</svg>';
 }
 function dashboardNavIcon(key){
- const shapes={"overview":"<path d=\"m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z\"/>","tasbih":"<circle cx=\"12\" cy=\"12\" r=\"8\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m18 6 2-2M11 4V2m4 19 2 1\"/>","namaz":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 6v6l4 3\"/>","tree":"<circle cx=\"12\" cy=\"4\" r=\"2\"/><circle cx=\"5\" cy=\"19\" r=\"2\"/><circle cx=\"19\" cy=\"19\" r=\"2\"/><path d=\"M12 6v6M5 17v-5h14v5\"/>","settings":"<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c0-5 3-8 8-8s8 3 8 8\"/>","members":"<circle cx=\"9\" cy=\"7.5\" r=\"3\"/><path d=\"M2 20c0-4 2.5-7 7-7s7 3 7 7M17 5a3 3 0 0 1 0 6M18 13c3 0 4 2 4 6\"/>","messages":"<rect x=\"2\" y=\"5\" width=\"20\" height=\"14\" rx=\"2\"/><path d=\"m3 7 9 7 9-7\"/>","directory":"<path d=\"M9 5h12M9 12h12M9 19h12\"/><circle cx=\"4\" cy=\"5\" r=\"1\"/><circle cx=\"4\" cy=\"12\" r=\"1\"/><circle cx=\"4\" cy=\"19\" r=\"1\"/>","groups":"<path d=\"m12 3 9 9-9 9-9-9z\"/>"};
+ const shapes={"log":'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',"overview":"<path d=\"m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z\"/>","tasbih":"<circle cx=\"12\" cy=\"12\" r=\"8\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m18 6 2-2M11 4V2m4 19 2 1\"/>","namaz":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 6v6l4 3\"/>","tree":"<circle cx=\"12\" cy=\"4\" r=\"2\"/><circle cx=\"5\" cy=\"19\" r=\"2\"/><circle cx=\"19\" cy=\"19\" r=\"2\"/><path d=\"M12 6v6M5 17v-5h14v5\"/>","settings":"<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c0-5 3-8 8-8s8 3 8 8\"/>","members":"<circle cx=\"9\" cy=\"7.5\" r=\"3\"/><path d=\"M2 20c0-4 2.5-7 7-7s7 3 7 7M17 5a3 3 0 0 1 0 6M18 13c3 0 4 2 4 6\"/>","messages":"<rect x=\"2\" y=\"5\" width=\"20\" height=\"14\" rx=\"2\"/><path d=\"m3 7 9 7 9-7\"/>","directory":"<path d=\"M9 5h12M9 12h12M9 19h12\"/><circle cx=\"4\" cy=\"5\" r=\"1\"/><circle cx=\"4\" cy=\"12\" r=\"1\"/><circle cx=\"4\" cy=\"19\" r=\"1\"/>","groups":"<path d=\"m12 3 9 9-9 9-9-9z\"/>"};
  return '<svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">'+(shapes[key]||shapes.groups)+'</svg>';
 }
 function dashboard(person) {
   const owner = person.isOwner === true;
-  const links = [['overview','⌂',tr("Dashboard", 'مرکز')],['tasbih','◉',tr("Tasbih", 'تسبیح')],['namaz','◷',tr("Prayer", 'نماز')],['tree','♧',tr("Tree", 'شجرہ')],['settings','♙',tr("Profile", 'پروفائل')],['members','▥',tr("Members", 'ارکان')],['messages','✉',tr('Messages','پیغامات')]];
+  const links = [['overview','⌂',tr("Dashboard", 'مرکز')],['tasbih','◉',tr("Tasbih", 'تسبیح')],['log','☷',language==='ur'?'لاگ':language==='id'?'Riwayat':'Log'],['namaz','◷',tr("Prayer", 'نماز')],['tree','♧',tr("Tree", 'شجرہ')],['settings','♙',tr("Profile", 'پروفائل')],['members','▥',tr("Members", 'ارکان')],['messages','✉',tr('Messages','پیغامات')]];
   if (owner) links.push(['directory','☷',tr("Users", 'صارفین')]);
   links.push(['groups','◇',tr("Groups", 'گروپس')]);
   const women = ownerViewingWomen();
-  const personalTabs = ['tasbih','wazifa-reader','namaz','settings'];
+  const personalTabs = ['log','tasbih','wazifa-reader','namaz','settings'];
   const active = section === 'wazifa-reader' ? 'tasbih' : section === 'profile' ? 'directory' : section==='ranking'?'members':section;
   const availableLinks = women ? links.filter(([key]) => !personalTabs.includes(key)) : links;
-  const screens = {overview,tasbih:wazaifLanding,'wazifa-reader':tasbih,about,namaz:() => namazPage(person),members:treeMembersPage,ranking,groups,tree:() => tree(person),settings:() => settings(person),messages:groupMessagesPage};
+  const screens = {overview,log:()=>'<section id="wazaif-root" data-log-view class="wazifa-host"></section>',tasbih:wazaifLanding,'wazifa-reader':tasbih,about,namaz:() => namazPage(person),members:treeMembersPage,ranking,groups,tree:() => tree(person),settings:() => settings(person),messages:groupMessagesPage};
   if (owner) Object.assign(screens,{directory,profile:() => profileDetails(getUser(profileId) || person)});
   return '<div class="shell'+(owner?'':' member-shell')+'">' + (owner?'<recovery-notices hidden></recovery-notices>':'') + (women ? womenSectionCard(person) : profileCard(person)) +
     '<main class="main" id="main-content">'+(section==="overview"?"":prayerTickerMarkup(person))+'<aside id="prayer-alert" class="prayer-alert ur" role="alert">' +
@@ -5505,6 +5505,7 @@ function render({keepScroll = false} = {}) {
   app.innerHTML = person ? content : content + appFooter(null);
   if(person){syncDashboardFireworks();window.duroodWazaif?.refreshPendingNotice?.();}
   else {resetProfileCelebration();}
+  if (person && section === 'log') window.duroodWazaif?.render?.();
   if (person && section === 'tasbih') { window.duroodWazaif?.render?.(); window.duroodStaticLocale?.mount(document.getElementById('wazaif-root')); }
   if (person && section === 'wazifa-reader') updateReader();
   if(person)updateNextPrayerTicker();
@@ -6251,14 +6252,14 @@ document.addEventListener('keydown',event => {
 
 <script type="module">
 import "./profile-contacts.js";
-import "./wazaif.js?release=personal-daily-line-20261129-v2";
+import "./wazaif.js?release=wazifa-entry-log-20261129-v1";
 import {qazaReadSpark,qazaSaveSpark} from "./qaza-firebase.js?v=qaza-audit-1";
 import "./owner-recovery.js?v=recovery-bell-20261129-v4";
 import {auth,db} from "./firebase-client.js";
 import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=audit-safety-20261129-v1";
 import {loadMemberProfile,claimDeviceSession,watchDeviceSession,signOut,onAuthStateChanged,sessionId} from "./member-auth.js?release=latest-device-v1";
 import {globalDay,globalNow,globalDayEnd,globalWeekStart,syncGlobalClock} from "./global-clock.js";
-import {localReadingDate,readingsSpark,invitationSpark,memberActiveSpark,memberDeleteSpark,classifyLegacyMemberSpark,profileNameSpark,prayerSaveSpark,prayerMonthSpark,prayerHistorySpark,groupMessagesSpark,sendGroupMessageSpark,resetMemberSessionSpark} from "./spark-data.js?release=last-tap-duration-20261129-v1";
+import {localReadingDate,readingsSpark,invitationSpark,memberActiveSpark,memberDeleteSpark,classifyLegacyMemberSpark,profileNameSpark,prayerSaveSpark,prayerMonthSpark,prayerHistorySpark,groupMessagesSpark,sendGroupMessageSpark,resetMemberSessionSpark} from "./spark-data.js?release=wazifa-entry-log-20261129-v1";
 import {reauthenticateWithCredential,EmailAuthProvider,updatePassword,updateCurrentUser,signOut as firebaseSignOut} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {rollupSideGroup} from "./group-side-rollup.js";
 import {updateDoc,setDoc,onSnapshot,writeBatch,serverTimestamp,collection,doc,getDoc,getDocs,getDocFromServer,getDocsFromServer,runTransaction,query,where,limit,orderBy,startAfter} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";

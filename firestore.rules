@@ -1341,11 +1341,12 @@ service cloud.firestore {
     // Exactly-once, self-only sync receipts; never allow updates or deletes.
     match /memberWazaif/{uid}/syncReceipts/{receiptId} {
       allow get: if self(uid) && currentMember();
-      allow list, update, delete: if false;
+      allow list: if self(uid) && currentMember() && request.query.limit != null && request.query.limit <= 100;
+      allow update, delete: if false;
       allow create: if self(uid) && currentMember() &&
         receiptId.matches('^[a-f0-9]{32}$') &&
         request.resource.data.keys().hasOnly([
-          'uid','kind','taskId','day','amount','source','createdAt']) &&
+          'uid','kind','taskId','day','amount','source','createdAt','delta','inputMethod']) &&
         request.resource.data.keys().hasAll([
           'uid','kind','taskId','day','amount','source','createdAt']) &&
         request.resource.data.uid == uid &&
@@ -1356,7 +1357,12 @@ service cloud.firestore {
         wzDate(request.resource.data.day) &&
         request.resource.data.amount is int &&
         request.resource.data.amount >= 1 &&
-        request.resource.data.amount <= 1000 &&
+        (request.resource.data.amount <= 1000 ||
+          (request.resource.data.kind == 'durood' && request.resource.data.source == 'manual' && request.resource.data.amount <= 10000)) &&
+        (!('delta' in request.resource.data) || (request.resource.data.delta is int &&
+          (request.resource.data.delta == request.resource.data.amount ||
+            (request.resource.data.source == 'manual' && request.resource.data.delta == -request.resource.data.amount)))) &&
+        (!('inputMethod' in request.resource.data) || request.resource.data.inputMethod in ['manual','tasbih']) &&
         request.resource.data.source in ['tasbih','manual'] &&
         request.resource.data.createdAt == request.time;
     }
