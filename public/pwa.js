@@ -1,4 +1,4 @@
-const RELEASE="reader-goal-button-20261129-v3";
+const RELEASE="recovery-bell-20261129-v4";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}

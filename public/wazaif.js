@@ -505,10 +505,19 @@ function hidePendingNotice(host){
  if(host.open)host.close();
  host.hidden=true;
 }
-function updatePendingBell(count,open){
+function recoveryNoticeState(){
+ const source=$("recovery-notices");
+ if(!owner()||!source?.isConnected||source.ownerUid!==auth.currentUser?.uid||state.profile?.uid!==auth.currentUser?.uid)return {ids:[],failed:false,loading:false};
+ return {ids:Array.isArray(source.requestIds)?source.requestIds:[],failed:source.failed===true,loading:source.requestIds===null&&!source.failed};
+}
+function updatePendingBell(count,open,recoveryCount=0){
  const bell=$("[data-wz-toggle-notice]");if(!bell)return;
  bell.setAttribute("aria-expanded",String(open));
- bell.classList.toggle("has-pending",count>0);
+ bell.classList.toggle("has-pending",count>0||recoveryCount>0);
+ bell.classList.toggle("has-recovery",recoveryCount>0);
+ const recoveryBadge=bell.querySelector("[data-recovery-notice-count]");
+ if(recoveryBadge){recoveryBadge.hidden=recoveryCount===0;recoveryBadge.textContent=String(recoveryCount);}
+ bell.setAttribute("aria-label",document.documentElement.lang==="en"?"Notifications: "+recoveryCount+" password reset requests, "+count+" pending recitations":"اطلاعات: "+recoveryCount+" پاس ورڈ ری سیٹ درخواستیں، "+count+" بقایا وظائف");
  const badge=bell.querySelector("[data-wz-notice-count]");
  if(badge){badge.hidden=count===0;badge.textContent=String(count);}
 }
@@ -516,24 +525,29 @@ function refreshPendingNotice(){
  const host=$("#wz-dashboard-pending");
  if(!host)return;
  if(!state.profile?.uid||auth.currentUser?.uid!==state.profile.uid){hidePendingNotice(host);updatePendingBell(0,false);return;}
- subscribePersonal();
- const group=window.duroodGroupPendingNotice?.();
- const rows=[...(group&&group.total>0?[group]:[]),...(state.personalReady?personalList().map(pendingPersonalTask).filter(Boolean):[])];
+ const recoveryOnly=host.dataset.recoveryOnly==="true";
+ if(!recoveryOnly)subscribePersonal();
+ const group=recoveryOnly?null:window.duroodGroupPendingNotice?.();
+ const rows=recoveryOnly?[]:[...(group&&group.total>0?[group]:[]),...(state.personalReady?personalList().map(pendingPersonalTask).filter(Boolean):[])];
+ const recovery=recoveryNoticeState();
  const autoEligible=host.dataset.auto==="true"&&rows.length>0;
  const shouldOpen=!state.noticeDismissed&&(state.noticeManual||(autoEligible&&(state.noticeAutoOpen||pendingNoticeDue())));
- if(!shouldOpen){hidePendingNotice(host);updatePendingBell(rows.length,false);return;}
+ if(!shouldOpen){hidePendingNotice(host);updatePendingBell(rows.length,false,recovery.ids.length);return;}
  const english=document.documentElement.lang==="en";
- const title=english?"Pending recitations":"باقی وظائف کی یاد دہانی";
+ const title=english?"Notifications":"اطلاعات";
  const empty=state.personalReady?(english?"No confirmed pending recitations.":"کوئی تصدیق شدہ بقایا وظیفہ نہیں۔"):(english?"Loading your records…":"آپ کا ریکارڈ لوڈ ہو رہا ہے…");
  const markup='<div class="wz-pending-head"><strong id="wz-pending-title">'+title+'</strong><button type="button" class="wz-pending-close" aria-label="'+(english?"Close":"بند کریں")+'" data-wz-dismiss-notice>×</button></div>'+
- (rows.length?'<ol>'+rows.map((row,i)=>'<li><span class="wz-pending-index">'+(i+1)+'</span><div><strong dir="auto">'+esc(row.title||"")+'</strong><span class="wz-pending-total">'+(english?"Total pending: ":"کل باقی: ")+fmt(row.total)+'</span><small>'+(english?"Today: ":"آج باقی: ")+fmt(row.today)+' · '+(english?"Previous: ":"سابقہ باقی: ")+fmt(row.previous)+'</small></div></li>').join("")+'</ol>':'<p class="wz-pending-empty">'+empty+'</p>');
+ (owner()?'<div class="recovery-notice-heading">'+(english?"Password reset requests":"پاس ورڈ ری سیٹ کی درخواستیں")+(recovery.ids.length?' ('+recovery.ids.length+')':'')+'</div>':'')+
+ (recovery.ids.length?'<ol>'+recovery.ids.map(id=>'<li><button type="button" class="button secondary recovery-request-link" data-recovery-notice-open="'+esc(id)+'" dir="auto">'+esc(id)+' — '+(english?"Open profile":"پروفائل کھولیں")+'</button></li>').join("")+'</ol>':owner()?'<p class="wz-pending-empty">'+(recovery.failed?(english?"Requests unavailable.":"درخواستیں لوڈ نہیں ہو سکیں۔"):recovery.loading?(english?"Loading requests…":"درخواستیں لوڈ ہو رہی ہیں…"):(english?"No pending requests.":"کوئی درخواست نہیں۔"))+'</p>':'')+
+ (!recoveryOnly?'<div class="recovery-notice-heading">'+(english?"Pending recitations":"باقی وظائف کی یاد دہانی")+'</div>':'')+
+ (!recoveryOnly?(rows.length?'<ol>'+rows.map((row,i)=>'<li><span class="wz-pending-index">'+(i+1)+'</span><div><strong dir="auto">'+esc(row.title||"")+'</strong><span class="wz-pending-total">'+(english?"Total pending: ":"کل باقی: ")+fmt(row.total)+'</span><small>'+(english?"Today: ":"آج باقی: ")+fmt(row.today)+' · '+(english?"Previous: ":"سابقہ باقی: ")+fmt(row.previous)+'</small></div></li>').join("")+'</ol>':'<p class="wz-pending-empty">'+empty+'</p>'):'');
  if(host.innerHTML!==markup)host.innerHTML=markup;
  host.hidden=false;
  if(!host.open&&host.isConnected)host.show();
  if(host.open&&!state.noticeManual&&!state.noticeAutoOpen){
    state.noticeAutoOpen=true;markPendingNoticeTime();
  }
- updatePendingBell(rows.length,host.open);
+ updatePendingBell(rows.length,host.open,recovery.ids.length);
 }
 function dismissPendingNotice(){
  const host=$("#wz-dashboard-pending");
@@ -542,6 +556,8 @@ function dismissPendingNotice(){
  refreshPendingNotice();
 }
 document.addEventListener("click",event=>{
+ const requestButton=event.target?.closest?.("[data-recovery-notice-open]");
+ if(requestButton){const id=requestButton.dataset.recoveryNoticeOpen;if(owner()&&recoveryNoticeState().ids.includes(id)){dismissPendingNotice();window.duroodOpenRecoveryProfile?.(id);}return;}
  if(event.target?.closest?.("[data-wz-dismiss-notice]")){dismissPendingNotice();return;}
  if(event.target?.closest?.("[data-wz-toggle-notice]")){
   const host=$("#wz-dashboard-pending");if(!host)return;

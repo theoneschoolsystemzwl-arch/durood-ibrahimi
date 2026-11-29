@@ -1609,6 +1609,12 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 .profile-card .wz-profile-bell.has-pending{box-shadow:0 0 0 1px #e8bd63}
 .profile-card .wz-profile-bell [data-wz-notice-count]{position:absolute;top:-5px;right:-5px;min-width:16px;height:16px;padding:0 2px;display:grid;place-items:center;background:#c63936;color:#fff;border-radius:10px;font:800 10px/1 system-ui}
 .profile-card .wz-profile-bell [data-wz-notice-count][hidden]{display:none!important}
+.profile-card .wz-profile-bell [data-recovery-notice-count]{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 2px;display:grid;place-items:center;background:#d12d39;color:#fff;border:1px solid #ffe09a;border-radius:10px;font:800 10px/1 system-ui}
+.profile-card .wz-profile-bell [data-recovery-notice-count][hidden]{display:none!important}
+.profile-card .wz-profile-bell.has-recovery [data-wz-notice-count]{right:auto;left:-5px;background:#e2a53c;color:#281900}
+#wz-dashboard-pending .recovery-notice-heading{color:#ffe0a0;font-weight:800}
+#wz-dashboard-pending .recovery-request-link{width:100%;min-height:34px;padding:5px 8px;text-align:start;overflow-wrap:anywhere}
+recovery-notices[hidden]{display:none!important}
 #wz-dashboard-pending .wz-pending-empty{margin:6px 0;text-align:center;font-size:.83rem;color:#cde8d9}
 </style>
 <script src="./app-theme.js?v=theme-contrast-20261127-v2"></script>
@@ -5094,9 +5100,9 @@ function dashboard(person) {
   const availableLinks = women ? links.filter(([key]) => !personalTabs.includes(key)) : links;
   const screens = {overview,tasbih:wazaifLanding,'wazifa-reader':tasbih,about,namaz:() => namazPage(person),members:treeMembersPage,ranking,groups,tree:() => tree(person),settings:() => settings(person),messages:groupMessagesPage};
   if (owner) Object.assign(screens,{directory,profile:() => profileDetails(getUser(profileId) || person)});
-  return '<div class="shell'+(owner?'':' member-shell')+'">' + (owner && section==='overview'?'<recovery-notices class="panel" style="display:block" aria-live="polite"></recovery-notices>':'') + (women ? womenSectionCard(person) : profileCard(person)) +
+  return '<div class="shell'+(owner?'':' member-shell')+'">' + (owner?'<recovery-notices hidden></recovery-notices>':'') + (women ? womenSectionCard(person) : profileCard(person)) +
     '<main class="main" id="main-content">'+(section==="overview"?"":prayerTickerMarkup(person))+'<aside id="prayer-alert" class="prayer-alert ur" role="alert">' +
-    (women ? '' : prayerAlertMarkup()) + '</aside>' + (!women?'<dialog id="wz-dashboard-pending" class="wz-dashboard-pending" dir="rtl" data-auto="'+(section==="overview")+'" aria-labelledby="wz-pending-title" hidden></dialog>':"") + (message ? '<div role="status">' + ur(esc(message),'p','notice') + '</div>' : '') +
+    (women ? '' : prayerAlertMarkup()) + '</aside>' + (!women||owner?'<dialog id="wz-dashboard-pending" class="wz-dashboard-pending" dir="rtl" data-recovery-only="'+women+'" data-auto="'+(!women&&section==="overview")+'" aria-labelledby="wz-pending-title" hidden></dialog>':"") + (message ? '<div role="status">' + ur(esc(message),'p','notice') + '</div>' : '') +
     (women && personalTabs.includes(section) ? overview() : (screens[section] || overview)()) + appFooter(person) + tr("</main><nav class=\"bottom-nav\" aria-label=\"Main navigation\"><div class=\"nav-inner\">", '</main><nav class="bottom-nav" aria-label="مرکزی نیویگیشن"><div class="nav-inner">') +
     availableLinks.map(([key,icon,label]) => '<button class="nav" data-action="nav" data-value="' + (key==="members"?"ranking":key) +
       '"' + (key === active ? ' aria-current="page"' : '') + '><span class="nav-icon" aria-hidden="true">' + dashboardNavIcon(key) + '</span>' + label + '</button>').join('') +
@@ -5151,7 +5157,7 @@ function sectionSwitch(person) {
     (women ? 'male' : 'female') + '">' + (women ? tr('Men’s section','مردوں کا سیکشن') : tr('Women’s section','خواتین کا سیکشن')) + '</button>';
 }
 
-function pendingBellMarkup(){return '<button type="button" class="wz-profile-bell" data-wz-toggle-notice aria-controls="wz-dashboard-pending" aria-expanded="false" aria-label="'+tr("Pending recitations","باقی وظائف")+'"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span data-wz-notice-count hidden></span></button>';}
+function pendingBellMarkup(){return '<button type="button" class="wz-profile-bell" data-wz-toggle-notice aria-controls="wz-dashboard-pending" aria-expanded="false" aria-label="'+tr("Pending recitations","باقی وظائف")+'"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span data-wz-notice-count hidden></span><span data-recovery-notice-count hidden></span></button>';}
 function topCornerControls(){
   return '<div class="top-corners">'+duroodLocale.menuMarkup(language)+
     '<button type="button" class="corner-link" data-durood-refresh aria-label="'+tr("Refresh","ریفریش")+'">↻ '+tr("Refresh","ریفریش")+'</button>'+
@@ -5207,7 +5213,7 @@ function womenSectionCard(person) {
     '<small class="muted direct-invites">' + tr('Members (including founder): ', 'بانی سمیت گروپ کے ارکان: ') +
     '<bdi data-profile-member-count>'+(founder?formatNumber(groupMemberCount(founder)):"—")+'</bdi></small>'+
     '<small class="muted">'+tr("Level ","لیول ")+'<bdi data-profile-member-level>'+(founder?formatNumber(memberLevel(founder)):"—")+'</bdi></small></div></div>' +
-    '<div class="profile-card-foot">' + sectionSwitch(person) + (founder?'<span class="pill account-id">'+displayId(founder.id)+'</span>':'') + '</div></section></header>';
+    '<div class="profile-card-foot">' + pendingBellMarkup() + sectionSwitch(person) + (founder?'<span class="pill account-id">'+displayId(founder.id)+'</span>':'') + '</div></section></header>';
 }
 
 function changeLanguage(value) {
@@ -5339,7 +5345,7 @@ function render({keepScroll = false} = {}) {
       tr('Back to login','لاگ اِن پر واپس جائیں') + '</button></p></main>'
     : authMarkup();
   app.innerHTML = person ? content : content + appFooter(null);
-  if(person){syncDashboardFireworks();if(!ownerViewingWomen())window.duroodWazaif?.refreshPendingNotice?.();}
+  if(person){syncDashboardFireworks();window.duroodWazaif?.refreshPendingNotice?.();}
   else {resetProfileCelebration();}
   if (person && section === 'tasbih') { window.duroodWazaif?.render?.(); window.duroodStaticLocale?.mount(document.getElementById('wazaif-root')); }
   if (person && section === 'wazifa-reader') updateReader();
@@ -6087,9 +6093,9 @@ document.addEventListener('keydown',event => {
 
 <script type="module">
 import "./profile-contacts.js";
-import "./wazaif.js?release=audit-safety-20261129-v1";
+import "./wazaif.js?release=recovery-bell-20261129-v4";
 import {qazaReadSpark,qazaSaveSpark} from "./qaza-firebase.js?v=qaza-audit-1";
-import "./owner-recovery.js";
+import "./owner-recovery.js?v=recovery-bell-20261129-v4";
 import {auth,db} from "./firebase-client.js";
 import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=audit-safety-20261129-v1";
 import {loadMemberProfile,claimDeviceSession,watchDeviceSession,signOut,onAuthStateChanged,sessionId} from "./member-auth.js?release=latest-device-v1";

@@ -4,21 +4,18 @@ import {prepareApproval,approveRecovery,watchRecoveryRequests} from "./member-re
 
 class RecoveryNotices extends HTMLElement{
   connectedCallback(){
+    const uid=auth.currentUser?.uid;this.ownerUid=uid;this.requestIds=null;this.failed=false;
+    if(!uid)return;
+    const refresh=()=>window.duroodWazaif?.refreshPendingNotice?.();
     this.stop=watchRecoveryRequests(ids=>{
-      this.replaceChildren();
-
-      const title=document.createElement("h2");
-      title.textContent="پاس ورڈ ری سیٹ کی درخواستیں ("+ids.length+")";
-      this.append(title);
-      for(const id of ids){
-        const button=document.createElement("button");
-        button.type="button";button.className="button secondary";button.textContent=id+" — پروفائل کھولیں";
-        button.onclick=()=>window.duroodOpenRecoveryProfile(id);
-        this.append(button);
-      }
-    },()=>{this.textContent="پاس ورڈ کی درخواستیں لوڈ نہیں ہو سکیں۔";});
+      if(!this.isConnected||auth.currentUser?.uid!==uid)return;
+      this.requestIds=[...new Set(ids)].sort();this.failed=false;refresh();
+    },()=>{
+      if(!this.isConnected||auth.currentUser?.uid!==uid)return;
+      this.requestIds=null;this.failed=true;refresh();
+    });
   }
-  disconnectedCallback(){this.stop?.();}
+  disconnectedCallback(){this.stop?.();this.requestIds=null;this.ownerUid=null;}
 }
 
 function showCode(code,id){
