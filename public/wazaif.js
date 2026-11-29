@@ -426,7 +426,7 @@ function setMember(profile){
   if(!profile?.uid)return;
   if(state.profile?.uid===profile.uid){state.profile=profile;return;}
   stop();
-  logBook={task:"_all_",day:"",key:"",events:[],busy:false,complete:false,error:false};
+  logBook={task:"_group_",day:"",key:"",events:[],busy:false,complete:false,error:false};
   state.profile=profile;state.noticeDismissed=false;state.noticeManual=false;state.noticeAutoOpen=false;wzSync.start(profile.uid);state.group=null;state.groupExists=false;state.groupStats=null;
   state.yearStats=null;state.groupMember=null;state.groupDays={};state.groupDaysReady=false;state.personal=[];state.inbox=[];state.shareFor=null;state.shareNotice="";state.mode="list";state.error="";
   state.bootstrapTried=false;state.tapQueue=0;state.lastTapAt=0;state.tapMetaQueue=[];state.historyDay=null;state.continueFor=null;state.continueEdit=false;state.tapBusy=false;state.historyLimit=60;state.draftDay=null;
@@ -1500,7 +1500,7 @@ function syncContinuationForm(changed=""){
 }
 
 
-let logBook={task:"_all_",day:"",key:"",events:[],busy:false,complete:false,error:false};
+let logBook={task:"_group_",day:"",key:"",events:[],busy:false,complete:false,error:false};
 function logText(en,ur,id){
  const lang=document.documentElement.lang;
  return lang==="ur"?ur:lang==="id"?id:en;
@@ -1509,12 +1509,13 @@ function renderLog(root){
  const t=logText, all=logBook.task==="_all_", group=logBook.task==="_group_";
  const task=group?currentGroup():state.personal.find(row=>row.id===logBook.task);
  const ledger=group?state.groupDays:task?.dailyLedger||{};
- const days=Object.keys(ledger).filter(dayOk).sort().reverse();
- if(!logBook.day)logBook.day=all?groupReadingDay():days[0]||readingDay();
+ const latest=all||group?groupReadingDay():readingDay();
+ if(!logBook.day)logBook.day=latest;
  const day=logBook.day;
- const option=(value,label,selected)=>'<option value="'+esc(value)+'"'+(selected?' selected':'')+'>'+esc(label)+'</option>';
- const choices=option("_all_",t("All wazaif · full day","تمام وظائف · پورا دن","Semua wazifa · sehari penuh"),all)+option("_group_",t("Group wazifa","گروپ وظیفہ","Wazifa grup")+" · "+currentGroup().title,group)+
-   personalList().map(row=>option(row.id,wazifaSerial(row)+" · "+row.title,row.id===logBook.task)).join("");
+ const tab=(id,label,title)=>'<button type="button" class="wz-button" data-log-task="'+esc(id)+'" aria-pressed="'+(logBook.task===id)+'" title="'+esc(title)+'">'+esc(label)+'</button>';
+ const choices=tab("_group_",t("Group wazifa 1","گروپ وظیفہ 1","Wazifa grup 1"),currentGroup().title)+
+   tab("_all_",t("All wazaif","تمام وظائف","Semua wazifa"),t("Full day","پورا دن","Sehari penuh"))+
+   '<div class="wz-log-grid">'+personalList().map(row=>tab(row.id,wazifaSerial(row),row.title)).join("")+'</div>';
  const stamp=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Karachi",day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
  const rows=logBook.events.slice().sort((a,b)=>b.createdAt.seconds-a.createdAt.seconds||b.createdAt.nanoseconds-a.createdAt.nanoseconds);
  const names=new Map(personalList().map(row=>[row.id,wazifaSerial(row)+" · "+row.title]));
@@ -1547,8 +1548,8 @@ function renderLog(root){
    const source=method==="manual"?t("Manual","دستی","Manual"):t("Tasbih","تسبیح","Tasbih");
    const delta=signedChange(row);
    const change=delta===null?unknown+' <bdi dir="ltr">±'+fmt(row.amount)+'</bdi>':(delta<0?removed:added)+' '+signedNumber(delta);
-   const balance=hasBalances(row)?'<br><small>'+t("Before","پہلے","Sebelum")+' <bdi>'+fmt(row.beforeTotal)+'</bdi> · '+t("After","بعد میں","Sesudah")+' <bdi>'+fmt(row.afterTotal)+'</bdi></small>':'';
-   return '<tr><td dir="ltr">'+esc(stamp.format(row.createdAt.toDate()))+'</td>'+(all?'<td>'+esc(nameOf(row.taskId))+'<br><small dir="ltr">'+esc(row.day)+'</small></td>':'')+'<td>'+esc(source)+'</td><td>'+change+balance+'</td></tr>';
+   const balance=n=>hasBalances(row)?'<bdi>'+fmt(n)+'</bdi>':'—';
+   return '<tr><td><bdi>'+esc(stamp.format(row.createdAt.toDate()))+'</bdi></td><td>'+esc(nameOf(row.taskId))+'<br><small><bdi>'+esc(row.day)+'</bdi></small></td><td>'+balance(row.beforeTotal)+'</td><td>'+change+'<br><small>'+esc(source)+'</small></td><td>'+balance(row.afterTotal)+'</td></tr>';
  }).join("");
  const key=JSON.stringify([state.profile.uid,logBook.task,day]);
  const hasDay=Object.hasOwn(ledger,day);
@@ -1558,37 +1559,37 @@ function renderLog(root){
    if(Number.isFinite(e.manualCount))summary+=" · "+t("Manual","دستی","Manual")+" "+fmt(e.manualCount);
    if(Number.isFinite(e.tasbihCount))summary+=" · "+t("Tasbih","تسبیح","Tasbih")+" "+fmt(e.tasbihCount);
  }
- let breakdown="";
+ let chart="";
  if(logBook.complete&&rows.length){
-   const totals=new Map();
+   const sums=[0,0,0];
    for(const row of rows){
-     const id=row.taskId==="_durood_"?"_group_":row.taskId;
-     const line=totals.get(id)||{entries:0,plus:0,minus:0,unsigned:0};
-     const delta=signedChange(row);
-     line.entries++;
-     if(delta===null)line.unsigned+=row.amount;
-     else if(delta<0)line.minus+=Math.abs(delta);
-     else line.plus+=delta;
-     totals.set(id,line);
+     const change=signedChange(row);
+     sums[change===null?2:change<0?1:0]+=Math.abs(change??row.amount);
    }
-   breakdown='<table style="width:100%"><thead><tr><th>'+t("Wazifa","وظیفہ","Wazifa")+'</th><th>'+t("Entries","انٹریاں","Entri")+'</th><th>'+t("Changes","تبدیلیاں","Perubahan")+'</th></tr></thead><tbody>'+
-     Array.from(totals,([id,line])=>'<tr><td>'+esc(nameOf(id))+'</td><td>'+line.entries+'</td><td>'+
-       added+' '+signedNumber(line.plus)+'<br>'+removed+' '+signedNumber(-line.minus)+'<br>'+
-       t("Confirmed net","معلوم خالص تبدیلی","Perubahan bersih terkonfirmasi")+' '+signedNumber(line.plus-line.minus)+
-       (line.unsigned?'<br>'+unknown+' '+fmt(line.unsigned):'')+'</td></tr>').join("")+'</tbody></table>';
+   const peak=Math.max(1,...sums);
+   chart='<figure class="wz-log-chart"><figcaption>'+t("Daily changes","دن کا گراف","Grafik perubahan harian")+'</figcaption>'+
+     [added,removed,unknown].map((label,i)=>i===2&&!sums[i]?"":'<div><span>'+label+'</span><span class="wz-log-track"><i style="width:'+100*sums[i]/peak+'%"></i></span><bdi>'+["＋","−","±"][i]+fmt(sums[i])+'</bdi></div>').join("")+'</figure>';
  }
- const dateList=days.map(d=>option(d,d+" · "+fmt(ledger[d].count),d===day)).join("");
- root.innerHTML='<h1>'+t("Log","لاگ","Riwayat")+'</h1><div style="display:flex;justify-content:flex-start;direction:ltr;flex-wrap:wrap;gap:.5rem">'+
-  '<select class="wz-button" id="wz-log-task" dir="auto" aria-label="'+t("Wazifa","وظیفہ","Wazifa")+'">'+choices+'</select>'+
-  '<input type="date" class="wz-button" id="wz-log-day" aria-label="'+(all?t("Date saved (Pakistan)","محفوظ ہونے کی تاریخ (پاکستان)","Tanggal simpan (Pakistan)"):t("Ledger date","کھاتے کی تاریخ","Tanggal catatan"))+'" value="'+esc(day)+'" max="'+readingDay()+'">'+
-  (days.length?'<select class="wz-button" id="wz-log-history" aria-label="'+t("Saved dates","محفوظ تاریخیں","Tanggal tersimpan")+'"><option value="">'+t("Saved dates","محفوظ تاریخیں","Tanggal tersimpan")+'</option>'+dateList+'</select>':'')+'</div>'+
-  '<h2><bdi>'+esc(day)+'</bdi> · '+(all?t("Full day (PKT)","پورا دن (پاکستانی وقت)","Sehari penuh (PKT)"):t("Ledger","کھاتہ","Catatan"))+'</h2><p>'+esc(summary)+'</p>'+breakdown+
-  '<table style="width:100%;font-variant-numeric:tabular-nums"><thead><tr><th>'+t("Saved at (PKT)","محفوظ ہونے کا وقت (پاکستان)","Disimpan (PKT)")+'</th>'+(all?'<th>'+t("Wazifa / ledger date","وظیفہ / کھاتے کی تاریخ","Wazifa / tanggal catatan")+'</th>':'')+'<th>'+t("Source","ذریعہ","Sumber")+'</th><th>'+t("Count","تعداد","Jumlah")+'</th></tr></thead><tbody>'+body+'</tbody></table>'+
+ const columns=[t("Saved at (PKT)","تاریخ و وقت (پاکستان)","Disimpan (PKT)"),t("Wazifa / ledger date","وظیفہ / کھاتے کی تاریخ","Wazifa / tanggal catatan"),t("Before","پہلا ٹوٹل","Sebelum"),t("Change","اضافہ / کمی","Perubahan"),t("After","نیا ٹوٹل","Sesudah")];
+ root.innerHTML='<h1>'+t("Log","لاگ","Riwayat")+'</h1><div class="wz-log-tabs">'+choices+'</div>'+
+  '<h2>'+esc(all?t("All wazaif","تمام وظائف","Semua wazifa"):nameOf(logBook.task))+'</h2>'+
+  '<div class="wz-log-date" dir="ltr"><button type="button" class="wz-button" data-log-step="-1" aria-label="'+t("Previous day","پچھلا دن","Hari sebelumnya")+'">−</button>'+
+  '<label>'+ (all?t("Date saved (PKT)","محفوظ ہونے کی تاریخ (پاکستان)","Tanggal simpan (PKT)"):t("Ledger date","کھاتے کی تاریخ","Tanggal catatan"))+'<input type="date" id="wz-log-day" value="'+esc(day)+'" max="'+latest+'"></label>'+
+  '<button type="button" class="wz-button" data-log-step="1" aria-label="'+t("Next day","اگلا دن","Hari berikutnya")+'" '+(day>=latest?'disabled':'')+'>+</button></div>'+
+  (summary?'<p>'+esc(summary)+'</p>':'')+chart+
+  '<div class="wz-log-scroll"><table><thead><tr>'+columns.map(c=>'<th scope="col">'+c+'</th>').join("")+'</tr></thead><tbody>'+body+'</tbody></table></div>'+
   '<p role="status">'+(logBook.error?t("Could not load receipts.","رسیدیں لوڈ نہیں ہو سکیں۔","Gagal memuat bukti."):logBook.busy?t("Loading…","لوڈ ہو رہا ہے…","Memuat…"):!body&&logBook.complete?t("No saved receipts for this date.","اس تاریخ کی کوئی رسید موجود نہیں۔","Tidak ada bukti untuk tanggal ini."):"")+'</p>'+
   (rows.some(row=>signedChange(row)===null)?'<small>'+t("Earlier manual receipts show the amount only. Addition or subtraction was not recorded.","پرانی دستی رسیدوں میں صرف مقدار محفوظ ہے۔ اضافہ یا کمی کی سمت دستیاب نہیں۔","Bukti manual lama hanya menyimpan jumlah tanpa arah koreksi.")+'</small>':'')+
   (!logBook.busy?'<button class="wz-button" id="wz-log-refresh">'+t("Refresh log","لاگ تازہ کریں","Muat ulang")+'</button>':'');
- root.querySelector("#wz-log-task").onchange=e=>resetLog(e.target.value,day);
- for(const field of root.querySelectorAll("#wz-log-day,#wz-log-history"))field.onchange=e=>{if(dayOk(e.target.value)&&e.target.value<=(all?groupReadingDay():readingDay()))resetLog(logBook.task,e.target.value);};
+ for(const item of root.querySelectorAll("[data-log-task]"))item.onclick=()=>resetLog(item.dataset.logTask,day);
+ for(const step of root.querySelectorAll("[data-log-step]"))step.onclick=()=>{
+   const next=addDays(day,Number(step.dataset.logStep));
+   if(dayOk(next)&&next<=latest)resetLog(logBook.task,next);
+ };
+ root.querySelector("#wz-log-day").onchange=e=>{
+   if(dayOk(e.target.value)&&e.target.value<=latest)resetLog(logBook.task,e.target.value);
+   else e.target.value=day;
+ };
  const refresh=root.querySelector("#wz-log-refresh");
  if(refresh)refresh.onclick=()=>resetLog(logBook.task,day);
  if(logBook.key!==key)void readLogDay(key);
