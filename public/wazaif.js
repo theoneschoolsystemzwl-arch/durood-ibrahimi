@@ -1,7 +1,7 @@
 // Authenticated Wazaif: one owner-controlled group task and private member tasks.
 // No personal task is ever stored in another member's browser or Firestore path.
 import {auth,db} from "./firebase-client.js";
-import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=audit-safety-20261129-v1";
+import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=dated-sources-20261130";
 import {readingDay,groupReadingDay,recordPersonalWazifa,recordGroupWazifaOnly} from "./wazaif-counter.js?v=wazifa-entry-log-20261129-v1";
 import {collection,doc,onSnapshot,query,limit,serverTimestamp,setDoc,updateDoc,deleteDoc,runTransaction,getDocFromServer,getDocsFromServer,where,startAfter,orderBy}
   from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
@@ -181,12 +181,12 @@ const state={
 };
 
 const wzSync=createDurableTasbihSync({
- prefix:"durood-wazaif-sync-v3",autoSaveMs:300000,
+ prefix:"durood-wazaif-sync-v3",autoSaveMs:300000,autoSaveTaskId:"_group_",
  getUid:()=>auth.currentUser?.uid,
  send:op=>op.taskId==="_group_"?
   recordGroupWazifaOnly(op.count,op.day,op.id):
   recordPersonalWazifa(op.taskId,op.count,op.day,{
-   durationMs:op.durationMs,intervals:op.intervals,source:op.source,inputMethod:"tasbih",syncId:op.id}),
+   durationMs:op.durationMs,intervals:op.intervals,source:op.source,inputMethod:op.source,syncId:op.id}),
  onChange:()=>{updateWzSyncStatus();if(["personal-reader","group-reader"].includes(state.mode))refreshHeroReader();}
 });
 function updateWzSyncStatus(){
@@ -204,7 +204,7 @@ function updateWzSyncStatus(){
  // Distinguish locally durable counts from server-confirmed counts.
  el.hidden=!(busy||state.tapBusy||pending);
  el.style.display=el.hidden?"none":"block";
- el.textContent=busy||state.tapBusy?"محفوظ کیا جا رہا ہے…":pending?((why?why+" • ":"")+fmt(pending)+" گنتی فون میں محفوظ؛ خودکار سنک باقی ہے۔"):"";
+ el.textContent=busy||state.tapBusy?"محفوظ کیا جا رہا ہے…":pending?((why?why+" • ":"")+fmt(pending)+" گنتی فون میں محفوظ ہے۔"):"";
 }
 function resetWzSession(){
  state.tapQueue=0;state.lastTapAt=0;state.clockMs=0;state.clockStart=null;
@@ -977,8 +977,9 @@ function selectedDayFigures(group,w,record,day=readingDay()){
  const selected=group?groupReadingDay():day;
  const entry=record?.dailyLedger?.[selected]||{};
  const dated=group?null:datedProgress(record).find(item=>item.day===selected);
- const pending=wzSync.pending(group?"_group_":state.readerId,selected);
- const isToday=selected===(group?groupReadingDay():readingDay());
+ const taskId=group?"_group_":state.readerId;
+ const queuedManual=group?0:wzSync.pending(taskId,selected,"manual");
+ const queuedTasbih=wzSync.pending(taskId,selected,"tasbih");
  const base=group?ownGroupDay(selected):
   Math.max(0,Number(dated?.count??entry.count??(record?.day===selected?record.today:0))||0);
  const source=readingSources(entry,base);
@@ -986,9 +987,9 @@ function selectedDayFigures(group,w,record,day=readingDay()){
  const previous=Math.max(0,Number(dated?.previousDue)||0);
  const credit=Math.max(0,Number(dated?.previousCredit)||0);
  const goal=Math.max(0,dailyGoal+previous-credit);
- const read=base+pending;
- const tasbih=(group?base:source.tasbih)+pending;
- const manual=group?0:source.manual;
+ const read=group?base+queuedTasbih:base;
+ const tasbih=(group?base:source.tasbih)+queuedTasbih;
+ const manual=(group?0:source.manual)+queuedManual;
  return {goal,tasbih,manual,read,pending:Math.max(0,goal-read)};
 }
 function fiveTargetProgress(d,pending=0){
@@ -999,7 +1000,7 @@ function fiveTargetProgress(d,pending=0){
 function fiveTargetLine(w,record){
  const day=state.draftDay||readingDay();
  const d=selectedDayFigures(false,w,record,day);
- const percent=fiveTargetProgress(d);
+ const percent=fiveTargetProgress(d,wzSync.pending(state.readerId,day));
  return '<progress class="wz-five-target-line" id="wz-five-target-line" max="100" value="'+percent+'" aria-label="آج کے باقی ہدف کی تکمیل" dir="rtl"></progress>';
 }
 function fiveFigureMarkup(group,w,record){
@@ -1388,7 +1389,7 @@ function refreshHeroReader(){
   const left=Math.max(0,s.totalGoal-total);
   const percent=s.totalGoal?Math.min(100,total*100/s.totalGoal):0;
  const set=(id,value)=>{const el=root.querySelector("#"+id);if(el)el.textContent=value;};
- set("wz-dial-number",fmt(state.tapQueue));set("wz-unsaved",fmt(state.tapQueue));
+ set("wz-dial-number",fmt(group?state.tapQueue:wzSync.pending(taskId,state.draftDay||readingDay())));set("wz-unsaved",fmt(state.tapQueue));
  const save=root.querySelector('[data-wazifa-action="save-taps"]');
  if(save)save.disabled=state.tapBusy||state.tapQueue===0;
  set("wz-hero-total",fmt(total));set("wz-hero-left",fmt(left));
@@ -1404,7 +1405,7 @@ function refreshHeroReader(){
  for(const [id,value] of [["wz-five-goal",d.goal],["wz-five-tasbih",d.tasbih],
   ["wz-five-manual",d.manual],["wz-five-read",d.read],["wz-five-pending",d.pending]])set(id,fmt(value));
  const fiveLine=root.querySelector("#wz-five-target-line");
- if(fiveLine&&!group)fiveLine.value=fiveTargetProgress(d);
+ if(fiveLine&&!group)fiveLine.value=fiveTargetProgress(d,wzSync.pending(state.readerId,state.draftDay||readingDay()));
  const pendingCell=root.querySelector("#wz-five-pending");
  if(pendingCell){pendingCell.classList.toggle("is-pending",d.pending>0);
   pendingCell.classList.toggle("is-done",d.pending===0);}
@@ -1549,7 +1550,7 @@ function renderLog(root){
  }
  function signedNumber(n){return '<bdi dir="ltr">'+(n<0?'−':n>0?'+':'')+fmt(Math.abs(n))+'</bdi>';}
  const body=rows.map(row=>{
-   const method=row.inputMethod||row.source;
+   const method=row.source||row.inputMethod;
    const source=method==="manual"?t("Manual","دستی","Manual"):t("Tasbih","تسبیح","Tasbih");
    const delta=signedChange(row);
    const change=delta===null?unknown+' <bdi dir="ltr">±'+fmt(row.amount)+'</bdi>':(delta<0?removed:added)+' '+signedNumber(delta);
@@ -2041,7 +2042,7 @@ function tap(){
  try{playWazifaFeedback();}catch{}
  try{const k=draftStorageKey();if(k)localStorage.setItem(k+"-v3-imported","1");}catch{}
  persistDraft();
- const el=$("#wz-dial-number");if(el)el.textContent=fmt(state.tapQueue);
+ const el=$("#wz-dial-number");if(el)el.textContent=fmt(wzSync.pending(state.mode==="group-reader"?"_group_":state.readerId,day));
  const dial=$("#wz-dial");
  if(dial){
   const cycle=state.tapQueue%100||100;
