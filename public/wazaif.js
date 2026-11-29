@@ -153,7 +153,7 @@ function fixedPlanMarkup(task,reader=false){
  dateTile("آغاز کی تاریخ",task.startDate)+dateTile("اختتامی تاریخ",visible.endDate||"جاری")+
  statTile("کل پڑھے گئے",p.total,reader?"wz-fixed-total":"")+
  dailyTile+statTile("کل ہدف",p.goal)+
- statTile("مجموعی باقی",p.remainingCount,reader?"wz-fixed-left":"")+
+ statTile("مجموعی باقی",p.remainingCount,reader?"wz-fixed-left":"",overallDue(p.remainingCount))+
  statTile("آج پڑھا",p.todayTotal,reader?"wz-fixed-today":"")+
  statTile("آج باقی",personalTodayLeft(task)??p.todayLeft,reader?"wz-fixed-today-left":"",dueStatus(personalTodayLeft(task)))+
  '<div class="wz-stat"><small>فیصد تکمیل</small><strong>'+p.progress+'%</strong></div>'+
@@ -650,6 +650,9 @@ function tasbihTabLabel(title){
  const lang=globalThis.duroodStaticLocale?.selection()||"ur";
  return /تسبیح\s*$/u.test(name)?name:name+" "+(lang==="ur"?"تسبیح":"Tasbih");
 }
+function overallDue(left){
+ return left>0?"overall-pending":dueStatus(left);
+}
 function dueStatus(left){
  return Number.isFinite(left)?(left>0?"pending":"done"):"unknown";
 }
@@ -725,7 +728,7 @@ function personalCardSummary(task){
  return cardPlanBoard({tiles:[
  ["اصل مدت",daily?"روزانہ":"اوپن"],["کل دن",fmt(days)],["حالت",taskStatus(task)],
  ["آغاز کی تاریخ",task.startDate||"—"],["اختتامی تاریخ","مقرر نہیں"],["کل پڑھے گئے",fmt(total)],
- ["آج کا ہدف",boardCount(dayGoal)],[daily?"اب تک کا کل ہدف":"کل ہدف",fmt(goal)],["مجموعی باقی",fmt(left)],
+ ["آج کا ہدف",boardCount(dayGoal)],[daily?"اب تک کا کل ہدف":"کل ہدف",fmt(goal)],["مجموعی باقی",fmt(left),overallDue(left)],
  ["آج پڑھا",fmt(read)],["آج باقی",boardCount(todayLeft),dueStatus(todayLeft)],["فیصد تکمیل",percent===null?"—":fmt(percent)+"%"]],
  progress:percent,daysProgress:daily?boardPercent(read,dayGoal):null,daysLabel:"آج کے ہدف کی پیش رفت",
  foot:daily?(total>compared?"مجموعی بقایا تاریخ وار محفوظ شمار سے ہے؛ بے تاریخ پرانا شمار کل پڑھے گئے میں شامل ہے۔":"روزانہ اہداف کا مجموعہ آغاز سے آج تک؛ موقوف دن سیٹنگ کے مطابق۔"):"اوپن وظیفے کا مجموعی ہدف، روزانہ کی مقررہ پابندی نہیں۔"});
@@ -744,7 +747,7 @@ function groupCardPlan(g,today,todayCount,all,remaining){
  return cardPlanBoard({tiles:[
  ["سال کے کل دن",period?fmt(days):"—"],["گزرے دن",period?fmt(elapsed):"—"],["باقی دن",period?fmt(Math.max(0,days-elapsed)):"—"],
  ["وظیفے کا آغاز",g.startDate||"—"],["سال کا اختتام",period?.end||"—"],["میرا کل پڑھا",boardCount(all)],
- ["آج کا ہدف",boardCount(dayGoal)],["میرا سالانہ ہدف",boardCount(annualGoal)],["سالانہ باقی",boardCount(left)],
+ ["آج کا ہدف",boardCount(dayGoal)],["میرا سالانہ ہدف",boardCount(annualGoal)],["سالانہ باقی",boardCount(left),overallDue(left)],
  ["آج پڑھا",boardCount(todayCount)],["آج باقی",boardCount(remaining??dayLeft),dueStatus(remaining)],["فیصد تکمیل",percent===null?"—":fmt(percent)+"%"]],
  progress:percent,progressLabel:"سالانہ تعداد کی پیش رفت",daysProgress:period?boardPercent(elapsed,days):null,
  foot:"اسلامی سال کا آغاز: "+(period?.start||"—")+" · اس سال پڑھا: "+boardCount(annual)+" · ہفتہ وار ہدف: "+boardCount(n(goals?.weeklyGoal))+" · ماہانہ ہدف: "+boardCount(n(goals?.monthlyGoal))});
@@ -903,8 +906,8 @@ function heroIcon(name){
  };
  return '<svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">'+(paths[name]||paths.target)+'</svg>';
 }
-function heroStat(label,value,icon,id){
- return '<div class="wz-hero-stat">'+'<div class="wz-hero-stat-copy"><small>'+esc(label)+'</small><strong'+(id?' id="'+id+'"':'')+'>'+esc(value)+'</strong></div></div>';
+function heroStat(label,value,icon,id,due){
+ return '<div class="wz-hero-stat"'+(due?' data-wz-due="'+due+'"':'')+'>'+'<div class="wz-hero-stat-copy"><small>'+esc(label)+'</small><strong'+(id?' id="'+id+'"':'')+'>'+esc(value)+'</strong></div></div>';
 }
 function heroTile(label,value,icon,id){
  return '<div class="wz-hero-tile">'+'<small>'+esc(label)+'</small><strong'+(id?' id="'+id+'"':'')+'>'+esc(value)+'</strong></div>';
@@ -1301,7 +1304,7 @@ function readerMarkup(group){
  heroTile("آج باقی",fmt(group?Math.max(0,s.dailyGoal-ownGroupDay(today)):s.dayLeft),"hourglass","wz-mini-left")+'</div>')+
  (group?"":'<div class="wz-hero-topstats">'+
  heroStat("کل پڑھی گئی تعداد",fmt(s.total),"book","wz-hero-total")+
- (group?"":heroStat(s.continuing?"مجموعی باقی":"باقی",fmt(s.left),"hourglass","wz-hero-left")+
+ (group?"":heroStat(s.continuing?"مجموعی باقی":"باقی",fmt(s.left),"hourglass","wz-hero-left",overallDue(s.left))+
  heroStat(s.continuing?"کل ہدف":"مجموعی ہدف",fmt(s.totalGoal),"target","wz-hero-goal"))+
  '</div>')+
  '<div class="wz-progress-trio" role="group" aria-label="مجموعی تکمیل، باقی اور روزانہ ہدف">'+
@@ -1389,6 +1392,8 @@ function refreshHeroReader(){
  const save=root.querySelector('[data-wazifa-action="save-taps"]');
  if(save)save.disabled=state.tapBusy||state.tapQueue===0;
  set("wz-hero-total",fmt(total));set("wz-hero-left",fmt(left));
+ const overallTile=root.querySelector("#wz-hero-left")?.closest(".wz-hero-stat");
+ if(overallTile)overallTile.dataset.wzDue=overallDue(left);
  set("wz-hero-progress-label",percent.toFixed(2)+"%");
  set("wz-hero-today",fmt(todayCount));set("wz-hero-day-left",fmt(dayLeft));
   if(s.continuing)set("wz-hero-days-left",fmt(left));
