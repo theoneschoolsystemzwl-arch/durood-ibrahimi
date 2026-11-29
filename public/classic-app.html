@@ -1628,6 +1628,18 @@ recovery-notices[hidden]{display:none!important}
 :root[data-theme] body .namaz-card :is(button.namaz-jamat,button.namaz-solo,button.namaz-missed,button.qaza-options-missed,button.namaz-made,button.qaza-paid,button.qaza-options-paid):not(.qaza-holding) :is(span,strong,small,time){color:inherit!important;-webkit-text-fill-color:currentColor!important}
 :root[data-theme] body .namaz-card button.namaz-made:not(.qaza-holding) .namaz-icon{color:inherit!important}
 </style>
+<style id="live-qibla-compass-style">
+:root[data-theme] .qibla-live .qibla-rose{width:min(190px,75vw);height:auto;aspect-ratio:1;isolation:isolate;border:2px solid #b69a58;background:radial-gradient(circle,#fff 0%,#f4faf5 55%,#d7e8dc 100%);box-shadow:inset 0 0 0 5px #ffffffb8,0 3px 10px #0002;overflow:hidden}
+.qibla-live .qibla-rose:before{content:"";position:absolute;inset:11px;border:1px dashed #789886;border-radius:50%;pointer-events:none}
+.qibla-live .qibla-north,.qibla-live .qibla-east,.qibla-live .qibla-south,.qibla-live .qibla-west{position:absolute;font:bold 12px Arial,sans-serif;color:#254b3b!important}
+.qibla-live .qibla-north{top:16px;left:50%;transform:translateX(-50%)}.qibla-live .qibla-east{right:16px;top:50%;transform:translateY(-50%)}.qibla-live .qibla-south{bottom:16px;left:50%;transform:translateX(-50%)}.qibla-live .qibla-west{left:16px;top:50%;transform:translateY(-50%)}
+.qibla-live .qibla-top-mark{position:absolute;top:0;left:50%;transform:translateX(-50%);font-size:11px;color:#a77916!important;z-index:3}
+.qibla-live .qibla-needle{width:40px;height:144px;display:grid;place-items:center;position:relative;z-index:2;transform-origin:50% 50%;transition:transform 90ms linear;color:#16704a!important}
+.qibla-live .qibla-rose.qibla-aligned{border-color:#20a35c;box-shadow:inset 0 0 0 5px #baf1c5,0 0 12px #38b76b80}
+.qibla-live .qibla-live-status,.qibla-live .qibla-live-angle{text-align:center;margin:4px 0;font-weight:700}
+.qibla-live .qibla-live-controls{display:flex;justify-content:center;margin:6px 0}
+.qibla-live .qibla-live-controls button{min-height:40px}
+</style>
 </head>
 <body>
 <div id="app"></div>
@@ -4359,6 +4371,16 @@ function alarmSettings(config) {
     feedback('prayer-alarm-feedback') + '</form></details>';
 }
 
+function qiblaLiveMarkup(bearing,confirmed) {
+  const t=(en,ur,id)=>language==='id'?id:language==='ur'?ur:en;
+  return '<div data-qibla-live data-bearing="'+bearing+'" data-confirmed="'+Boolean(confirmed)+'" class="qibla-live">'+
+    '<div class="qibla-rose" dir="ltr" aria-hidden="true"><span class="qibla-top-mark">▼</span><span class="qibla-north">N</span><span class="qibla-east">E</span><span class="qibla-south">S</span><span class="qibla-west">W</span><span class="qibla-needle" style="transform:rotate('+bearing+'deg)"><svg viewBox="0 0 40 144" width="40" height="144"><path d="M20 3 36 51 23 42 23 76 17 76 17 42 4 51Z" fill="currentColor"/><path d="M17 69h6v60l-3 10-3-10Z" fill="#b69a58"/><circle cx="20" cy="72" r="5" fill="#f4d984" stroke="#755720"/></svg></span></div>'+
+    '<p class="qibla-live-status" data-qibla-status role="status">'+(confirmed?t('Hold the phone flat, then enable the compass.','موبائل سیدھا اور ہموار رکھیں، پھر کمپاس چلائیں۔','Letakkan ponsel mendatar, lalu aktifkan kompas.'):t('Save your actual location first in location settings.','پہلے مقام کی سیٹنگ میں اپنا اصل مقام محفوظ کریں۔','Simpan lokasi Anda terlebih dahulu.'))+'</p>'+
+    '<p class="qibla-live-angle" data-qibla-angle dir="ltr">—</p>'+
+    '<div class="qibla-live-controls"><button type="button" class="button" data-qibla-toggle'+(confirmed?'':' disabled')+'>'+t('Enable compass & sound','کمپاس اور آواز چلائیں','Aktifkan kompas & suara')+'</button></div>'+
+    '<p class="prayer-note qibla-caption">'+t('Turn your phone until the needle points up. Sound repeats near Qibla. Compass readings are approximate; keep away from magnets and metal.','موبائل گھمائیں یہاں تک کہ سوئی اوپر کی طرف ہو۔ قبلہ رخ کے قریب آواز بار بار آئے گی۔ کمپاس اندازاً سمت بتاتا ہے؛ مقناطیس اور دھات سے دور رہیں۔','Putar ponsel sampai jarum mengarah ke atas. Bunyi berulang saat mendekati kiblat. Kompas bersifat perkiraan; jauhkan dari magnet dan logam.')+'</p></div>';
+}
+
 function namazTiming(person) {
   const config = prayerPrefs(person.id);
   const bearing = qiblaBearing(config.lat,config.lon);
@@ -4372,8 +4394,8 @@ function namazTiming(person) {
     tr("<p class=\"prayer-note section\">Times are estimates. Check your local mosque schedule. ⁺¹ means next day, and ⁻¹ means previous day.</p>", '<p class="prayer-note section">اوقات حسابی اندازے ہیں۔ اپنے علاقے کے لیے مقامی مسجد کا شیڈول دیکھیں۔ ⁺¹ اگلی اور ⁻¹ پچھلی تاریخ کو ظاہر کرتا ہے۔</p>') +
     tr("<p class=\"prayer-note\">Tahajjud shows the last third of the night. Ishraq starts about 20 minutes after sunrise. Duha begins later, and Awwabin is between Maghrib and Isha. The Awwabin alert is 15 minutes after Maghrib begins.</p>", '<p class="prayer-note">تہجد میں آخری تہائی رات دکھائی گئی ہے۔ اشراق طلوع کے تقریباً 20 منٹ بعد، چاشت کا تجویز کردہ وقت اس کے بعد، اور اوّابین مغرب کے فرض کے بعد عشاء سے پہلے ہے۔ اوّابین کی یاد دہانی مغرب کے آغاز سے 15 منٹ بعد ہے۔</p>') +
     tr("<section class=\"prayer-sheet section\"><h2>Qibla Direction</h2>", '<section class="prayer-sheet section"><h2>سمتِ قبلہ</h2>') +
-    (bearing===null ? '' : tr("<div class=\"qibla-rose\" aria-hidden=\"true\" dir=\"ltr\"><span class=\"north\">N</span><span class=\"bearing-arrow\" style=\"transform:rotate(", '<div class="qibla-rose" aria-hidden="true" dir="ltr"><span class="north">شمال</span><span class="bearing-arrow" style="transform:rotate(')+bearing+'deg)">↑</span></div>') +
-    '<p class="qibla-caption">'+bearingLabel+tr("</p><p class=\"prayer-note qibla-caption\">The diagram uses true north.</p></section>", '</p><p class="prayer-note qibla-caption">خاکہ حقیقی شمال کے لحاظ سے ہے۔</p></section>') +
+    (bearing===null ? '' : qiblaLiveMarkup(bearing,config.confirmed)) +
+    '<p class="qibla-caption">'+bearingLabel+'</p></section>' +
     timingSettings(config) + alarmSettings(config) + '</section>';
 }
 
@@ -7301,6 +7323,104 @@ ui.addEventListener("submit",event=>{
       .catch(e=>bridge.status("password-feedback",errorText(e),false));
   }
 },true);
+</script>
+<script id="live-qibla-compass-script">
+(()=>{
+  "use strict";
+  const normalize=n=>((n%360)+360)%360;
+  const delta=(target,heading)=>((target-heading+540)%360)-180;
+  let panel=null,audio=null,master=null,timer=0,started=0,lastReading=0,heading=null,needleAngle=0,aligned=false,nextChime=0,source="",badTilt=false,generation=0,voices=[];
+  const t=(en,ur,id)=>document.documentElement.lang==='id'?id:document.documentElement.lang==='ur'?ur:en;
+  const setStatus=(node,text)=>{const el=node?.querySelector('[data-qibla-status]');if(el&&el.textContent!==text)el.textContent=text;};
+  const stopVoices=()=>{for(const voice of voices){try{voice.stop();}catch{}}voices=[];};
+  const clearAlignment=()=>{aligned=false;nextChime=0;stopVoices();panel?.querySelector('.qibla-rose')?.classList.remove('qibla-aligned');};
+  function stop(reason){
+    const old=panel;generation++;clearAlignment();panel=null;
+    clearInterval(timer);timer=0;window.removeEventListener('deviceorientationabsolute',onOrientation,true);window.removeEventListener('deviceorientation',onOrientation,true);
+    if(audio){try{void audio.close().catch(()=>{});}catch{}}audio=null;master=null;
+    heading=null;lastReading=0;source="";badTilt=false;
+    if(old?.isConnected){const button=old.querySelector('[data-qibla-toggle]');button.textContent=t('Enable compass & sound','کمپاس اور آواز چلائیں','Aktifkan kompas & suara');button.removeAttribute('aria-pressed');if(reason)setStatus(old,reason);old.querySelector('[data-qibla-angle]').textContent='—';const needle=old.querySelector('.qibla-needle');needle.style.transform='rotate('+Number(old.dataset.bearing)+'deg)';}
+  }
+  function onOrientation(event){
+    if(!panel?.isConnected||document.hidden)return;
+    const apple=Number.isFinite(event.webkitCompassHeading)&&event.webkitCompassHeading>=0;
+    const absolute=event.type==='deviceorientationabsolute'||event.absolute===true;
+    if(!apple&&(!absolute||!Number.isFinite(event.alpha)))return;
+    if(apple&&Number.isFinite(event.webkitCompassAccuracy)&&(event.webkitCompassAccuracy<0||event.webkitCompassAccuracy>25)){heading=null;lastReading=0;clearAlignment();return;}
+    if(Number.isFinite(event.beta)&&Number.isFinite(event.gamma)&&(Math.abs(event.beta)>35||Math.abs(event.gamma)>35)){badTilt=true;heading=null;lastReading=0;clearAlignment();return;}
+    badTilt=false;
+    const angle=Number.isFinite(screen.orientation?.angle)?screen.orientation.angle:(Number(window.orientation)||0);
+    const raw=normalize((apple?event.webkitCompassHeading:360-event.alpha)+angle);
+    heading=heading===null?raw:normalize(heading+delta(raw,heading)*.45);
+    source=apple?'magnetic':'absolute';
+    lastReading=performance.now();
+    // Leave the needle unwrapped to avoid a full turn when crossing 0 degrees.
+    const relative=delta(Number(panel.dataset.bearing),heading);
+    needleAngle+=delta(normalize(relative),normalize(needleAngle));
+    const needle=panel.querySelector('.qibla-needle');
+    if(needle)needle.style.transform='rotate('+needleAngle+'deg)';
+    const directions={N:0,E:90,S:180,W:270};
+    for(const [cardinal,bearing] of Object.entries(directions)){
+      const marker=panel.querySelector('.qibla-'+({N:'north',E:'east',S:'south',W:'west'}[cardinal]));
+      if(marker){const angle=delta(bearing,heading)*Math.PI/180;marker.style.cssText='left:'+(50+35*Math.sin(angle))+'%;top:'+(50-35*Math.cos(angle))+'%;right:auto;bottom:auto;transform:translate(-50%,-50%)';}
+    }
+    const near=Math.abs(relative)<=(aligned?8:5);
+    if(!near){if(aligned)clearAlignment();}
+    else if(!aligned){aligned=true;nextChime=0;}
+    panel.querySelector('.qibla-rose')?.classList.toggle('qibla-aligned',aligned);
+    panel.querySelector('[data-qibla-angle]').textContent=Math.round(Math.abs(relative))+'°';
+    setStatus(panel,aligned?t('Near Qibla direction','قبلہ رخ کے قریب','Mendekati arah kiblat'):relative>0?t('Turn right','دائیں گھمائیں','Putar ke kanan'):t('Turn left','بائیں گھمائیں','Putar ke kiri'));
+  }
+  function chime(){
+    if(!audio||audio.state!=='running'||!master)return;
+    stopVoices();
+    const start=audio.currentTime+.025;
+    for(let i=0;i<4;i++){
+      const osc=audio.createOscillator(),gain=audio.createGain(),at=start+i*.25;
+      osc.type='sine';osc.frequency.value=880;
+      gain.gain.setValueAtTime(.001,at);gain.gain.exponentialRampToValueAtTime(.19,at+.018);gain.gain.exponentialRampToValueAtTime(.001,at+.17);
+      osc.connect(gain);gain.connect(master);osc.start(at);osc.stop(at+.18);voices.push(osc);
+      osc.onended=()=>{osc.disconnect();gain.disconnect();};
+    }
+  }
+  function tick(){
+    if(!panel?.isConnected||document.hidden){stop();return;}
+    const now=performance.now();
+    if(!lastReading||now-lastReading>1800){
+      heading=null;clearAlignment();
+      if(badTilt)setStatus(panel,t('Hold the phone flat.','موبائل ہموار رکھیں۔','Letakkan ponsel mendatar.'));
+      else if(now-started>3500)setStatus(panel,t('Compass signal unavailable. Move the phone in a figure eight, check sensor permission or use a physical compass.','کمپاس سگنل دستیاب نہیں۔ فون کو آٹھ کی شکل میں گھمائیں، سینسر کی اجازت دیکھیں یا اصل کمپاس استعمال کریں۔','Sinyal kompas tidak tersedia. Gerakkan ponsel membentuk angka delapan, periksa izin sensor atau gunakan kompas fisik.'));
+      panel.querySelector('[data-qibla-angle]').textContent='—';return;
+    }
+    if(aligned&&now>=nextChime){chime();nextChime=now+2200;}
+  }
+  async function start(node){
+    stop();panel=node;const request=++generation;started=performance.now();needleAngle=Number(node.dataset.bearing);
+    const button=node.querySelector('[data-qibla-toggle]');
+    button.textContent=t('Stop compass & sound','کمپاس اور آواز بند کریں','Hentikan kompas & suara');button.setAttribute('aria-pressed','true');
+    setStatus(node,t('Waiting for compass sensor…','کمپاس سینسر کا انتظار…','Menunggu sensor kompas…'));
+    if(!window.DeviceOrientationEvent){stop(t('This device/browser does not provide a compass sensor.','اس موبائل یا براؤزر میں کمپاس سینسر دستیاب نہیں۔','Perangkat/peramban ini tidak menyediakan sensor kompas.'));return;}
+    // Request permission and unlock sound during the same user tap.
+    let permission;
+    try{permission=typeof DeviceOrientationEvent.requestPermission==='function'?DeviceOrientationEvent.requestPermission():Promise.resolve('granted');}
+    catch{permission=Promise.resolve('denied');}
+    try{const Audio=window.AudioContext||window.webkitAudioContext;if(Audio){audio=new Audio();master=audio.createGain();master.gain.value=.55;master.connect(audio.destination);void audio.resume().catch(()=>{});}}catch{}
+    let granted;try{granted=await permission;}catch{granted='denied';}
+    if(request!==generation||panel!==node)return;
+    if(granted!=='granted'){stop(t('Compass permission was not granted.','کمپاس کی اجازت نہیں ملی۔','Izin kompas tidak diberikan.'));return;}
+    if(!node.isConnected||document.hidden){stop();return;}
+    window.addEventListener('deviceorientationabsolute',onOrientation,true);window.addEventListener('deviceorientation',onOrientation,true);
+    timer=setInterval(tick,180);
+  }
+  document.addEventListener('click',event=>{
+    const button=event.target.closest?.('[data-qibla-toggle]');if(!button)return;
+    event.preventDefault();
+    if(panel===button.closest('[data-qibla-live]'))stop(t('Compass stopped.','کمپاس بند ہے۔','Kompas dihentikan.'));
+    else void start(button.closest('[data-qibla-live]'));
+  });
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&panel)stop();});
+  window.addEventListener('pagehide',()=>stop());
+})();
 </script>
 </body>
 </html>
