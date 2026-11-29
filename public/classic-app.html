@@ -1339,6 +1339,18 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 .reader .group-counter-grid .reader-metric{min-width:0;padding:6px;overflow-wrap:anywhere}
 .reader .group-counter-grid #read-joined{font-size:clamp(.85rem,3.5vw,1.12rem)}
 .reader .group-counter-sub{display:block;font-size:.68rem;line-height:1.5}
+.reader .group-counter-grid>.reader-group-strip,.reader .group-counter-grid>.reader-daily-strip{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;min-width:0;direction:rtl}
+.reader .reader-group-strip{border:1px solid var(--read-line);border-radius:9px;background:var(--read-panel);padding:5px 2px}
+.reader .reader-group-strip>div{min-width:0;text-align:center;padding:3px;border-inline-start:1px solid var(--read-line)}
+.reader .reader-group-strip>div:first-child{border-inline-start:0}
+.reader .reader-group-strip small{display:block;color:var(--read-mute);font-size:clamp(.58rem,2.05vw,.78rem);line-height:1.35}
+.reader .reader-group-strip strong{display:block;font-size:clamp(.95rem,4.2vw,1.35rem);line-height:1.25;overflow-wrap:anywhere}
+.reader .reader-daily-strip .reader-metric{text-align:center}
+.reader .pace-grid{direction:ltr}
+.reader .pace-grid .group-save-inline{grid-column:4;grid-row:1}
+.reader .pace-grid .reader-metric:nth-child(1){grid-column:3;grid-row:1}
+.reader .pace-grid .reader-metric:nth-child(2){grid-column:2;grid-row:1}
+.reader .pace-grid .reader-metric:nth-child(3){grid-column:1;grid-row:1}
 .reader .pace-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;align-items:stretch}
 .reader .pace-grid .reader-metric{padding:3px;min-width:0}
 .reader .pace-grid .reader-metric small{font-size:clamp(.48rem,1.7vw,.65rem)}
@@ -3469,22 +3481,27 @@ window.duroodGroupCounterSummary=(asDurood=true)=>{
  const ownToday=asDurood?dayCount(person,today):entries?valid(memberGroupDays[today]??0):null;
  return {joined:joined?joinDate.format(joined):null,readDays,annual,total,goal,today:ownToday,
  remaining:goal!==null&&ownToday!==null?Math.max(0,goal-ownToday):null,
- groupTotal:person.isOwner?valid(dashboardGroupStats?.total):null};
+ groupTotal:person.isOwner?valid(dashboardGroupStats?.total):null,
+  joinedGroup:joinedGroupName(person.id),ownedGroup:ownedGroupName(person.id),
+  ownedGroupTotal:hasGroup(person.id)?groupWirdText(person):"—"};
 };
 function groupCounterBoxes(){
  const box=(label,id,extra="")=>'<div class="reader-metric"><small>'+label+'</small><strong id="'+id+'">—</strong>'+extra+'</div>';
  const sub=(label,id)=>'<small class="group-counter-sub">'+label+' <bdi id="'+id+'">—</bdi></small>';
  return '<div class="reader-grid group-counter-grid">'+
  box(tr("Membership date","تاریخِ رکنیت"),"read-joined",sub(tr("Days read (group)","گروپ میں پڑھے گئے دن"),"read-days"))+
- box(tr("Group total","گروپ کا مجموعی ورد"),"read-global")+
  box(tr("My total Durood","میرا مجموعی درود"),"read-all",sub(tr("My annual group count","میرا سالانہ گروپ ورد"),"read-annual"))+
- box(tr("Daily goal","روزانہ ہدف"),"read-target",sub(tr("Today read","آج پڑھا"),"read-today")+sub(tr("Remaining","باقی"),"read-remaining"))+'</div>';
+  '<div class="reader-group-strip">'+
+  '<div><small>'+tr("Joined group","شامل گروپ")+'</small><strong><bdi id="read-joined-group">—</bdi></strong></div>'+
+  '<div><small>'+tr("Own group total","اپنے گروپ کا مجموعی ورد")+'</small><strong><bdi id="read-global">—</bdi></strong></div>'+
+  '<div><small>'+tr("My group","میرا اپنا گروپ")+'</small><strong><bdi id="read-owned-group">—</bdi></strong></div></div>'+
+  '<div class="reader-daily-strip">'+box(tr("Daily goal","روزانہ ہدف"),"read-target")+box(tr("Today read","آج پڑھا"),"read-today")+box(tr("Remaining","باقی"),"read-remaining")+'</div></div>';
 }
 function refreshGroupCounterBoxes(){
  if(!document.getElementById("read-joined"))return;
  const s=window.duroodGroupCounterSummary();
  const fmt=n=>Number.isSafeInteger(n)&&n>=0?formatNumber(n):"—";
- for(const [id,value] of [["read-joined",s.joined||"—"],["read-days",fmt(s.readDays)],["read-global",fmt(s.groupTotal)],["read-all",fmt(s.total)],["read-annual",fmt(s.annual)],["read-target",fmt(s.goal)],["read-today",fmt(s.today)],["read-remaining",fmt(s.remaining)]]){
+ for(const [id,value] of [["read-joined",s.joined||"—"],["read-days",fmt(s.readDays)],["read-global",s.ownedGroupTotal||"—"],["read-joined-group",s.joinedGroup||"—"],["read-owned-group",s.ownedGroup||"—"],["read-all",fmt(s.total)],["read-annual",fmt(s.annual)],["read-target",fmt(s.goal)],["read-today",fmt(s.today)],["read-remaining",fmt(s.remaining)]]){
   const node=document.getElementById(id);if(node)node.textContent=value;
  }
  const node=document.getElementById("read-remaining");if(node)node.style.color=s.remaining==null?"":s.remaining===0?"#6effa0":"#ff777f";
@@ -3547,7 +3564,7 @@ function updateClock() {
   for(const [id,value] of [
     ['pace-sec',rate?tasbihPaceWholeFormat.format(rate/1000):'—'],
     ['pace-minute',rate?tasbihPaceWholeFormat.format(60000/rate):'—'],
-    ['pace-hour',rate?tasbihPaceWholeFormat.format(3600000/rate):'—']
+    ['pace-hour',rate?formatNumber(Math.round(3600000/rate)):'—']
   ]){
     const node=document.getElementById(id);
     if(node)node.textContent=value;
@@ -3576,7 +3593,7 @@ function updateReader() {
   if(dial)dial.style.setProperty('--ring-progress',String(360*inCycle/100)+'deg');
   set('pace-sec',rate ? tasbihPaceWholeFormat.format(rate / 1000) : '—');
   set('pace-minute',rate ? tasbihPaceWholeFormat.format(60000 / rate) : '—');
-  set('pace-hour',rate ? tasbihPaceWholeFormat.format(3600000 / rate) : '—');
+  set('pace-hour',rate ? formatNumber(Math.round(3600000 / rate)) : '—');
   const percent = goal>0?Math.min(100,Math.round(count * 1000 / goal)/10):0;
   const remaining = Math.max(0,goal - count);
   set('read-goal-note', !goal ? (hasMemberDailyGoal()?tr("Daily goal: 0","روزانہ ہدف: 0"):tr("Set your daily goal","اپنا روزانہ ہدف مقرر کریں")) : remaining ? formatNumber(remaining) + tr(" left today · ", ' آج باقی · ') + percent + '%' : tr("Daily goal reached · ", 'روزانہ ہدف پورا · ') + percent + '%');
@@ -5661,7 +5678,7 @@ window.duroodClassicBridge = {
   ownGroupWird(uid,memberUid,total,side){
     if(currentUser()?.uid!==uid||window.duroodCurrentSide!==side)return;
     if(Number.isSafeInteger(total)&&total>=0)ownGroupWirds.set(memberUid,total);else ownGroupWirds.delete(memberUid);
-    refreshMemberWirds();refreshMemberGroupProgress();
+    refreshMemberWirds();refreshMemberGroupProgress();refreshGroupCounterBoxes();
   },
   savedWirdTotals(uid,rows,complete,side){
     if(currentUser()?.uid!==uid||window.duroodCurrentSide!==side)return;
