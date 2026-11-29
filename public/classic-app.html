@@ -4253,7 +4253,7 @@ let timingPanelKey = '';
 
 function prayerPrefs(id) {
   return prayerSettings[id] ||= {...cityOptions.jakarta,confirmed:false,asr:1,ishaLimit:'half',
-    enabled:false,sound:false,vibrate:false,readerVibrate:true,selected:prayers.map(([key])=>key),sent:{}};
+    enabled:true,sound:true,vibrate:true,readerVibrate:true,selected:prayers.map(([key])=>key),sent:{}};
 }
 
 function zonedParts(value,zone) {
@@ -4419,7 +4419,7 @@ function alarmSettings(config) {
     '<label><input type="checkbox" name="prayer" value="'+id+'"'+checked(config.selected.includes(id))+'>'+label+'</label>').join('') +
     tr("</fieldset><div class=\"form-actions\"><button class=\"button\">Save alarm</button>", '</fieldset><div class="form-actions"><button class="button">الارم محفوظ کریں</button>') +
     tr("<button type=\"button\" class=\"button secondary\" data-action=\"prayer-test\">Test alarm</button></div>", '<button type="button" class="button secondary" data-action="prayer-test">آزمائشی الارم</button></div>') +
-    tr("<p class=\"prayer-note\">Alarms run while the demo is open. Sound and vibration depend on your device or browser.</p>", '<p class="prayer-note">اس آف لائن ڈیمو میں صفحہ کھلا ہو تو الارم چلتا ہے۔ آواز اور وائبریشن فون یا براؤزر کی سپورٹ پر منحصر ہیں۔</p>') +
+    tr("<p class=\"prayer-note\">Five-minute warning and full Adhan run while the app is active. Background delivery and sound depend on your device permissions. Recordings: Ahmed Khalaf, CC BY 4.0.</p>", '<p class="prayer-note">پانچ منٹ پہلے اطلاع اور مکمل اذان ایپ فعال ہونے پر چلتی ہے۔ پس منظر میں اطلاع اور آواز فون کی اجازت پر منحصر ہیں۔ اذان: احمد خلف، CC BY 4.0۔</p>') +
     feedback('prayer-alarm-feedback') + '</form></details>';
 }
 
@@ -4538,6 +4538,48 @@ function playPrayerAlarm() {
   }
 }
 
+// Full recordings by Ahmed Khalaf, CC BY 4.0 (unmodified).
+const adhanBase='https://cdn.jsdelivr.net/gh/nandxorandor/Athan@ad2bf1799add51cca4aaf1f123b1c212378c7786/app/src/main/assets/athan/';
+const adhanUrls={fajr:adhanBase+'fajr/Developer_Athan-3_Fajr.mp3',normal:adhanBase+'developer/Developer_Athan-1.mp3'};
+let prayerAudio=null,adhanStatus='',strictPrayer=null,strictOwner=null;
+function stopFullAdhan(){
+  if(prayerAudio){prayerAudio.pause();prayerAudio=null;}
+  adhanStatus='';paintStrictPrayer();
+}
+function playFullAdhan(id){
+  if(prayerAudio){prayerAudio.pause();prayerAudio=null;}
+  const audio=new Audio(adhanUrls[id==='fajr'?'fajr':'normal']);
+  prayerAudio=audio;audio.volume=1;audio.preload='auto';adhanStatus='playing';
+  const failed=()=>{if(prayerAudio!==audio)return;adhanStatus='blocked';paintStrictPrayer();};
+  audio.addEventListener('error',failed,{once:true});
+  audio.addEventListener('ended',()=>{if(prayerAudio!==audio)return;prayerAudio=null;adhanStatus='';paintStrictPrayer();},{once:true});
+  audio.play().catch(failed);paintStrictPrayer();
+}
+function strictNotification(label,body,tag){
+  if(typeof Notification==='undefined'||Notification.permission!=='granted'||!document.hidden)return;
+  navigator.serviceWorker?.getRegistration().then(reg=>reg?.showNotification(label,{body,tag,icon:'./app-icon.svg',vibrate:[260,130,260]})).catch(()=>{});
+}
+function paintStrictPrayer(now=Date.now()){
+  let bar=document.getElementById('strict-prayer-banner');
+  if(!strictPrayer||(!currentUser())||strictOwner!==currentUser().id||(now>=strictPrayer.start+5*minute&&!adhanStatus)){
+    bar?.remove();return;
+  }
+  const host=document.fullscreenElement||document.body;
+  if(!bar){
+    bar=document.createElement('aside');bar.id='strict-prayer-banner';bar.setAttribute('role','alert');
+    bar.style.cssText='position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;z-index:2147483647;background:#9e1723;color:#fff;border-bottom:2px solid #ffcf57;box-shadow:0 3px 9px #0006;display:flex;align-items:center;min-height:42px;font:700 16px system-ui;overflow:hidden;direction:ltr;';
+    const track=document.createElement('div');track.style.cssText='flex:1;overflow:hidden;white-space:nowrap;';const line=document.createElement('span');line.style.cssText='display:inline-block;padding:8px 0;animation:strict-prayer-slide 7s linear infinite;';line.dataset.strictLine='';track.append(line);bar.append(track);
+    const button=document.createElement('button');button.type='button';button.style.cssText='background:#fff;color:#8a1520;border:0;border-radius:5px;margin:4px;padding:6px 9px;font:700 13px system-ui;';button.dataset.strictControl='';button.onclick=()=>{if(adhanStatus==='blocked')playFullAdhan(strictPrayer.id);else stopFullAdhan();};bar.append(button);
+    if(!document.getElementById('strict-prayer-style')){const style=document.createElement('style');style.id='strict-prayer-style';style.textContent='@keyframes strict-prayer-slide{from{transform:translateX(100vw)}to{transform:translateX(-100%)}} @media(prefers-reduced-motion:reduce){#strict-prayer-banner [data-strict-line]{animation:none!important;white-space:normal}}';document.head.append(style);}
+  }
+  if(bar.parentNode!==host)host.append(bar);
+  const remaining=Math.max(0,Math.ceil((strictPrayer.start-now)/minute));
+  const label=strictPrayer.label;
+  const line=bar.querySelector('[data-strict-line]');
+  const msg=remaining?tr(label+' prayer in '+remaining+' min',label+' کی نماز میں '+remaining+' منٹ باقی ہیں'):tr('Prayer time · '+label,'نماز کا وقت ہو گیا ہے · '+label);
+  if(line.textContent!==msg)line.textContent=msg;
+  const control=bar.querySelector('[data-strict-control]');control.hidden=!adhanStatus;control.textContent=adhanStatus==='blocked'?tr('Play Adhan','اذان چلائیں'):tr('Stop Adhan','اذان بند کریں');
+}
 function prayerAlertMarkup() {
   if (!activePrayerAlert) return '';
   const {label,until} = activePrayerAlert;
@@ -4556,7 +4598,7 @@ function showPrayerAlert(label,config) {
 
 function monitorPrayerTime(now=Date.now()) {
   const person = currentUser();
-  if (!person) return;
+  if (!person) {strictPrayer=null;strictOwner=null;stopFullAdhan();return;}
   if (activePrayerAlert?.until<=now) {
     activePrayerAlert = null;
     const target = document.getElementById('prayer-alert');
@@ -4570,21 +4612,49 @@ function monitorPrayerTime(now=Date.now()) {
     const target = document.getElementById('prayer-times-summary');
     if (target) target.innerHTML = timingSummary(config,now);
   }
-  if (!config.confirmed || !config.enabled || document.hidden || monitorTimeKey===day+'|'+minuteKey) return;
+  if(strictOwner!==person.id){strictOwner=person.id;strictPrayer=null;stopFullAdhan();monitorTimeKey='';}
+  if(!config.confirmed||!config.enabled){strictPrayer=null;stopFullAdhan();return;}
+  const obligatory=[shiftedPrayerDate(day,-1),day,shiftedPrayerDate(day,1)].flatMap(key=>{
+    const schedule=prayerTimes(config,key);
+    return prayers.filter(([id])=>config.selected.includes(id)&&schedule[id]).map(([id,label])=>({id,label,key,start:schedule[id][0]}));
+  });
+  const imminent=obligatory.filter(p=>now>=p.start-5*minute&&now<p.start).sort((a,b)=>a.start-b.start)[0];
+  if(imminent){
+    if(!strictPrayer||strictPrayer.start!==imminent.start){
+      strictPrayer=imminent;
+      config.warningSent||={};
+      if(config.warningSent[imminent.id]!==imminent.key){
+        config.warningSent[imminent.id]=imminent.key;saveOfflineState();
+        if(config.vibrate)touchVibration([260,130,260]);
+        strictNotification(imminent.label,tr('Prayer in five minutes','نماز میں پانچ منٹ باقی ہیں'),'prayer-warning-'+imminent.id);
+      }
+    }
+  }
+  paintStrictPrayer(now);
+  if (monitorTimeKey===day+'|'+minuteKey) return;
   monitorTimeKey = day+'|'+minuteKey;
   const due = [shiftedPrayerDate(day,-1),day,shiftedPrayerDate(day,1)].flatMap(key=>{
     const schedule = prayerTimes(config,key);
     return allPrayers.filter(([id])=>{
       const range = schedule[id];
-      if (!range || !config.selected.includes(id) || config.sent[id]===key) return false;
+      if (!range || !config.selected.includes(id) || config.sent?.[id]===key) return false;
       const start = range[0] + (id==='awwabin' ? 15*minute : 0);
       return start<range[1] && start<=now && now-start<2*minute;
     }).map(([id,label])=>[id,label,key]);
   });
   if (!due.length) return;
+  config.sent||={};
   for (const [id,,key] of due) config.sent[id] = key;
   saveOfflineState();
-  showPrayerAlert(tr("Prayer time · ", 'نماز کا وقت · ')+due.map(([,label])=>label).join('، '),config);
+  const obligatoryDue=due.find(([id])=>prayers.some(([key])=>key===id));
+  if(obligatoryDue){
+    const [id,label,key]=obligatoryDue;
+    strictPrayer={id,label,key,start:prayerTimes(config,key)[id][0]};
+    if(config.sound)playFullAdhan(id);
+    if(config.vibrate)touchVibration([260,130,260]);
+    strictNotification(label,tr('Prayer time has started','نماز کا وقت ہو گیا ہے'),'prayer-start-'+id);
+    paintStrictPrayer(now);
+  }else showPrayerAlert(tr("Prayer time · ", 'نماز کا وقت · ')+due.map(([,label])=>label).join('، '),config);
 }
 
 function savePrayerAlarm(form,data) {
@@ -4593,6 +4663,7 @@ function savePrayerAlarm(form,data) {
   Object.assign(config,{enabled:data.has('enabled'),sound:data.has('sound'),vibrate:data.has('vibrate'),
     selected:data.getAll('prayer').filter(id=>allPrayers.some(([key])=>key===id))});
   if (config.sound) unlockPrayerAudio();
+  if(config.enabled&&typeof Notification!=='undefined'&&Notification.permission==='default')Notification.requestPermission().catch(()=>{});
   if (config.vibrate) touchVibration(20);
   monitorTimeKey = '';
   const saved = saveOfflineState();
@@ -4621,7 +4692,11 @@ function handleTimingAction(action,value) {
   } else if (action==='prayer-gps') requestPrayerLocation();
   else if (action==='prayer-test') {
     const data = new FormData(document.getElementById('prayer-alarm-form'));
-    showPrayerAlert(tr("Prayer time · Test alert", 'نماز کا وقت · آزمائشی الرٹ'),{sound:data.has('sound'),vibrate:data.has('vibrate')});
+    strictOwner=currentUserId;
+    strictPrayer={id:'dhuhr',label:tr('Test alert','آزمائشی الرٹ'),start:Date.now()};
+    if(data.has('sound'))playFullAdhan('dhuhr');
+    if(data.has('vibrate'))touchVibration([260,130,260]);
+    paintStrictPrayer();
   } else return false;
   return true;
 }
@@ -6147,7 +6222,7 @@ render();
 // No fabricated live recitations: only Firebase-backed totals are shown.
 setInterval(updateClock, 250);
 setInterval(()=>{if(!document.hidden)updateNamazDate();},5000);
-setInterval(monitorPrayerTime, 5000);
+setInterval(monitorPrayerTime, 1000);
 setInterval(()=>{if(!document.hidden)updateNextPrayerTicker();},1000);
 let lastGroupSessionDay=globalDateKey();
 setInterval(()=>{
