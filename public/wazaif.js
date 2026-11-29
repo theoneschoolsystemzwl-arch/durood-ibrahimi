@@ -1509,17 +1509,29 @@ function renderLog(root){
  const added=t("Added","اضافہ","Ditambah"),removed=t("Deducted","کمی","Dikurangi");
  const unknown=t("Sign unknown","نشان نامعلوم","Tanda tidak diketahui");
  function signedChange(row){
+   if(hasBalances(row))return row.afterTotal-row.beforeTotal;
    if(Number.isSafeInteger(row.delta))return row.delta;
    if(row.amount<0||row.source==="tasbih")return row.amount;
+   if(row.source==="manual"&&row.kind==="personal"&&/^[a-f0-9]{32}$/.test(row.receiptId)){
+     const op=readManualOperation(manualOperationKey(row.taskId,row.day));
+     const step=parseInt(row.receiptId.slice(24),16);
+     if(op&&manualReceipt(op.token,step)===row.receiptId&&
+        Math.min(1000,Math.abs(op.amount)-1000*step)===row.amount)return Math.sign(op.amount)*row.amount;
+   }
    return null;
+ }
+ function hasBalances(row){
+   return Number.isSafeInteger(row.beforeTotal)&&Number.isSafeInteger(row.afterTotal)&&
+     Math.abs(row.afterTotal-row.beforeTotal)===row.amount;
  }
  function signedNumber(n){return '<bdi dir="ltr">'+(n<0?'−':n>0?'+':'')+fmt(Math.abs(n))+'</bdi>';}
  const body=rows.map(row=>{
    const method=row.inputMethod||row.source;
    const source=method==="manual"?t("Manual","دستی","Manual"):t("Tasbih","تسبیح","Tasbih");
    const delta=signedChange(row);
-   const change=delta===null?unknown+' <bdi dir="ltr">'+fmt(row.amount)+'</bdi>':(delta<0?removed:added)+' '+signedNumber(delta);
-   return '<tr><td dir="ltr">'+esc(stamp.format(row.createdAt.toDate()))+'</td>'+(all?'<td>'+esc(nameOf(row.taskId))+'<br><small dir="ltr">'+esc(row.day)+'</small></td>':'')+'<td>'+esc(source)+'</td><td>'+change+'</td></tr>';
+   const change=delta===null?unknown+' <bdi dir="ltr">±'+fmt(row.amount)+'</bdi>':(delta<0?removed:added)+' '+signedNumber(delta);
+   const balance=hasBalances(row)?'<br><small>'+t("Before","پہلے","Sebelum")+' <bdi>'+fmt(row.beforeTotal)+'</bdi> · '+t("After","بعد میں","Sesudah")+' <bdi>'+fmt(row.afterTotal)+'</bdi></small>':'';
+   return '<tr><td dir="ltr">'+esc(stamp.format(row.createdAt.toDate()))+'</td>'+(all?'<td>'+esc(nameOf(row.taskId))+'<br><small dir="ltr">'+esc(row.day)+'</small></td>':'')+'<td>'+esc(source)+'</td><td>'+change+balance+'</td></tr>';
  }).join("");
  const key=JSON.stringify([state.profile.uid,logBook.task,day]);
  const hasDay=Object.hasOwn(ledger,day);
@@ -1556,7 +1568,7 @@ function renderLog(root){
   '<h2><bdi>'+esc(day)+'</bdi> · '+(all?t("Full day (PKT)","پورا دن (پاکستانی وقت)","Sehari penuh (PKT)"):t("Ledger","کھاتہ","Catatan"))+'</h2><p>'+esc(summary)+'</p>'+breakdown+
   '<table style="width:100%;font-variant-numeric:tabular-nums"><thead><tr><th>'+t("Saved at (PKT)","محفوظ ہونے کا وقت (پاکستان)","Disimpan (PKT)")+'</th>'+(all?'<th>'+t("Wazifa / ledger date","وظیفہ / کھاتے کی تاریخ","Wazifa / tanggal catatan")+'</th>':'')+'<th>'+t("Source","ذریعہ","Sumber")+'</th><th>'+t("Count","تعداد","Jumlah")+'</th></tr></thead><tbody>'+body+'</tbody></table>'+
   '<p role="status">'+(logBook.error?t("Could not load receipts.","رسیدیں لوڈ نہیں ہو سکیں۔","Gagal memuat bukti."):logBook.busy?t("Loading…","لوڈ ہو رہا ہے…","Memuat…"):!body&&logBook.complete?t("No saved receipts for this date.","اس تاریخ کی کوئی رسید موجود نہیں۔","Tidak ada bukti untuk tanggal ini."):"")+'</p>'+
-  (rows.some(row=>row.source==="manual"&&row.delta==null)?'<small>'+t("Earlier manual receipts show the amount only. Addition or subtraction was not recorded.","پرانی دستی رسیدوں میں صرف مقدار محفوظ ہے۔ اضافہ یا کمی کی سمت دستیاب نہیں۔","Bukti manual lama hanya menyimpan jumlah tanpa arah koreksi.")+'</small>':'')+
+  (rows.some(row=>signedChange(row)===null)?'<small>'+t("Earlier manual receipts show the amount only. Addition or subtraction was not recorded.","پرانی دستی رسیدوں میں صرف مقدار محفوظ ہے۔ اضافہ یا کمی کی سمت دستیاب نہیں۔","Bukti manual lama hanya menyimpan jumlah tanpa arah koreksi.")+'</small>':'')+
   (!logBook.busy?'<button class="wz-button" id="wz-log-refresh">'+t("Refresh log","لاگ تازہ کریں","Muat ulang")+'</button>':'');
  root.querySelector("#wz-log-task").onchange=e=>resetLog(e.target.value,day);
  for(const field of root.querySelectorAll("#wz-log-day,#wz-log-history"))field.onchange=e=>{if(dayOk(e.target.value)&&e.target.value<=(all?groupReadingDay():readingDay()))resetLog(logBook.task,e.target.value);};
@@ -1586,7 +1598,7 @@ async function readLogDay(key){
        if(cursor)filters.push(startAfter(cursor));
        const page=await getDocsFromServer(query(ref,...filters,limit(100)));
        if(logBook!==book||auth.currentUser?.uid!==uid)return;
-       book.events.push(...page.docs.map(doc=>doc.data()).filter(row=>row.createdAt?.toDate));
+       book.events.push(...page.docs.map(doc=>({...doc.data(),receiptId:doc.id})).filter(row=>row.createdAt?.toDate));
        cursor=page.size===100?page.docs[page.size-1]:null;
      }while(cursor);
    }

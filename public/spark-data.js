@@ -2,7 +2,7 @@
 // Production access decisions are enforced by firestore.rules, NOT this client.
 import {auth,db} from "./firebase-client.js";
 import {readSideDirectory} from "./member-side-directory.js";
-import {addGroupCountsToTransaction} from "./wazaif-counter.js?v=pkt-global-20261125-v1";
+import {addGroupCountsToTransaction} from "./wazaif-counter.js?v=receipt-balances-v1";
 import {createUserWithEmailAndPassword,deleteUser} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {
   doc,collection,query,where,orderBy,limit,getDoc,getDocs,setDoc,updateDoc,runTransaction,serverTimestamp,addDoc,deleteDoc,increment
@@ -214,9 +214,10 @@ export async function readingsSpark(amount,day=null,tasbih=false,groupWazifa=fal
     if(!Number.isSafeInteger(ownTotal)||ownTotal<0)throw Error("شمار کا ڈیٹا درست نہیں۔");
     // A group Durood tap saves the original Durood total AND its group
     // accounting in one transaction: no double-count or partial success.
+    let receiptTotals={beforeTotal:ownTotal,afterTotal:ownTotal+amount};
     if(groupWazifa){
       if(!tasbih)throw Error("گروپ وظیفے کے لیے تسبیح ضروری ہے۔");
-      await addGroupCountsToTransaction(tx,uid,amount,day,{durood:true});
+      receiptTotals=await addGroupCountsToTransaction(tx,uid,amount,day,{durood:true});
     }
     tx.set(personal,{memberUid:uid,gender,total:ownTotal+amount,lastEntryAmount:amount,updatedAt:serverTimestamp()});
     // Blind atomic increment: users cannot read the cross-gender legacy aggregate.
@@ -234,7 +235,7 @@ export async function readingsSpark(amount,day=null,tasbih=false,groupWazifa=fal
       tx.set(reader,{name:profile.data().name,total:increment(0),manualTotal:increment(amount),lastManual:serverTimestamp(),seen:serverTimestamp()},{merge:true});
     }
     tx.set(doc(sideRef,"days",day),{day,total:increment(amount),updatedAt:serverTimestamp()},{merge:true});
-    if(receipt)tx.set(receipt,{uid,kind:"durood",taskId:"_durood_",day,amount,
+    if(receipt)tx.set(receipt,{uid,...receiptTotals,kind:"durood",taskId:"_durood_",day,amount,
       source:tasbih?"tasbih":"manual",delta:amount,createdAt:serverTimestamp()});
   });
   return {recorded:amount};

@@ -64,6 +64,7 @@ export async function addGroupCountsToTransaction(tx,uid,amount,day,{durood=null
     year,total:yearTotal+amount,lastUid:uid,lastAmount:amount,
     updatedAt:serverTimestamp()
   });
+  return {beforeTotal:ownTotal,afterTotal:ownTotal+amount};
 }
 export async function recordGroupWazifaOnly(amount=1,day=globalDay(),syncId=null){
   const user=auth.currentUser;
@@ -72,9 +73,9 @@ export async function recordGroupWazifaOnly(amount=1,day=globalDay(),syncId=null
   const receipt=syncId?doc(db,"memberWazaif",user.uid,"syncReceipts",syncId):null;
   return runTransaction(db,async tx=>{
     if(receipt && (await tx.get(receipt)).exists())return {duplicate:true};
-    await addGroupCountsToTransaction(tx,user.uid,amount,day,{durood:false});
+    const totals=await addGroupCountsToTransaction(tx,user.uid,amount,day,{durood:false});
     if(receipt)tx.set(receipt,{uid:user.uid,kind:"group",taskId:"_group_",
-      day,amount,source:"tasbih",createdAt:serverTimestamp()});
+      ...totals,day,amount,source:"tasbih",createdAt:serverTimestamp()});
     return {duplicate:false};
   });
 }
@@ -145,7 +146,7 @@ export async function recordPersonalWazifa(id,amount=1,day=readingDay(),
    lastReadingDay:day,lastReadingSource:source,updatedAt:serverTimestamp()
   });
   if(receipt)tx.set(receipt,{uid:user.uid,kind:"personal",taskId:id,
-    delta:amount,inputMethod,day,amount:Math.abs(amount),source,createdAt:serverTimestamp()});
+    beforeTotal:previous,afterTotal:previous+amount,delta:amount,inputMethod,day,amount:Math.abs(amount),source,createdAt:serverTimestamp()});
   return {duplicate:false};
  });
 }

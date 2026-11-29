@@ -1346,7 +1346,7 @@ service cloud.firestore {
       allow create: if self(uid) && currentMember() &&
         receiptId.matches('^[a-f0-9]{32}$') &&
         request.resource.data.keys().hasOnly([
-          'uid','kind','taskId','day','amount','source','createdAt','delta','inputMethod']) &&
+          'uid','kind','taskId','day','amount','source','createdAt','delta','inputMethod','beforeTotal','afterTotal']) &&
         request.resource.data.keys().hasAll([
           'uid','kind','taskId','day','amount','source','createdAt']) &&
         request.resource.data.uid == uid &&
@@ -1362,6 +1362,11 @@ service cloud.firestore {
         (!('delta' in request.resource.data) || (request.resource.data.delta is int &&
           (request.resource.data.delta == request.resource.data.amount ||
             (request.resource.data.source == 'manual' && request.resource.data.delta == -request.resource.data.amount)))) &&
+        ((!('beforeTotal' in request.resource.data) && !('afterTotal' in request.resource.data)) ||
+          (request.resource.data.beforeTotal is int && request.resource.data.beforeTotal >= 0 &&
+           request.resource.data.afterTotal is int && request.resource.data.afterTotal >= 0 &&
+           request.resource.data.afterTotal - request.resource.data.beforeTotal ==
+             request.resource.data.get('delta', request.resource.data.amount))) &&
         (!('inputMethod' in request.resource.data) || request.resource.data.inputMethod in ['manual','tasbih']) &&
         request.resource.data.source in ['tasbih','manual'] &&
         request.resource.data.createdAt == request.time;
