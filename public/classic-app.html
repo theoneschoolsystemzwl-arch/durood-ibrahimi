@@ -1346,6 +1346,9 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 .reader .reader-group-strip small{display:block;color:var(--read-mute);font-size:clamp(.58rem,2.05vw,.78rem);line-height:1.35}
 .reader .reader-group-strip strong{display:block;font-size:clamp(.95rem,4.2vw,1.35rem);line-height:1.25;overflow-wrap:anywhere}
 .reader .reader-daily-strip .reader-metric{text-align:center}
+.reader .group-counter-grid>.reader-daily-strip{grid-template-columns:minmax(0,1.35fr) repeat(3,minmax(0,1fr));gap:3px;align-items:stretch}
+.reader .reader-daily-strip button[data-group-daily-goal]{min-width:0;min-height:38px;padding:4px 3px;font-size:clamp(.58rem,2.1vw,.8rem);line-height:1.55;white-space:normal;overflow-wrap:anywhere;align-self:stretch}
+.reader .reader-daily-strip .reader-metric{padding:4px 2px}
 .reader .group-counter-grid>.reader-group-strip{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:4px 0;background:transparent;border:0}
 .reader .group-counter-grid>.reader-group-strip>div{border:1px solid var(--read-line);border-radius:7px;background:var(--read-panel);padding:4px 2px;display:grid;align-content:center;gap:3px}
 .reader .group-counter-grid>.reader-group-strip small{font-size:clamp(.52rem,1.8vw,.7rem);line-height:1.3;overflow-wrap:normal}
@@ -3542,7 +3545,7 @@ function groupCounterBoxes(){
  info(tr("Joined group total","شامل گروپ کا ورد"),"read-joined-group-total")+
  info(tr("My group","اپنا گروپ"),"read-owned-group")+
  info(tr("Own group total","اپنے گروپ کا ورد"),"read-global")+'</div>'+
- '<div class="reader-daily-strip">'+box(tr("Daily goal","روزانہ ہدف"),"read-target")+box(tr("Today read","آج پڑھا"),"read-today")+box(tr("Remaining","باقی"),"read-remaining")+'</div></div>';
+ '<div class="reader-daily-strip"><button type="button" class="button secondary" data-group-daily-goal>'+tr("Save goal for the first time","پہلی دفعہ ہدف محفوظ کریں")+'</button>'+box(tr("Daily goal","روزانہ ہدف"),"read-target")+box(tr("Today read","آج پڑھا"),"read-today")+box(tr("Remaining","باقی"),"read-remaining")+'</div></div>';
 }
 function refreshGroupCounterBoxes(){
  if(!document.getElementById("read-joined"))return;
@@ -3572,8 +3575,7 @@ function tasbih() {
     tr("\">Vibrate ", '">وائبریشن ') + (prayerPrefs(currentUserId).readerVibrate ? tr("On", 'چالو') : tr("Off", 'بند')) +
     tr("</button><button class=\"button\" data-action=\"reader-fullscreen\">Full screen</button></div></div>", '</button><button class="button" data-action="reader-fullscreen">پوری اسکرین</button></div></div>') +
     groupCounterBoxes() +
-    '<div class="reader-progress"><div class="reader-goal-note"><strong id="read-goal-note"></strong>' +
-    tr("<button class=\"button secondary\" data-group-daily-goal>Goal settings</button></div>", '<button class="button secondary" data-group-daily-goal>روزانہ ہدف مقرر کریں</button></div>') +
+    '<div class="reader-progress"><div class="reader-goal-note"><strong id="read-goal-note"></strong></div>' +
     tr("<progress id=\"read-progress\" aria-label=\"Daily goal progress\" max=\"100\" value=\"0\"></progress></div>", '<progress id="read-progress" aria-label="روزانہ ہدف کی پیش رفت" max="100" value="0"></progress></div>') +
     tr("<div class=\"pace-grid\"><div class=\"reader-metric\"><small>Sec / Durood</small><strong id=\"pace-sec\">—</strong></div>", '<div class="pace-grid"><div class="reader-metric"><small>سیکنڈ فی درود</small><strong id="pace-sec">—</strong></div>') +
     tr("<div class=\"reader-metric\"><small>Durood / min</small><strong id=\"pace-minute\">—</strong></div>", '<div class="reader-metric"><small>درود فی منٹ</small><strong id="pace-minute">—</strong></div>') +
