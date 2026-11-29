@@ -150,7 +150,7 @@ function fixedPlanMarkup(task,reader=false){
  '<div class="wz-plan-tiles">'+
  statTile("اصل دن",p.days)+statTile(p.continuing?"موجودہ دن":"مکمل دن",p.continuing?p.currentDay:p.elapsed)+
  (p.continuing?'<div class="wz-stat wz-stat-extra"><small>اضافی دن</small><strong>+'+fmt(p.extraDays)+'</strong></div>':statTile("باقی دن",p.remaining))+
- dateTile("آغاز کی تاریخ",visible.startDate)+dateTile("اختتامی تاریخ",visible.endDate||"جاری")+
+ dateTile("آغاز کی تاریخ",task.startDate)+dateTile("اختتامی تاریخ",visible.endDate||"جاری")+
  statTile("کل پڑھے گئے",p.total,reader?"wz-fixed-total":"")+
  dailyTile+statTile("کل ہدف",p.goal)+
  statTile("مجموعی باقی",p.remainingCount,reader?"wz-fixed-left":"")+
@@ -752,7 +752,7 @@ function groupCardPlan(g,today,todayCount,all,remaining){
 function personalCard(task){
  const stateText=taskStatus(task);
  return '<article class="wz-card wz-personal">'+
- '<div class="wz-tasbih-top"><button type="button" class="wz-button wz-primary wz-tasbih-cta" data-wazifa-action="read-personal" data-wazifa-id="'+esc(task.id)+'" '+(!["جاری","روزانہ جاری","فکس جاری","موقوف"].includes(stateText)?'disabled':'')+' aria-label="'+esc(tasbihTabLabel(task.title))+' کھولیں">'+wazifaLaunchTitle(task.title,wazifaSerial(task),personalTodayLeft(task))+'</button></div>'+
+ '<div class="wz-tasbih-top"><button type="button" class="wz-button wz-primary wz-tasbih-cta" data-wazifa-action="read-personal" data-wazifa-id="'+esc(task.id)+'" '+(stateText==="شروع نہیں ہوا"?'disabled':'')+' aria-label="'+esc(tasbihTabLabel(task.title))+' کھولیں">'+wazifaLaunchTitle(task.title,wazifaSerial(task),personalTodayLeft(task))+'</button></div>'+
  '<header class="wz-card-head"><div><span class="wz-caption">ذاتی وظیفہ · '+esc((periodOnDay(task)?.mode==="daily"||legacyContinuation(task))?"ڈیلی":({daily:"ڈیلی",fixed:"فکس",open:"اوپن"}[task.kind]||""))+'</span><h3><bdi dir="ltr" class="wz-serial">'+esc(wazifaSerial(task))+'</bdi> · '+esc(task.title)+'</h3></div><span class="wz-state">'+stateText+'</span></header>'+
  personalCardSummary(task)+
  arabicOrPdf(task.arabic,"personal")+'<p class="wz-help" data-no-translate>'+esc(localizeBuiltin(task.instructions))+'</p>'+
@@ -1021,6 +1021,14 @@ function canEnterDay(record,day){
    !!periodOnDay(record,day)||
    (legacyContinuation(record)&&day>=record.continueStartDate));
 }
+function adjacentWazifaDay(task,selected,step){
+ if(!task||!dayOk(task.startDate)||!dayOk(selected))return null;
+ const today=readingDay();
+ for(let day=addDays(selected,step);day>=task.startDate&&day<=today;day=addDays(day,step)){
+  if(canEnterDay(task,day))return day;
+ }
+ return null;
+}
 function wazifaCalendarMarkup(record){
  const month=state.pickerMonth||(state.draftDay||readingDay()).slice(0,7);
  const [year,monthNo]=month.split("-").map(Number);
@@ -1040,12 +1048,13 @@ function wazifaCalendarMarkup(record){
  const label=new Intl.DateTimeFormat("ur-PK",{timeZone:"UTC",month:"long",year:"numeric",numberingSystem:"latn"})
   .format(new Date(month+"-01T12:00:00Z"));
  return '<div class="wz-cal-box" dir="rtl"><h3 id="wz-calendar-title">تسبیح کی تاریخ منتخب کریں</h3>'+
+  '<p class="wz-cal-note">وظیفے کی اصل تاریخِ آغاز: <button type="button" class="wz-button" data-wazifa-action="calendar-date" data-wazifa-day="'+esc(record.startDate)+'"'+(canEnterDay(record,record.startDate)?'':' disabled')+'>'+esc(displayRecordDate(record.startDate))+'</button></p>'+
   '<div class="wz-cal-nav"><button type="button" class="wz-cal-arrow" data-wazifa-action="calendar-prev" aria-label="پچھلا مہینہ">‹</button>'+
   '<strong>'+esc(label)+'</strong>'+
   '<button type="button" class="wz-cal-arrow" data-wazifa-action="calendar-next" aria-label="اگلا مہینہ">›</button></div>'+
   '<div class="wz-cal-grid wz-cal-weekdays">'+["اتوار","پیر","منگل","بدھ","جمعرات","جمعہ","ہفتہ"].map(x=>'<span>'+x+'</span>').join("")+'</div>'+
   '<div class="wz-cal-grid">'+cells+'</div>'+
-  '<label class="wz-cal-native-label">یا تاریخ منتخب کریں <input id="wz-cal-native-date" type="date" min="'+esc(record.startDate)+'" max="'+(all?groupReadingDay():readingDay())+'" value="'+esc(selected)+'"></label>'+
+  '<label class="wz-cal-native-label">یا تاریخ منتخب کریں <input id="wz-cal-native-date" type="date" min="'+esc(record.startDate)+'" max="'+readingDay()+'" value="'+esc(selected)+'"></label>'+
   '<p class="wz-cal-note">آج کی تسبیح سبز، پچھلی منتخب تاریخ کی تسبیح پیلے دستی شمار میں محفوظ ہوگی۔</p>'+
   '<button type="button" class="wz-button" data-wazifa-action="calendar-close">منسوخ</button></div>';
 }
@@ -1053,9 +1062,6 @@ function changeWazifaDay(day){
  const task=state.personal.find(item=>item.id===state.readerId);
  if(!canEnterDay(task,day)){
   setError("منتخب تاریخ وظیفے کی فعال مدت میں نہیں ہے۔");return false;
- }
- if(state.tapQueue){
-  setError("تاریخ تبدیل کرنے سے پہلے موجودہ تسبیح محفوظ کریں۔");return false;
  }
  state.draftDay=day;state.clockMs=0;state.clockStart=null;state.clockLastTap=null;
  state.clockIntervals=0;state.tapGapMs=0;state.tapGapTotalMs=0;
@@ -1288,7 +1294,7 @@ function readerMarkup(group){
  heroTile("کل دن",visible.mode==="daily"?"روزانہ":fmt(days),"date")+
  heroTile("مکمل دن",fmt(s.continuing?s.plan.currentDay:elapsed),"check")+
  heroTile(s.continuing?"اضافی دن":"باقی دن",s.continuing?"+"+fmt(s.plan.extraDays):fmt(remaining),"date")+
- heroTile("آغاز تاریخ",visible.startDate,"date")+
+ heroTile("آغاز تاریخ",w.startDate,"date")+
  heroTile("اختتامی تاریخ",visible.endDate||"جاری","date")+
  '</div>':'<div class="wz-hero-six wz-hero-six-basic">'+
  heroTile(group?"میرا روزانہ ہدف":"روزانہ ہدف",fmt(s.dailyGoal),"target","wz-mini-goal")+heroTile(group?"میرا آج پڑھا":"آج پڑھا",fmt(group?ownGroupDay(today):s.todayCount),"book","wz-mini-today")+
@@ -2311,8 +2317,9 @@ document.addEventListener("click",event=>{
  if(action==="day-prev"||action==="day-next"){
   if(state.mode!=="personal-reader")return;
   const selected=state.draftDay||readingDay();
-  const target=addDays(selected,action==="day-next"?1:-1);
-  if(dayOk(target))changeWazifaDay(target);
+  const task=state.personal.find(item=>item.id===state.readerId);
+  const target=adjacentWazifaDay(task,selected,action==="day-next"?1:-1);
+  if(target)changeWazifaDay(target);
   return;
  }
  if(action==="new")return openForm("personal");
@@ -2364,16 +2371,16 @@ document.addEventListener("click",event=>{
  }
  if(action==="read-personal"){
    const selected=state.personal.find(item=>item.id===id);
-   if(!selected||!["جاری","روزانہ جاری","فکس جاری","موقوف"].includes(taskStatus(selected)))return;
+   if(!selected||taskStatus(selected)==="شروع نہیں ہوا")return;
    try{window.parent.duroodSelectOfflineTask?.(state.profile.uid,id);}catch{}
    state.readerId=id;state.mode="personal-reader";state.historyDay=null;state.historyLimit=60;state.error="";startClock();restoreDraft();
+   if(!canEnterDay(selected,state.draftDay))state.draftDay=adjacentWazifaDay(selected,readingDay(),-1)||selected.startDate;
    const root=$("#wazaif-root");if(root)root.innerHTML="";render();root?.scrollIntoView({block:"start",behavior:"auto"});return;
  }
  if(action==="open-date-picker"){
    if(state.mode!=="personal-reader")return;
    const task=state.personal.find(item=>item.id===state.readerId);
    const modal=$("#wz-date-dialog");if(!task||!modal)return;
-   if(state.tapQueue){setError("تاریخ بدلنے سے پہلے Save دباکر موجودہ کاؤنٹر صفر کریں۔");return;}
    state.pickerMonth=(state.draftDay||readingDay()).slice(0,7);
    modal.innerHTML=wazifaCalendarMarkup(task);
    if(typeof modal.showModal==="function")modal.showModal();else modal.setAttribute("open","");
