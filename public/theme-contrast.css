@@ -285,3 +285,16 @@
 :root[data-theme] body .reader .reader-inner button[data-action="save-durood"]{background:linear-gradient(155deg,#3898ef,#064da8)!important}
 :root[data-theme] body .reader .reader-inner button[data-action="manual-day"]{background:linear-gradient(155deg,#24bd67,#08743b)!important}
 :root[data-theme] body .reader .reader-inner button[data-action="save-durood"] b{color:#fff!important;-webkit-text-fill-color:#fff!important}
+
+#wazaif-root .wz-target-light {
+ display:inline-block; width:.85rem; height:.85rem; flex:none; border-radius:50%;
+ border:2px solid white; background:#89949c;
+}
+#wazaif-root .wz-target-light[data-wz-due="pending"] { background:#ff343f; box-shadow:0 0 7px #ff5962; }
+#wazaif-root .wz-target-light[data-wz-due="done"] { background:#23de73; box-shadow:0 0 7px #53f79a; }
+:root[data-theme] #wazaif-root .wz-stat[data-wz-due="pending"],
+:root[data-theme] #wazaif-root .wz-today-due-cell:has(#wz-five-pending.is-pending) { background:#a61d30!important; }
+:root[data-theme] #wazaif-root .wz-stat[data-wz-due="done"],
+:root[data-theme] #wazaif-root .wz-today-due-cell:has(#wz-five-pending.is-done) { background:#08683c!important; }
+:root[data-theme] #wazaif-root .wz-stat:is([data-wz-due="pending"],[data-wz-due="done"]) > *,
+:root[data-theme] #wazaif-root .wz-today-due-cell:has(#wz-five-pending) > * { color:#fff!important; -webkit-text-fill-color:#fff!important; }
