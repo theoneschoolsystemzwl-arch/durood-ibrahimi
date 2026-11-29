@@ -1506,11 +1506,20 @@ function renderLog(root){
    if(id==="_group_"||id==="_durood_")return groupLabel;
    return names.get(id)||t("Archived wazifa","سابقہ وظیفہ","Wazifa arsip")+" · "+id;
  }
+ const added=t("Added","اضافہ","Ditambah"),removed=t("Deducted","کمی","Dikurangi");
+ const unknown=t("Sign unknown","نشان نامعلوم","Tanda tidak diketahui");
+ function signedChange(row){
+   if(Number.isSafeInteger(row.delta))return row.delta;
+   if(row.amount<0||row.source==="tasbih")return row.amount;
+   return null;
+ }
+ function signedNumber(n){return '<bdi dir="ltr">'+(n<0?'−':n>0?'+':'')+fmt(Math.abs(n))+'</bdi>';}
  const body=rows.map(row=>{
    const method=row.inputMethod||row.source;
    const source=method==="manual"?t("Manual","دستی","Manual"):t("Tasbih","تسبیح","Tasbih");
-   const amount=row.delta??row.amount;
-   return '<tr><td dir="ltr">'+esc(stamp.format(row.createdAt.toDate()))+'</td>'+(all?'<td>'+esc(nameOf(row.taskId))+'<br><small dir="ltr">'+esc(row.day)+'</small></td>':'')+'<td>'+esc(source)+'</td><td dir="ltr">'+(amount<0?'−':row.delta>0?'+':'')+fmt(Math.abs(amount))+'</td></tr>';
+   const delta=signedChange(row);
+   const change=delta===null?unknown+' <bdi dir="ltr">'+fmt(row.amount)+'</bdi>':(delta<0?removed:added)+' '+signedNumber(delta);
+   return '<tr><td dir="ltr">'+esc(stamp.format(row.createdAt.toDate()))+'</td>'+(all?'<td>'+esc(nameOf(row.taskId))+'<br><small dir="ltr">'+esc(row.day)+'</small></td>':'')+'<td>'+esc(source)+'</td><td>'+change+'</td></tr>';
  }).join("");
  const key=JSON.stringify([state.profile.uid,logBook.task,day]);
  const hasDay=Object.hasOwn(ledger,day);
@@ -1521,18 +1530,23 @@ function renderLog(root){
    if(Number.isFinite(e.tasbihCount))summary+=" · "+t("Tasbih","تسبیح","Tasbih")+" "+fmt(e.tasbihCount);
  }
  let breakdown="";
- if(all&&logBook.complete&&rows.length){
+ if(logBook.complete&&rows.length){
    const totals=new Map();
    for(const row of rows){
      const id=row.taskId==="_durood_"?"_group_":row.taskId;
-     const line=totals.get(id)||{entries:0,net:0,unsigned:0};
+     const line=totals.get(id)||{entries:0,plus:0,minus:0,unsigned:0};
+     const delta=signedChange(row);
      line.entries++;
-     if(row.source==="manual"&&row.delta==null)line.unsigned+=row.amount;
-     else line.net+=row.delta??row.amount;
+     if(delta===null)line.unsigned+=row.amount;
+     else if(delta<0)line.minus+=Math.abs(delta);
+     else line.plus+=delta;
      totals.set(id,line);
    }
-   breakdown='<table style="width:100%"><thead><tr><th>'+t("Wazifa","وظیفہ","Wazifa")+'</th><th>'+t("Entries","انٹریاں","Entri")+'</th><th>'+t("Confirmed change","معلوم تبدیلی","Perubahan pasti")+'</th><th>'+t("Amount with unknown sign","اضافہ یا کمی نامعلوم","Jumlah tanpa tanda")+'</th></tr></thead><tbody>'+
-     Array.from(totals,([id,line])=>'<tr><td>'+esc(nameOf(id))+'</td><td>'+line.entries+'</td><td dir="ltr">'+(line.net>0?'+':'')+line.net+'</td><td>'+line.unsigned+'</td></tr>').join("")+'</tbody></table>';
+   breakdown='<table style="width:100%"><thead><tr><th>'+t("Wazifa","وظیفہ","Wazifa")+'</th><th>'+t("Entries","انٹریاں","Entri")+'</th><th>'+t("Changes","تبدیلیاں","Perubahan")+'</th></tr></thead><tbody>'+
+     Array.from(totals,([id,line])=>'<tr><td>'+esc(nameOf(id))+'</td><td>'+line.entries+'</td><td>'+
+       added+' '+signedNumber(line.plus)+'<br>'+removed+' '+signedNumber(-line.minus)+'<br>'+
+       t("Confirmed net","معلوم خالص تبدیلی","Perubahan bersih terkonfirmasi")+' '+signedNumber(line.plus-line.minus)+
+       (line.unsigned?'<br>'+unknown+' '+fmt(line.unsigned):'')+'</td></tr>').join("")+'</tbody></table>';
  }
  const dateList=days.map(d=>option(d,d+" · "+fmt(ledger[d].count),d===day)).join("");
  root.innerHTML='<h1>'+t("Log","لاگ","Riwayat")+'</h1><div style="display:flex;justify-content:flex-start;direction:ltr;flex-wrap:wrap;gap:.5rem">'+
