@@ -226,7 +226,7 @@ const state={
  mode:"list",formScope:"personal",editId:null,readerId:null,panel:null,error:"",
  inbox:[],shareFor:null,shareNotice:"",migrating:false,migrationPromise:null,
  subscriptions:[],started:false,personalStarted:false,personalReady:false,noticeDismissed:false,noticeManual:false,noticeAutoOpen:false,bootstrapTried:false,busy:false,
- tapQueue:0,tapMetaQueue:[],historyDay:null,continueFor:null,continueEdit:false,historyLimit:60,draftDay:null,tapBusy:false,pendingBack:false,dialFloating:false,skipDialClick:false,clockStart:null,clockMs:0,clockIntervals:0,clockLastTap:null,tapGapMs:0,tapGapTotalMs:0,
+ tapQueue:0,tapMetaQueue:[],historyDay:null,continueFor:null,continueEdit:false,historyLimit:60,draftDay:null,tapBusy:false,pendingBack:false,dialFloating:false,skipDialClick:false,clockStart:null,clockMs:0,clockTapCount:0,clockIntervals:0,clockLastTap:null,tapGapMs:0,tapGapTotalMs:0,
  seenDay:readingDay(),seenGroupDay:groupReadingDay(),soundEnabled:true,soundLevel:20,motorEnabled:true,motorStrength:20,immersive:false,lastTapAt:0
 };
 
@@ -258,7 +258,7 @@ function updateWzSyncStatus(){
 }
 function resetWzSession(){
  state.tapQueue=0;state.lastTapAt=0;state.clockMs=0;state.clockStart=null;
- state.clockLastTap=null;state.clockIntervals=0;state.tapGapMs=0;state.tapGapTotalMs=0;
+ state.clockLastTap=null;state.clockTapCount=0;state.clockIntervals=0;state.tapGapMs=0;state.tapGapTotalMs=0;
  persistDraft();refreshHeroReader();
 }
 function checkWzIdle(){
@@ -1188,7 +1188,7 @@ function changeWazifaDay(day){
  if(!canEnterDay(task,day)){
   setError("منتخب تاریخ وظیفے کی فعال مدت میں نہیں ہے۔");return false;
  }
- state.draftDay=day;state.clockMs=0;state.clockStart=null;state.clockLastTap=null;
+ state.draftDay=day;state.clockMs=0;state.clockStart=null;state.clockLastTap=null;state.clockTapCount=0;
  state.clockIntervals=0;state.tapGapMs=0;state.tapGapTotalMs=0;
  const hidden=$("#wz-save-date");if(hidden)hidden.value=day;
  const label=$("#wz-selected-date");if(label)label.textContent=displayRecordDate(day);
@@ -1495,7 +1495,7 @@ function readerMarkup(group){
  '<circle class="wz-dial-ring-track" cx="50" cy="50" r="46" pathLength="100"/>'+
  '<circle class="wz-dial-ring-fill" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="100" stroke-dashoffset="'+(100-(state.tapQueue>0?(state.tapQueue%100||100):0))+'"/></svg>'+
  '<strong id="wz-dial-number">'+fmt(state.tapQueue)+'</strong>'+
- '<span class="wz-dial-clock"><span>سیشن کا وقت <bdi id="wz-clock" dir="ltr">0.0</bdi></span></span>'+
+ '<span class="wz-dial-clock"><span>سیشن کا وقت <bdi id="wz-clock" dir="ltr">'+compactTasbihClock(elapsedTime())+'</bdi></span></span>'+
  '<span class="wz-dial-plus" aria-hidden="true">+</span><span class="wz-dial-invite">پڑھیں یا تسبیح کریں</span>'+
  '<span class="wz-tap-duration" title="ایک تسبیح کا دورانیہ"><bdi id="wz-last-tap-duration" dir="ltr">'+lastTapDurationText(state.tapGapMs)+'</bdi><span>sec</span></span>'+
  '</button></section>'+
@@ -2170,7 +2170,7 @@ function persistDraft(){
  const key=draftStorageKey();if(!key)return;
  try{
   if(state.tapQueue>0)localStorage.setItem(key,JSON.stringify({
-   day:state.draftDay,count:state.tapQueue,ms:elapsedTime(),lastTapAt:state.lastTapAt}));
+   day:state.draftDay,count:state.tapQueue,ms:elapsedTime(),clockTapCount:state.clockTapCount,lastTapAt:state.lastTapAt}));
   else localStorage.removeItem(key);
  }catch{}
 }
@@ -2185,6 +2185,7 @@ function restoreDraft(){
     Number.isSafeInteger(draft.count)&&draft.count>0&&draft.count<=1000000){
    state.draftDay=draft.day;state.tapQueue=draft.count;
    state.clockMs=Math.min(86400000,Math.max(0,Number(draft.ms)||0));
+   state.clockTapCount=Math.max(0,Math.floor(Number(draft.clockTapCount??draft.count)||0));
    state.lastTapAt=Math.max(0,Number(draft.lastTapAt)||Date.now());
    const marker=key+"-v3-imported";
    if(!localStorage.getItem(marker)){
@@ -2205,7 +2206,7 @@ function restoreDraft(){
  else if(state.mode==="personal-reader"&&state.tapQueue&&!wzSync.pending(taskId,state.draftDay))state.draftDay=Object.keys(wzSync.byDay(taskId)).sort()[0]||readingDay();
 }
 function startClock(){
- state.clockStart=null;state.clockLastTap=null;state.clockMs=0;state.clockIntervals=0;state.tapGapMs=0;state.tapGapTotalMs=0;
+ state.clockStart=null;state.clockLastTap=null;state.clockMs=0;state.clockTapCount=0;state.clockIntervals=0;state.tapGapMs=0;state.tapGapTotalMs=0;
  state.tapQueue=0;state.lastTapAt=0;state.tapMetaQueue=[];state.draftDay=readingDay();
 }
 function rollPersonalReadingDay(){
@@ -2238,7 +2239,6 @@ function tap(){
  const pressedAt=performance.now();
  // Only suppress events closer than 50 ms; no minimum touch/hold duration.
  if(state.clockLastTap!==null&&pressedAt-state.clockLastTap<50)return false;
- if(state.clockStart===null)state.clockStart=pressedAt;
  const gap=state.clockLastTap===null?0:pressedAt-state.clockLastTap;
  const today=state.mode==="group-reader"?groupReadingDay():readingDay();
  const day=state.mode==="group-reader"?today:state.draftDay||today,isToday=day===today;
@@ -2249,7 +2249,10 @@ function tap(){
    durationMs,intervals:isToday?1:0})){
   setError("فون کی اسٹوریج میں محفوظ نہیں ہو سکا؛ گنتی نہیں بڑھائی گئی۔");return;
  }
- // Display only the interval between two successfully recorded taps.
+ // Start the live session on the first successfully recorded tap.
+ if(state.clockStart===null)state.clockStart=pressedAt;
+ state.clockTapCount++;
+ // Keep the separate one-tap duration based on completed tap intervals.
  state.tapGapMs=gap;
  if(gap>0){state.tapGapTotalMs+=gap;state.clockIntervals++;}
  state.clockLastTap=pressedAt;
@@ -2307,8 +2310,9 @@ function tick(){
  if(clock)clock.textContent=compactTasbihClock(value);
  const tapDuration=$("#wz-last-tap-duration");
  if(tapDuration){const text=lastTapDurationText(state.tapGapMs);if(tapDuration.textContent!==text)tapDuration.textContent=text;}
- // Pace uses completed intervals, independent of pending/server-confirmed counts.
- const seconds=state.clockIntervals>0?state.tapGapTotalMs/(1000*state.clockIntervals):0;
+ // Live session pace starts with the first tap and updates between taps.
+ // Keep it independent of pending/server-confirmed counts and the last-tap timer.
+ const seconds=state.clockTapCount>0&&value>0?value/(1000*state.clockTapCount):0;
  const pace=n=>Number.isFinite(n)&&n>0?n.toLocaleString("en",{minimumFractionDigits:1,maximumFractionDigits:1}):"—";
  const perZikr=seconds>0?pace(seconds):"—";
  const perMinute=seconds>0?pace(60/seconds):"—";
