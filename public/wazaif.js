@@ -1230,7 +1230,7 @@ function historyEditMarkup(record,day){
  '<p class="wz-edit-error" id="wz-edit-error" role="alert" hidden></p>'+
  '<div class="wz-modal-actions">'+
  (permitted?'<button type="submit" class="wz-button wz-primary">محفوظ کریں</button>':'')+
- '<button type="button" class="wz-button" data-wazifa-action="history-cancel">منسوخ</button></div>'+
+ '</div>'+
  '</form>';
 }
 function wazifaHistoryMarkup(record){
@@ -2476,8 +2476,25 @@ async function refreshManualEditForm(task,day,form){
   if(submit){submit.disabled=false;submit.textContent="ریکارڈ تازہ کریں";submit.formNoValidate=true;}
  }finally{form.dataset.loading="0";}
 }
+function isManualBackdropClick(event,modal){
+ if(!modal?.open||event.target!==modal)return false;
+ const r=modal.getBoundingClientRect();
+ return event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom;
+}
+function closeManualEdit(modal){
+ if(!modal?.open)return;
+ state.historyDay=null;
+ if(typeof modal.close==="function")modal.close();else modal.removeAttribute("open");
+}
+document.addEventListener("close",event=>{if(event.target?.id==="wz-edit-dialog")state.historyDay=null;},true);
 const historyEditTap={day:"",count:0,last:0};
 document.addEventListener("click",event=>{
+ const editModal=$("#wz-edit-dialog");
+ if(isManualBackdropClick(event,editModal)){
+  event.preventDefault();event.stopImmediatePropagation();
+  if(!state.busy)closeManualEdit(editModal);
+  return;
+ }
  const button=event.target.closest("[data-wazifa-action]");
  if(!button)return;
  const action=button.dataset.wazifaAction,id=button.dataset.wazifaId;
@@ -2668,13 +2685,6 @@ document.addEventListener("click",event=>{
     void Promise.resolve().then(()=>refreshManualEditForm(record,day,modal.querySelector("form")));
    if(typeof modal.showModal==="function")modal.showModal();
    else modal.setAttribute("open","");
-   return;
- }
- if(action==="history-cancel"){
-   const modal=$("#wz-edit-dialog");
-   if(modal?.open&&typeof modal.close==="function")modal.close();
-   else modal?.removeAttribute("open");
-   state.historyDay=null;
    return;
  }
  if(action==="tap"){if(!consumeFeedbackClick(event,action))return tap();return;}

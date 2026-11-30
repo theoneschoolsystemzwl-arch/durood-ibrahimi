@@ -420,12 +420,5 @@
 .wz-hero-reader .wz-hero-dial.is-floating .wz-tap-duration bdi{font-size:.77rem}
 .wz-hero-reader .wz-hero-dial.is-floating .wz-tap-duration>span{font-size:.65rem}
 
-.wz-modal-actions [data-wazifa-action="history-cancel"]::before {
-  content: "✖";
-  color: #b91c1c;
-  background: #fff;
-  border-radius: 50%;
-  padding-inline: .22em;
-  margin-inline-end: .4em;
-  font-weight: 700;
-}
+#wz-edit-dialog .wz-modal-actions{grid-template-columns:minmax(0,1fr)}
+#wz-edit-dialog .wz-modal-actions button[type="submit"]{width:100%}

@@ -852,3 +852,16 @@ assert(sharing.includes('tx.set(newItem,{...config,uid,total:0,today:0') && shar
  assert(source.includes("const step=Math.min(1000,amount-op.saved);"));
  assert(source.includes("syncId:manualReceipt(op.token,index)"));
 }
+
+// Manual plus/minus editor has only Save; backdrop tap never submits.
+{
+ const a=source.indexOf("function historyEditMarkup("),b=source.indexOf("function wazifaHistoryMarkup(",a);
+ assert(source.slice(a,b).includes('type="submit"'));
+ assert(!source.slice(a,b).includes("history-cancel"));
+ const c=source.indexOf("function isManualBackdropClick("),d=source.indexOf("function closeManualEdit(",c);
+ const ctx=vm.createContext({});vm.runInContext(source.slice(c,d),ctx);
+ const modal={open:true,getBoundingClientRect:()=>({left:20,right:320,top:100,bottom:400})};
+ assert(ctx.isManualBackdropClick({target:modal,clientX:5,clientY:200},modal));
+ assert(!ctx.isManualBackdropClick({target:modal,clientX:100,clientY:200},modal));
+ assert(!ctx.isManualBackdropClick({target:{},clientX:5,clientY:200},modal));
+}
