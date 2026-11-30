@@ -1,4 +1,4 @@
-const RELEASE="wazifa-compact-editor-20261130-v1";
+const RELEASE="wazifa-full-text-multi-editor-20261130-v1";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}

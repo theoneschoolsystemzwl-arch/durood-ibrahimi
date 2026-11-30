@@ -110,7 +110,7 @@ assert(wazifaCss.includes("border-radius:16px 16px 6px 6px"));
 assert(personalCardMarkup.includes('<h3><bdi dir="ltr" class="wz-serial"'),
   "Keep the existing name and W number in the card heading");
 const sharedArabicRenderer=source.slice(source.indexOf("function arabicOrPdf("),source.indexOf("function arabicScrollControl("));
-assert(readerMarkupSource.includes('arabicOrPdf(w.arabic,group?"group":"personal","div",true)') &&
+assert(readerMarkupSource.includes('id="wz-active-phrase"') && readerMarkupSource.includes('arabicOrPdf((!group&&sequenceState(w))?sequenceState(w).phrases[sequenceState(w).index].arabic:w.arabic,group?"group":"personal","div",true)') &&
   sharedArabicRenderer.includes("arabicDisplayAttrs(value)") &&
   sharedArabicRenderer.includes("arabicScrollControl(value)") &&
   sharedArabicRenderer.includes("pdfViewerMarkup(value,scope,auto)"),
@@ -171,7 +171,7 @@ const ledgerEnv={
  state:{mode:"personal-reader",readerId:item.id,personal:[item],tapQueue:0,
   historyLimit:60,draftDay:"2026-11-16"},
  $:()=>root,readingDay:()=>"2026-11-24",wzSync:{pending:()=>0},
- heroReadingState:()=>({todayCount:0,total:100,dailyGoal:100,totalGoal:100}),
+ heroReadingState:()=>({todayCount:0,total:100,dailyGoal:100,totalGoal:100}),extraPhrases:()=>[],
  dailyFigures:()=>({goal:100,tasbih:0,manual:0,read:0,pending:100}),
  selectedDayFigures:()=>({goal:100,tasbih:0,manual:100,read:100,pending:0}),
  targetForDay:()=>100,
@@ -198,7 +198,7 @@ assert(source.includes('state.personal=state.personal.map(item=>item.id===task.i
 // Arabic text editor must accept a full Surah, never silently truncate a
 // paste at the old 3,000-character browser limit. Confirm backend alignment.
 const editorSource=source.slice(source.indexOf("function formMarkup("),source.indexOf("function heroIcon("));
-assert(/<textarea\b[^>]*name="arabic"[^>]*id="wz-arabic-input"[^>]*rows="12"[^>]*\brequired\b/.test(editorSource));
+assert(/<textarea\b[^>]*name="arabic"[^>]*id="wz-arabic-input"[^>]*rows="1"[^>]*\brequired\b/.test(editorSource));
 assert(!editorSource.includes('name="arabic" rows="4" required maxlength="3000"'));
 assert(!/textarea name="arabic"[^>]*maxlength=/.test(editorSource),
  "Pasting a long Surah must not be silently cut by HTML maxlength");
@@ -223,11 +223,14 @@ assert(fs.readFileSync("public/pwa.js","utf8").includes('const RELEASE="'+deploy
 assert(fs.readFileSync("public/index.html","utf8").includes("pwa.js?v="+deployedRelease));
 const editorCss=fs.readFileSync("public/wazaif.css","utf8");
 assert(editorCss.includes('textarea[name="arabic"]'));
-assert(editorCss.includes("min-height:260px")&&editorCss.includes("resize:vertical"));
-const counterStart=source.indexOf("function syncArabicCounter(");
+assert(editorCss.includes("max-height:none")&&editorCss.includes("resize:none"));
+assert(editorSource.includes('data-wazifa-action="add-phrase"'));
+assert(source.includes('name="extraArabic"')&&source.includes('name="extraGoal"'));
+assert(rules.includes("validWzExtraPhrases(d)"));
+const counterStart=source.indexOf("function sizeArabicEditor(");
 const counterEnd=source.indexOf("function syncForm(){",counterStart);
 assert(counterStart>0&&counterEnd>counterStart);
-const editorContext={TextEncoder};
+const editorContext={TextEncoder,Math,parseFloat,getComputedStyle:()=>({paddingTop:"10px",paddingBottom:"10px",borderTopWidth:"1px",borderBottomWidth:"1px",lineHeight:"40px"})};
 vm.createContext(editorContext);
 vm.runInContext(source.slice(counterStart,counterEnd),editorContext);
 const editorNotice={textContent:"",classList:{toggle(name,yes){this.over=Boolean(yes);}}};
@@ -245,6 +248,18 @@ editorInput.value+=" الحمد";
 editorContext.syncArabicCounter(editorForm);
 assert(editorInput.error.includes("25,000"));
 assert(editorNotice.classList.over,"Oversized Arabic text should give a visible warning");
+let boxHeight="";
+const box={getClientRects:()=>[{}],scrollHeight:360,style:{setProperty(k,v){if(k==="height")boxHeight=v;}}};
+editorContext.sizeArabicEditor(box);
+assert.equal(boxHeight,"364px","Saved long Arabic text is fully visible without focusing");
+const seqCtx=vm.createContext({state:{draftDay:"2026-11-30"},readingDay:()=>"2026-11-30",hasContinuation:()=>false,wzSync:{pending:()=>0},fmt:String});
+vm.runInContext(source.slice(source.indexOf("function extraPhrases("),source.indexOf("function phraseEditorRow(")),seqCtx);
+vm.runInContext(source.slice(source.indexOf("function sequenceState("),source.indexOf("function readerMarkup(")),seqCtx);
+const seqTask={id:"test",kind:"daily",arabic:"A",goal:300,extraPhrases:[{arabic:"B",goal:200}],day:"2026-11-30",today:99};
+assert.equal(seqCtx.sequenceState(seqTask).index,0);
+seqTask.today=100;assert.equal(seqCtx.sequenceState(seqTask).index,1);assert.equal(seqCtx.sequenceState(seqTask).count,0);
+seqTask.today=300;assert.equal(seqCtx.sequenceState(seqTask).done,true);
+
 // Live Firestore rules must validate the same additions.
 assert(rules.includes("validWzPeriodAppend"));
 assert(rules.includes("wzAllowedContinuedDay"));

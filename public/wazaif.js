@@ -150,7 +150,7 @@ function fixedPlanMarkup(task,reader=false){
  '<div class="wz-plan-tiles">'+
  statTile("اصل دن",p.days)+statTile(p.continuing?"موجودہ دن":"مکمل دن",p.continuing?p.currentDay:p.elapsed)+
  (p.continuing?'<div class="wz-stat wz-stat-extra"><small>اضافی دن</small><strong>+'+fmt(p.extraDays)+'</strong></div>':statTile("باقی دن",p.remaining))+
- dateTile("آغاز کی تاریخ",task.startDate)+dateTile("اختتامی تاریخ",visible.endDate||"جاری")+
+ dateTile("آغاز کی تاریخ",visible.startDate)+(visible.startDate!==task.startDate?dateTile("اصل آغاز کی تاریخ",task.startDate):"")+dateTile("اختتامی تاریخ",visible.endDate||"جاری")+
  statTile("کل پڑھے گئے",p.total,reader?"wz-fixed-total":"")+
  dailyTile+statTile("کل ہدف",p.goal)+
  statTile("مجموعی باقی",p.remainingCount,reader?"wz-fixed-left":"",overallDue(p.remainingCount))+
@@ -866,6 +866,24 @@ function autoGroupGoalMarkup(){
  return labels.map(([key,label])=>'<label class="wz-goal-field">'+label+'<input type="text" readonly value="'+(goals?Number.isSafeInteger(goals[key])?fmt(goals[key]):"تاریخ دستیاب نہیں":"لوڈ ہو رہا ہے")+'"></label>').join("")+
  '<p class="wz-help">موجودہ سائیڈ کے تمام فعال ممبرز کے اپنی تسبیح میں محفوظ روزانہ اہداف کا مجموعہ۔ ہفتہ 7 دن، مہینہ موجودہ کیلنڈر کے دن، سالانہ ہدف ہر ممبر کی رکنیت یا سیشن کے آغاز (جو بعد میں ہو) سے اختتام تک کے دنوں کے مطابق ہے۔</p>';
 }
+function extraPhrases(task){return Array.isArray(task?.extraPhrases)?task.extraPhrases:[];}
+function firstPhraseGoal(task){return Math.max(1,Number(task?.goal||0)-extraPhrases(task).reduce((n,p)=>n+Number(p.goal||0),0));}
+function phraseEditorRow(p={},i=0){
+ return '<fieldset data-wz-extra-row style="min-width:0;border:1px solid #35b995;border-radius:10px;padding:8px;margin:8px 0"><legend>عربی عبارت نمبر '+(i+2)+'</legend><label>عربی عبارت<textarea class="wz-extra-arabic" name="extraArabic" dir="rtl" lang="ar" rows="1" required style="font-family:Noto Naskh Arabic,serif;font-size:1.42rem;line-height:2;min-height:0!important;max-height:none!important;box-sizing:border-box;overflow-y:hidden;resize:none">'+esc(p.arabic||"")+'</textarea></label><label>ہدف<input name="extraGoal" type="number" min="1" max="1000000000" required value="'+esc(p.goal||100)+'"></label><button type="button" class="wz-button" data-wazifa-action="remove-phrase">عبارت ہٹائیں</button></fieldset>';
+}
+function syncPhraseEditor(form){
+ const host=form.querySelector("#wz-extra-phrases");if(!host)return;
+ const group=form.elements.kind.value==="group";host.hidden=group;
+ for(const row of host.querySelectorAll("[data-wz-extra-row]")){
+  for(const input of row.querySelectorAll("input,textarea"))input.disabled=group;
+  const area=row.querySelector("textarea");if(!group){sizeArabicEditor(area);area.setCustomValidity(arabicLengthError(area.value));}
+ }
+ const rows=[...host.querySelectorAll("[data-wz-extra-row]")];rows.forEach((row,i)=>row.querySelector("legend").textContent="عربی عبارت نمبر "+(i+2));
+ const first=Number((form.elements.kind.value==="daily"?form.elements.dailyGoal:form.elements.goal).value)||0;
+ const sum=first+rows.reduce((n,row)=>n+(Number(row.querySelector("input").value)||0),0);
+ host.querySelector("output").textContent=fmt(sum);
+ host.querySelector('[data-wazifa-action="add-phrase"]').disabled=rows.length>=9||pdfMark(form.elements.arabic.value);
+}
 function formMarkup(){
  const g=state.formScope==="group";
  const original=g?currentGroup():state.personal.find(w=>w.id===state.editId)||{};
@@ -879,11 +897,12 @@ function formMarkup(){
  '<form id="wazifa-form" class="wz-form"><label>وظیفے کا نام<input name="title" required maxlength="80" placeholder="مثلاً آیت الکرسی" value="'+esc(original.title||'')+'"></label>'+
  '<label id="wz-arabic-label" '+(pdfMark(original.arabic)?'hidden':'')+'>1۔ عربی عبارت / درود<textarea name="arabic" lang="ar" dir="rtl" id="wz-arabic-input" rows="1" style="min-height:0!important;max-height:none!important;box-sizing:border-box;overflow-y:hidden;resize:none" required aria-describedby="wz-arabic-length" placeholder="مکمل عربی عبارت یا پوری سورۃ یہاں پیسٹ کریں">'+esc(original.arabic||'')+'</textarea></label>'+
  '<p id="wz-arabic-length" class="wz-arabic-length" role="status" aria-live="polite">الفاظ: 0 / 25,000</p>'+
- '<div class="wz-form-goals"><label class="wz-goal-field" data-wz-goal="daily">روزانہ ہدف<input name="dailyGoal" type="number" min="1" max="1000000000" value="'+esc(legacy?activeDailyGoal(original):expired?Math.ceil(original.goal/spanDays(original.startDate,original.endDate)):original.dailyGoal||original.goal||200)+'"></label>'+
- '<label class="wz-goal-field" data-wz-goal="total">کل ہدف<input name="goal" type="number" min="1" max="1000000000" '+(continued?'readonly ':'')+'value="'+esc(original.goal||1000)+'"></label>'+
+ '<div class="wz-form-goals"><label class="wz-goal-field" data-wz-goal="daily">روزانہ ہدف<input name="dailyGoal" type="number" min="1" max="1000000000" value="'+esc(legacy?activeDailyGoal(original):expired?Math.ceil(original.goal/spanDays(original.startDate,original.endDate)):original.dailyGoal||(original.goal?firstPhraseGoal(original):200))+'"></label>'+
+ '<label class="wz-goal-field" data-wz-goal="total">کل ہدف<input name="goal" type="number" min="1" max="1000000000" '+(continued?'readonly ':'')+'value="'+esc(original.goal?firstPhraseGoal(original):1000)+'"></label>'+
  '<label class="wz-goal-field" data-wz-goal="week">ہفتہ وار ہدف<input name="weeklyGoal" type="number" min="1" max="1000000000" value="'+esc(original.weeklyGoal||"")+'"></label>'+
  '<label class="wz-goal-field" data-wz-goal="month">ماہانہ ہدف<input name="monthlyGoal" type="number" min="1" max="1000000000" value="'+esc(original.monthlyGoal||"")+'"></label>'+
  '<label class="wz-goal-field" data-wz-goal="year">سالانہ کل ہدف<input name="yearlyGoal" type="number" min="1" max="1000000000" value="'+esc(original.yearlyGoal||1000000)+'"></label></div>'+
+ '<div id="wz-extra-phrases" '+(g?'hidden':'')+'><div id="wz-extra-rows">'+extraPhrases(original).map(phraseEditorRow).join("")+'</div><button type="button" class="wz-button wz-primary" data-wazifa-action="add-phrase" style="width:100%">＋ مزید عربی عبارت شامل کریں</button><p class="wz-help">تمام عبارتوں کا مجموعی ہدف: <output></output></p></div>'+
  '<div class="wz-pdf-tools"><button type="button" class="wz-button" data-wazifa-action="pdf-upload">↑ PDF اپلوڈ</button><input id="wz-pdf-file" type="file" accept="application/pdf,.pdf" hidden aria-label="PDF منتخب کریں"><button type="button" class="wz-button" data-wazifa-action="pdf-remove" '+(pdfMark(original.arabic)?'':'hidden')+'>PDF ہٹائیں / عبارت لکھیں</button></div><div id="wz-pdf-editor-preview">'+(pdfMark(original.arabic)?pdfViewerMarkup(original.arabic,g?"group":"personal",true):"")+'</div><p id="wz-pdf-status" class="wz-pdf-status" role="status" aria-live="polite"></p>'+
  '<label>طریقہ / ہدایات<textarea name="instructions" rows="3" maxlength="1200" placeholder="پڑھنے کا طریقہ">'+esc(original.instructions||'')+'</textarea></label>'+
  '<label>وظیفے کا مقصد<textarea name="purpose" rows="3" maxlength="1200" placeholder="اس وظیفے کا مقصد">'+esc(original.purpose||'')+'</textarea></label>'+
@@ -1287,7 +1306,17 @@ function syncArabicTicker(){
   line.classList.add("wz-ticker-css");
  }
 }
-window.addEventListener("resize",()=>requestAnimationFrame(syncArabicTicker));
+window.addEventListener("resize",()=>requestAnimationFrame(()=>{syncArabicTicker();const form=$("#wazifa-form");if(form){sizeArabicEditor(form.elements.arabic);syncPhraseEditor(form);}}));
+function sequenceState(w,day=state.draftDay||readingDay()){
+ const extra=extraPhrases(w);if(!extra.length||hasContinuation(w))return null;
+ const phrases=[{arabic:w.arabic,goal:firstPhraseGoal(w)},...extra];
+ const saved=w.kind==="daily"?Number(w.dailyLedger?.[day]?.count??(w.day===day?w.today:0)??0):Number(w.total||0);
+ const queued=wzSync.pending(w.id,w.kind==="daily"?day:null);
+ let left=Math.max(0,saved+queued),i=0;
+ while(i<phrases.length&&left>=phrases[i].goal){left-=phrases[i].goal;i++;}
+ return {phrases,index:Math.min(i,phrases.length-1),count:i===phrases.length?phrases.at(-1).goal:left,done:i===phrases.length};
+}
+function sequenceLabel(q){return q.done?"تمام عبارتیں مکمل":("عبارت "+(q.index+1)+" / "+q.phrases.length+" — "+fmt(q.count)+" / "+fmt(q.phrases[q.index].goal));}
 function readerMarkup(group){
  const w=group?currentGroup():state.personal.find(x=>x.id===state.readerId);
  if(!w)return '<button class="wz-button" data-wazifa-action="back">وظائف واپس</button>';
@@ -1307,7 +1336,7 @@ function readerMarkup(group){
  '<button class="wz-hero-back" type="button" data-wazifa-action="back">‹ '+esc("وظائف واپس")+'</button>'+
  '<h2 class="wz-hero-title"><span aria-hidden="true">❖</span>'+esc(w.title)+'<span aria-hidden="true">❖</span></h2>'+ 
  '<section class="wz-reading-text wz-reading-text-visible" aria-label="وظیفے کی مکمل تفصیل">'+
- '<h3>عربی عبارت</h3>'+arabicOrPdf(w.arabic,group?"group":"personal","div",true)+
+ '<h3>عربی عبارت</h3><div id="wz-active-phrase">'+arabicOrPdf((!group&&sequenceState(w))?sequenceState(w).phrases[sequenceState(w).index].arabic:w.arabic,group?"group":"personal","div",true)+'</div>'+(!group&&sequenceState(w)?'<p id="wz-sequence-status" class="wz-help">'+esc(sequenceLabel(sequenceState(w)))+'</p>':"")+
  '<p class="wz-reading-instruction"><b>پڑھنے کا طریقہ:</b> '+esc(localizeBuiltin(w.instructions||"ہر مرتبہ مکمل وظیفہ پڑھ کر تسبیح کو ایک بار دبائیں۔"))+'</p>'+
  '<p class="wz-reading-purpose"><b>وظیفے کا مقصد:</b> '+esc(localizeBuiltin(w.purpose||"مقصد درج نہیں کیا گیا۔"))+'</p></section>'+
  '<section class="wz-session-card" aria-label="تسبیح کاؤنٹر اور روزانہ کا حساب">'+
@@ -1372,7 +1401,7 @@ function readerMarkup(group){
 
  '<p id="wz-sync-status" class="wz-sync-status" role="status" aria-live="polite" style="margin:3px 0;padding:4px;font-size:12px;text-align:center;overflow-wrap:anywhere"></p>'+
  '<p id="wz-motor-status" role="status" aria-live="polite" style="margin:2px 0;padding:4px 6px;text-align:center;line-height:1.4;font-size:12px;color:inherit;border:1px solid #35b995;border-radius:6px"></p>'+ 
- (pdfMark(w.arabic)?"":arabicTickerMarkup(w.arabic))+
+ (pdfMark(w.arabic)?"":arabicTickerMarkup((!group&&sequenceState(w))?sequenceState(w).phrases[sequenceState(w).index].arabic:w.arabic))+
  '<button type="button" id="wz-dial" class="wz-dial wz-hero-dial'+(state.dialFloating?' is-floating':'')+'" style="--wz-ring:'+(state.tapQueue>0?(state.tapQueue%100||100):0)+'%" data-wazifa-action="tap">'+
  '<svg class="wz-dial-ring-svg" viewBox="0 0 100 100" aria-hidden="true" focusable="false">'+
  '<circle class="wz-dial-ring-track" cx="50" cy="50" r="46" pathLength="100"/>'+
@@ -1407,7 +1436,13 @@ function refreshHeroReader(){
   const left=Math.max(0,s.totalGoal-total);
   const percent=s.totalGoal?Math.min(100,total*100/s.totalGoal):0;
  const set=(id,value)=>{const el=root.querySelector("#"+id);if(el)el.textContent=value;};
- set("wz-dial-number",fmt(group?state.tapQueue:wzSync.pending(taskId,state.draftDay||readingDay())));set("wz-unsaved",fmt(state.tapQueue));
+ const sequence=!group&&extraPhrases(w).length?sequenceState(w):null;
+  if(sequence){
+   const holder=root.querySelector("#wz-active-phrase"),phrase=sequence.phrases[sequence.index].arabic;
+   if(holder&&holder.dataset.activeIndex!==String(sequence.index)){holder.innerHTML=arabicOrPdf(phrase,"personal","div");holder.dataset.activeIndex=String(sequence.index);const line=root.querySelector(".wz-ticker-text");if(line){line.textContent=phrase.replace(/\s+/g," ").trim();requestAnimationFrame(syncArabicTicker);}}
+   set("wz-sequence-status",sequenceLabel(sequence));
+  }
+  set("wz-dial-number",fmt(sequence?sequence.count:group?state.tapQueue:wzSync.pending(taskId,state.draftDay||readingDay())));set("wz-unsaved",fmt(state.tapQueue));
  const save=root.querySelector('[data-wazifa-action="save-taps"]');
  if(save)save.disabled=state.tapBusy||state.tapQueue===0;
  set("wz-hero-total",fmt(total));set("wz-hero-left",fmt(left));
@@ -1666,7 +1701,9 @@ function render(){
  }
  if(state.mode==="form"){
    if(root.querySelector("#wazifa-form"))return;
-   root.innerHTML=formMarkup();syncForm();autoPdfView(root);return;
+   root.innerHTML=formMarkup();syncForm();autoPdfView(root);
+   const resize=()=>{const f=root.querySelector("#wazifa-form");if(f){sizeArabicEditor(f.elements.arabic);syncPhraseEditor(f);}};
+   requestAnimationFrame(resize);document.fonts?.ready?.then(resize);return;
  }
  if(state.mode==="continuation-form"){
    if(root.querySelector("#wz-continue-form"))return;
@@ -1707,13 +1744,13 @@ async function importWazifaPdf(form,file){
  finally{button.disabled=false;}
 }
 // Keep the inactive Arabic editor at one line; expand to fit its content while editing.
-function sizeArabicEditor(el,expanded=el===document.activeElement){
- if(!el||!el.getClientRects().length)return;
+function sizeArabicEditor(el){
+ if(!el||!el.getClientRects?.().length)return;
  const css=getComputedStyle(el),px=v=>parseFloat(v)||0;
  const padding=px(css.paddingTop)+px(css.paddingBottom),border=px(css.borderTopWidth)+px(css.borderBottomWidth);
  const oneLine=Math.ceil(px(css.lineHeight)||px(css.fontSize)*2||32)+padding+border;
  el.style.setProperty("height",oneLine+"px","important");
- if(expanded)el.style.setProperty("height",Math.max(oneLine,el.scrollHeight+border)+"px","important");
+ el.style.setProperty("height",Math.max(oneLine,el.scrollHeight+border+2)+"px","important");
 }
 function syncArabicCounter(form){
  if(!form)return;
@@ -1771,7 +1808,8 @@ function syncForm(){
  end.querySelector("input").required=kind==="fixed";
  daysField.querySelector("input").required=kind==="fixed";
  form.querySelectorAll("[data-wz-group]").forEach(el=>el.hidden=kind!=="group");
- const goal=Number(form.elements.goal.value||0);
+ syncPhraseEditor(form);
+ const goal=Number(form.elements.goal.value||0)+(kind==="fixed"?[...form.querySelectorAll('[name="extraGoal"]')].reduce((n,e)=>n+(Number(e.value)||0),0):0);
  const preview=$("#wz-date-preview");
  if(kind==="fixed"&&valid){
    preview.innerHTML='<div class="wz-plan-tiles">'+
@@ -1822,7 +1860,11 @@ async function saveForm(form){
  const durationDays=Number(data.get("durationDays"));
  const endDate=kind==="fixed"&&Number.isSafeInteger(durationDays)&&durationDays>=1&&durationDays<=3650?
    addDays(startDate,durationDays-1):"";
- const goal=Number(data.get("goal")),dailyGoal=Number(data.get("dailyGoal")),yearlyGoal=Number(data.get("yearlyGoal")),weeklyGoal=Number(data.get("weeklyGoal")),monthlyGoal=Number(data.get("monthlyGoal"));
+ const phrases=kind==="group"?[]:[...form.querySelectorAll("[data-wz-extra-row]")].map(row=>({arabic:row.querySelector("textarea").value.trim(),goal:Number(row.querySelector("input").value)}));
+ if(phrases.some(p=>!p.arabic||arabicLengthError(p.arabic)||!Number.isSafeInteger(p.goal)||p.goal<1||p.goal>1000000000)||phrases.length>9||new TextEncoder().encode(arabic+phrases.map(p=>p.arabic).join("")).length>600000){setError("تمام عبارتیں اور ہدف درست درج کریں؛ مجموعی عربی ڈیٹا 600,000 بائٹس سے زیادہ نہیں ہو سکتا۔");return;}
+ if(phrases.length&&pdfMark(arabic)){setError("متعدد عبارتوں کے لیے پہلی عبارت بھی متن کی صورت میں لکھیں۔");return;}
+ const extraGoal=phrases.reduce((n,p)=>n+p.goal,0);
+ const goal=Number(data.get("goal"))+extraGoal,dailyGoal=Number(data.get("dailyGoal"))+extraGoal,yearlyGoal=Number(data.get("yearlyGoal")),weeklyGoal=Number(data.get("weeklyGoal")),monthlyGoal=Number(data.get("monthlyGoal"));
  if(!title||!arabic||!dayOk(startDate)||(kind==="fixed"&&(!dayOk(endDate)||endDate<startDate))){
    setError("عنوان، عبارت اور تاریخ درست درج کریں۔");return;
  }
@@ -1865,6 +1907,19 @@ async function saveForm(form){
        endDate,durationDays:kind==="fixed"?durationDays:0,updatedAt:serverTimestamp()};
      const uid=auth.currentUser.uid;
      const existing=state.editId?state.personal.find(item=>item.id===state.editId):null;
+      if(existing&&phrases.length&&!extraPhrases(existing).length){
+       const today=readingDay(),saved=kind==="daily"?Number(existing.dailyLedger?.[today]?.count??(existing.day===today?existing.today:0)??0):Number(existing.total||0);
+       if(saved>Number(kind==="daily"?data.get("dailyGoal"):data.get("goal")))throw Error("پہلی عبارت کا ہدف پہلے سے محفوظ گنتی سے کم نہیں ہو سکتا۔");
+      }
+      if(phrases.length||extraPhrases(existing).length)config.extraPhrases=phrases;
+      if((phrases.length||extraPhrases(existing).length)&&existing&&hasContinuation(existing))throw Error("جاری شدہ فکس وظیفے کے سابقہ مرحلے کی عبارتیں فی الحال تبدیل نہیں کی جا سکتیں۔");
+      if((phrases.length||extraPhrases(existing).length)&&existing&&wzSync.pending(existing.id))throw Error("پہلے سابقہ گنتی محفوظ کریں۔");
+      if(existing&&extraPhrases(existing).length){
+       const today=readingDay(),saved=existing.kind==="daily"?Number(existing.dailyLedger?.[today]?.count??(existing.day===today?existing.today:0)??0):Number(existing.total||0);
+       const old=[{arabic:existing.arabic,goal:firstPhraseGoal(existing)},...extraPhrases(existing)];
+       const next=[{arabic,goal:Number(kind==="daily"?data.get("dailyGoal"):data.get("goal"))},...phrases];
+       if(saved>0&&(kind!==existing.kind||next.length<old.length||old.some((v,i)=>v.arabic!==next[i]?.arabic||v.goal!==next[i]?.goal)))throw Error("موجودہ دور میں گنتی محفوظ ہے؛ پہلے والی عبارت یا ہدف تبدیل نہ کریں۔ نئی عبارت آخر میں شامل کر سکتے ہیں۔");
+      }
      if(existing&&existing.kind==="fixed"&&kind==="daily"&&(legacyContinuation(existing)||fixedExpired(existing))){
        if(!valid(dailyGoal))throw Error("درست روزانہ ہدف درج کریں۔");
        const already=hasContinuation(existing),start=addDays(existing.endDate,1),today=readingDay();
@@ -2046,6 +2101,9 @@ function tap(){
    setError("منتخب تاریخ وظیفے کی مدت میں نہیں ہے۔");return;
   }
  }
+ const sequenceTask=state.mode==="personal-reader"?state.personal.find(item=>item.id===state.readerId):null;
+ const beforeSequence=sequenceState(sequenceTask);
+ if(beforeSequence&&(beforeSequence.done||wzSync.status().busy))return;
  const pressedAt=performance.now();
  // Only suppress events closer than 50 ms; no minimum touch/hold duration.
  if(state.clockLastTap!==null&&pressedAt-state.clockLastTap<50)return false;
@@ -2070,9 +2128,14 @@ function tap(){
  lastTapMotorOutcome="off";
  try{lastTapMotorOutcome=requestTapMotor();showTapMotorDiagnostic(lastTapMotorOutcome);}catch{}
  try{playWazifaFeedback();}catch{}
+ const afterSequence=sequenceState(sequenceTask);
+ if(beforeSequence&&afterSequence&&(afterSequence.index!==beforeSequence.index||afterSequence.done&&!beforeSequence.done)){
+  for(const delay of [180,360])setTimeout(()=>{try{requestTapMotor();playWazifaFeedback();}catch{}},delay);
+ }
  try{const k=draftStorageKey();if(k)localStorage.setItem(k+"-v3-imported","1");}catch{}
  persistDraft();
- const el=$("#wz-dial-number");if(el)el.textContent=fmt(wzSync.pending(state.mode==="group-reader"?"_group_":state.readerId,day));
+ const el=$("#wz-dial-number");if(el)el.textContent=fmt(afterSequence?afterSequence.count:wzSync.pending(state.mode==="group-reader"?"_group_":state.readerId,day));
+ if(afterSequence)refreshHeroReader();
  const dial=$("#wz-dial");
  if(dial){
   const cycle=state.tapQueue%100||100;
@@ -2290,6 +2353,13 @@ document.addEventListener("click",event=>{
  if(!button)return;
  const action=button.dataset.wazifaAction,id=button.dataset.wazifaId;
  event.preventDefault();event.stopImmediatePropagation();
+ if(action==="add-phrase"||action==="remove-phrase"){
+  const form=button.closest("#wazifa-form");if(!form)return;
+  const rows=form.querySelector("#wz-extra-rows");if(!rows)return;
+  if(action==="add-phrase"&&rows.children.length<9){rows.insertAdjacentHTML("beforeend",phraseEditorRow({},rows.children.length));syncForm();rows.lastElementChild.querySelector("textarea").focus();}
+  if(action==="remove-phrase"){button.closest("[data-wz-extra-row]")?.remove();syncForm();}
+  return;
+ }
  if(action==="pdf-view"){void showSavedPdf(button.closest("[data-wz-pdf-marker]"));return;}
  if(action==="pdf-remove"){
   const form=button.closest("#wazifa-form");if(!form||!window.confirm("PDF ہٹا کر عربی عبارت لکھیں؟"))return;
@@ -2367,6 +2437,7 @@ document.addEventListener("click",event=>{
    state.shareFor=state.shareFor===id?null:id;state.shareNotice="";render();return;
  }
  if(action==="send-personal"&&id){
+    if(extraPhrases(state.personal.find(p=>p.id===id)).length){setError("متعدد عبارتوں کا شیئر فی الحال دستیاب نہیں۔");return;}
    const input=$("#wz-share-target"),target=input?.value?.trim();
    if(!validMemberSerial(target)){setError("درست ممبر نمبر لکھیں، مثلاً M-2 یا F-2");return;}
    if(state.busy)return;
@@ -2617,10 +2688,10 @@ document.addEventListener("change",event=>{
  }
 },true);
 document.addEventListener("focusin",event=>{
- if(event.target?.id==="wz-arabic-input")sizeArabicEditor(event.target,true);
+ if(event.target?.matches?.('#wz-arabic-input,.wz-extra-arabic'))sizeArabicEditor(event.target);
 },true);
 document.addEventListener("focusout",event=>{
- if(event.target?.id==="wz-arabic-input")sizeArabicEditor(event.target,false);
+ if(event.target?.matches?.('#wz-arabic-input,.wz-extra-arabic'))sizeArabicEditor(event.target);
 },true);
 document.addEventListener("input",event=>{
  if(event.target?.closest("#wz-continue-form")&&
@@ -2630,7 +2701,7 @@ document.addEventListener("input",event=>{
  if(event.target?.closest("#wazifa-form")&&event.target.name==="arabic"){
    syncArabicCounter(event.target.closest("#wazifa-form"));return;
  }
- if(event.target?.closest("#wazifa-form")&&["durationDays","startDate","goal"].includes(event.target.name))syncForm();
+ if(event.target?.closest("#wazifa-form")&&["durationDays","startDate","goal","dailyGoal","extraArabic","extraGoal"].includes(event.target.name))syncForm();
 },true);
 // Unsubmitted taps already live in the durable journal. Reload is safe.
 document.addEventListener("durood:before-refresh",event=>{
