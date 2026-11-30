@@ -791,3 +791,10 @@ console.log("Wazifa regression checks passed (numbering, fixed continuation, dat
  vm.runInContext(source.slice(start,end)+"\nrollPersonalReadingDay()",clock);
  assert.equal(clock.state.draftDay,"2026-11-30");assert.equal(clock.state.tapQueue,17);assert.equal(refreshed,1,"midnight refreshes the daily progress line");
 }
+
+// Multi-phrase sharing retains every verified source phrase; the receiver supplies fresh goals.
+assert(sharing.includes("outgoing.extraPhrases=data.extraPhrases.map"));
+assert(sharing.includes("config.extraPhrases=extra.map") && sharing.includes("config.goal=goal+extraGoals.reduce"));
+assert(source.includes('extraGoals:data.getAll("extraGoal").map(Number)'));
+assert(!source.includes("متعدد عبارتوں کا شیئر فی الحال دستیاب نہیں۔"));
+assert(rules.includes("d.get('extraPhrases',[]) == origin.get('extraPhrases',[])"));
