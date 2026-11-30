@@ -798,3 +798,9 @@ assert(sharing.includes("config.extraPhrases=extra.map") && sharing.includes("co
 assert(source.includes('extraGoals:data.getAll("extraGoal").map(Number)'));
 assert(!source.includes("متعدد عبارتوں کا شیئر فی الحال دستیاب نہیں۔"));
 assert(rules.includes("d.get('extraPhrases',[]) == origin.get('extraPhrases',[])"));
+
+// Received tasks prefill source goals and dates, then become independent private tasks.
+assert(source.includes('esc(firstPhraseGoal(item))') && source.includes('esc(p.goal)'));
+assert(source.includes('dayOk(item.startDate)?item.startDate:readingDay()'));
+assert(source.includes('state.inbox=state.inbox.filter(item=>item.id!==id)'));
+assert(sharing.includes('tx.set(newItem,{...config,uid,total:0,today:0') && sharing.includes('tx.delete(received)'));
