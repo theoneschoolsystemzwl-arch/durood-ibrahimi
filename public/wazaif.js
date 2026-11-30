@@ -1240,7 +1240,8 @@ function wazifaHistoryMarkup(record){
  const countedDays=Object.values(ledger).reduce((n,e)=>n+Math.max(0,Number(e?.count||0)),0);
  const historicUnallocated=Math.max(0,Number(record?.total||0)-countedDays);
  const rows=allRows.slice(-state.historyLimit).reverse().map(r=>{
-  const {day,entry:e,count,goal,remaining,previousDue,previousCredit,netGoal,advanceUsed,advanceOut}=r;
+  const {day,entry:e,count,goal,remaining,netGoal}=r;
+  const signedBalance=netGoal-count;
   const source=readingSources(e,count),green=source.tasbih,yellow=source.manual;
   const time=Math.max(0,Number(e.durationMs||0));
   const outside=goal===0&&count===0&&remaining===0&&
@@ -1250,13 +1251,13 @@ function wazifaHistoryMarkup(record){
   const status=outside?'<span class="wz-day-neutral">مدت مکمل</span>':
     fulfilled?'<span class="wz-day-complete">✓ بقایا مکمل، ہدف پورا</span>':
     '<span class="wz-day-pending" role="status">● آج کا باقی ہدف پورا کریں — '+fmt(remaining)+' بقایا</span>';
-  const item=(label,n,klass="")=>'<div class="wz-ledger-slot"><span class="wz-ledger-label">'+label+'</span><span class="wz-ledger-item '+klass+'"><strong class="'+(n>=100000?"wz-value-xl":n>=10000?"wz-value-wide":"")+'">'+fmtSigned(n)+'</strong></span></div>';
+  const item=(label,n,klass="")=>'<div class="wz-ledger-slot"><span class="wz-ledger-label">'+label+'</span><span class="wz-ledger-item '+klass+'"><strong dir="ltr" '+(n<0?'style="color:#68e5a0" ':'')+'class="'+(Math.abs(n)>=100000?"wz-value-xl":n>=10000?"wz-value-wide":"")+'">'+fmtSigned(n)+'</strong></span></div>';
   return '<section class="wz-history-entry '+(fulfilled?"wz-day-ok":outside?"wz-day-idle":"wz-day-due")+
    '" dir="rtl" aria-label="'+esc(displayRecordDate(day))+' کا محفوظ ریکارڈ">'+
    '<div class="wz-clear-heading"><time datetime="'+day+'">'+esc(displayRecordDate(day))+'</time>'+
    '<span class="wz-clear-state">'+status+'</span></div>'+
    '<div class="wz-history-row wz-history-clear wz-ledger-entry '+(fulfilled?"wz-day-ok":outside?"wz-day-idle":"wz-day-due")+'"><div class="wz-ledger-lines"><div class="wz-ledger-line wz-ledger-five">'+
-   item("ہدف",netGoal,"wz-ledger-goal")+
+   item("ہدف",netGoal,"wz-ledger-goal"+(netGoal<0?" wz-ledger-green":""))+
    item("تسبیح",green,"wz-ledger-green")+item("دستی",yellow,"wz-ledger-yellow")+
    item("کل",count,"wz-ledger-total")+
    '<div class="wz-ledger-slot wz-ledger-edit-slot"><span class="wz-ledger-label">تبدیلی</span>'+
@@ -1268,6 +1269,7 @@ function wazifaHistoryMarkup(record){
    '<span>تسبیح <bdi dir="ltr">'+durationText(time)+'</bdi></span>'+
    (yellow?'<span>دستی '+(pace>0?'<bdi dir="ltr">'+durationText(Math.round(yellow*pace))+'</bdi> تخمینی':'وقت نامعلوم')+'</span>':"")+
    '<span>کل <bdi dir="ltr">'+durationText(time+(pace>0?Math.round(yellow*pace):0))+'</bdi></span></span>'+
+   (signedBalance<0?'<span class="wz-day-complete" style="color:#68e5a0;font-weight:800" dir="ltr">'+fmtSigned(signedBalance)+'</span>':"")+
    '</div></div></section>';
  }).join("");
  const more=allRows.length>state.historyLimit?'<button type="button" class="wz-button wz-history-more" data-wazifa-action="history-more">مزید پرانا ریکارڈ دکھائیں</button>':"";
