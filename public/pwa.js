@@ -1,4 +1,4 @@
-const RELEASE="wazifa-entry-log-20261129-v1";
+const RELEASE="wazifa-today-manual-green-20261130-v1";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}

@@ -135,6 +135,18 @@ assert(sharing.includes("lastNumber:serial"));
 assert(sharing.includes("getDocsFromServer(query(personalCollection(uid),limit(100)))"));
 // Manual transactions store durable per-attempt tokens; retries use the same receipt.
 assert(source.includes("manualReceipt(op.token,index)"));
+const manualColorStart=source.indexOf("function manualAdditionSource(");
+const manualColorEnd=source.indexOf("function manualReceipt(",manualColorStart);
+assert(manualColorStart>=0&&manualColorEnd>manualColorStart);
+const manualColorContext={readingDay:()=>"2026-11-30"};
+vm.createContext(manualColorContext);
+vm.runInContext(source.slice(manualColorStart,manualColorEnd),manualColorContext);
+assert.equal(manualColorContext.manualAdditionSource("2026-11-30",100),"tasbih");
+assert.equal(manualColorContext.manualAdditionSource("2026-11-29",100),"manual");
+assert.equal(manualColorContext.manualAdditionSource("2026-11-30",-100),"manual");
+assert(source.includes('source:manualAdditionSource(day,signedAmount)'));
+assert(source.includes('inputMethod:"manual",syncId:manualReceipt(op.token,index)'));
+assert(source.includes('const method=row.inputMethod||row.source;'));
 assert(source.includes('syncId:manualReceipt(op.token,index)'));
 assert(counter.includes("if(receipt && (await tx.get(receipt)).exists())return {duplicate:true}"));
 assert(counter.includes("day,amount:Math.abs(amount),source,createdAt:serverTimestamp()"));

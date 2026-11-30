@@ -958,7 +958,8 @@ function readingPace(record,live=false){
  for(const entry of Object.values(ledger)){
   const ms=Number(entry?.durationMs||0),n=Math.max(0,Number(entry?.intervals||0));
   // Earlier sessions stored N-1 button gaps instead of N completed readings.
-  const divisor=Math.max(n,readingSources(entry).tasbih);
+  const greenCount=readingSources(entry).tasbih;
+   const divisor=n>0&&greenCount>n+1?n:Math.max(n,greenCount);
   if(Number.isFinite(ms)&&ms>0&&Number.isFinite(divisor)&&divisor>0){duration+=ms;intervals+=divisor;}
  }
  if(live&&state.tapQueue>0){
@@ -1567,7 +1568,7 @@ function renderLog(root){
  }
  function signedNumber(n){return '<bdi dir="ltr">'+(n<0?'−':n>0?'+':'')+fmt(Math.abs(n))+'</bdi>';}
  const body=rows.map(row=>{
-   const method=row.source||row.inputMethod;
+   const method=row.inputMethod||row.source;
    const source=method==="manual"?t("Manual","دستی","Manual"):t("Tasbih","تسبیح","Tasbih");
    const delta=signedChange(row);
    const change=delta===null?unknown+' <bdi dir="ltr">±'+fmt(row.amount)+'</bdi>':(delta<0?removed:added)+' '+signedNumber(delta);
@@ -2228,6 +2229,9 @@ function newManualToken(){
  const bytes=crypto.getRandomValues(new Uint8Array(16));
  return Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
 }
+function manualAdditionSource(day,amount,today=readingDay()){
+ return amount>0&&day===today?"tasbih":"manual";
+}
 function manualReceipt(token,step){
  return token.slice(0,24)+step.toString(16).padStart(8,"0");
 }
@@ -2512,6 +2516,7 @@ document.addEventListener("submit",event=>{
         "۔ پہلے وہی تعداد دوبارہ محفوظ کریں۔");
     if(!op){
       op={token:newManualToken(),amount:signedAmount,saved:0,
+        source:manualAdditionSource(day,signedAmount),
         baseCount:savedCount,status:"pending",createdAt:Date.now()};
       storeManualOperation(key,op);
     }
@@ -2531,8 +2536,8 @@ document.addEventListener("submit",event=>{
       const index=Math.floor(op.saved/1000);
       // The same receipt ID is replayed on retries, never counted twice.
       await recordPersonalWazifa(task.id,operation==="remove"?-step:step,day,{
-        durationMs:0,intervals:0,source:"manual",
-        syncId:manualReceipt(op.token,index)
+        durationMs:0,intervals:0,source:op.source==="tasbih"&&op.amount>0?"tasbih":"manual",
+        inputMethod:"manual",syncId:manualReceipt(op.token,index)
       });
       op.saved+=step;
       storeManualOperation(key,op);
