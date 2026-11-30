@@ -1317,8 +1317,8 @@ service cloud.firestore {
         d.diff(resource.data).affectedKeys().hasOnly(['wNumber','updatedAt']) &&
         d.wNumber is int && wzAllocated(uid,wazifaId,d.wNumber);
     }
-    // A personal Wazifa can be sent only to a verified member of the
-    // SAME gender. The payload is matched against the sender's own item,
+    // A personal Wazifa can be sent to a verified member of the same gender,
+    // or either gender by the authenticated Master Owner. The payload is matched against the sender's own item,
     // not arbitrary text; no recipient can read the sender's private list.
     function wzSharingSenderSerial() {
       let me=get(memberPath(request.auth.uid)).data;
@@ -1331,7 +1331,7 @@ service cloud.firestore {
       let d=request.resource.data;
       let origin=get(wzPersonalPath(request.auth.uid,d.sourceId)).data;
       return currentMember() && uid != request.auth.uid && active(uid) &&
-        genderOf(get(memberPath(uid)).data) == myGender() &&
+        (owner() || genderOf(get(memberPath(uid)).data) == myGender()) &&
         d.keys().hasOnly(['title','arabic','instructions','purpose','kind',
           'goal','startDate','endDate','senderUid','recipientUid','senderSerial',
           'sourceId','createdAt']) &&
