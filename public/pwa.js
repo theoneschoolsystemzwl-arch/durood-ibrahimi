@@ -1,4 +1,4 @@
-const RELEASE="saved-wazifa-arabic-edit-20261130-v1";
+const RELEASE="multi-phrase-share-20261130-v1";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}
