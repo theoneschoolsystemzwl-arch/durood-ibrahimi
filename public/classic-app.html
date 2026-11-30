@@ -1238,7 +1238,7 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 .reader-list li>strong {float:inline-end;color:var(--deep)}
 </style>
 <link rel="stylesheet" href="./emerald.css?v=3">
-<link rel="stylesheet" href="./wazaif.css?v=shared-wazifa-prefill-20261130-v1">
+<link rel="stylesheet" href="./wazaif.css?v=separate-group-personal-target-20261130-v1">
 <link rel="stylesheet" href="./wazaif-rollover.css?v=personal-daily-line-20261129-v2">
 <script defer src="./pull-refresh.js?v=last-tap-duration-20261129-v1"></script>
 <link rel="stylesheet" href="./prayer-calendar-fix.css?v=ledger-no-scroll-20261123-v6">
@@ -3012,18 +3012,13 @@ function periodCardComparison(count,goal,previous,partial,allGoalsLoaded=false){
 function periodGoalLabel(key){
  return {today:tr("Daily goal","روزانہ ہدف"),week:tr("Weekly goal to date","آج تک ہفتہ وار ہدف"),month:tr("Monthly goal to date","آج تک ماہانہ ہدف"),year:tr("Hijri year goal to date","آج تک سالانہ ہدف")}[key];
 }
-// Daily goal includes unpaid prior group recitations, without double-counting today's reading.
+// A group member's daily obligation is independent of all previous readings.
 function dailyCarryTarget(daily,accrued,allRead,todayRead){
- if(![daily,accrued,allRead,todayRead].every(combinedValid)||accrued<daily||allRead<todayRead)return null;
- const pending=Math.max(0,(accrued-daily)-(allRead-todayRead));
- const total=daily+pending;
- return combinedValid(total)?{daily,pending,total}:null;
+ if(!combinedValid(daily))return null;
+ return {daily,pending:0,total:daily};
 }
 function dashboardDailyCarry(side,goals){
- const period=annualTargetPeriod(dashboardGroupSettings,globalDateKey());
- const start=period?.countStart||period?.start;
- const accrued=goals?.all??(start&&start<=dashboardCountStart?goals?.year:null);
- return dailyCarryTarget(goals?.today,accrued,combinedSideCount(side,"all"),combinedSideCount(side,"today"));
+ return dailyCarryTarget(goals?.today);
 }
 function metricPeriodCards(){
  const t=combinedDashboardTargets();
@@ -3033,10 +3028,10 @@ function metricPeriodCards(){
    if(key==="today"){m=mc?.total??null;f=fc?.total??null;}
    let {goal,count,status,quality,celebrate}=combinedPeriodComparison(m,f,combinedSideCount("male",key),combinedSideCount("female",key));
    if(key==="today"&&(!mc||!fc)){goal=null;status="unknown";celebrate=false;}
-   const dailyFormula=key==="today"&&mc&&fc?combinedNumber(mc.daily+fc.daily)+" + "+combinedNumber(mc.pending+fc.pending)+" = "+combinedNumber(goal):combinedNumber(goal);
+   const dailyFormula=combinedNumber(goal);
    const color=status==="complete"?"#6effa0":status==="short"?"#ff777f":"#ffffff";
    const badge=key==="today"?dailyFormula:combinedNumber(goal),read=combinedNumber(count);
-   const targetLabel={today:tr("Daily target + arrears","روزانہ ہدف + بقایا"),week:tr("Weekly target","ہفتہ وار ہدف"),month:tr("Monthly target","ماہانہ ہدف"),year:tr("Annual target","سالانہ ہدف")}[key];
+   const targetLabel={today:tr("Daily target","روزانہ ہدف"),week:tr("Weekly target","ہفتہ وار ہدف"),month:tr("Monthly target","ماہانہ ہدف"),year:tr("Annual target","سالانہ ہدف")}[key];
    const totalLabel={today:tr("Today's total","آج کا ٹوٹل"),week:tr("Week total","ہفتے کا ٹوٹل"),month:tr("Month total","مہینے کا ٹوٹل"),year:tr("Year total","سال کا ٹوٹل")}[key];
    return '<section class="recitation-period period-'+status+'" data-goal-quality="'+quality+'" data-celebrate-period="'+key+'" data-positive-goal="'+(celebrate?'1':'0')+'" aria-label="'+esc(label)+'">'+
    '<span class="dashboard-period-goal" title="'+esc((key==="today"?targetLabel:periodGoalLabel(key))+(quality==="partial"?tr(" · Available side only; other data pending"," · دستیاب حساب؛ باقی ریکارڈ سنک ہونا ہے"):""))+'"><small class="period-target-label" dir="auto">'+esc(targetLabel)+'</small><bdi dir="ltr">'+badge+'</bdi></span>'+
@@ -6252,14 +6247,14 @@ document.addEventListener('keydown',event => {
 
 <script type="module">
 import "./profile-contacts.js";
-import "./wazaif.js?release=shared-wazifa-prefill-20261130-v1";
+import "./wazaif.js?release=separate-group-personal-target-20261130-v1";
 import {qazaReadSpark,qazaSaveSpark} from "./qaza-firebase.js?v=qaza-audit-1";
 import "./owner-recovery.js?v=recovery-bell-20261129-v4";
 import {auth,db} from "./firebase-client.js";
 import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=audit-safety-20261129-v1";
 import {loadMemberProfile,claimDeviceSession,watchDeviceSession,signOut,onAuthStateChanged,sessionId} from "./member-auth.js?release=latest-device-v1";
 import {globalDay,globalNow,globalDayEnd,globalWeekStart,syncGlobalClock} from "./global-clock.js";
-import {localReadingDate,readingsSpark,invitationSpark,memberActiveSpark,memberDeleteSpark,classifyLegacyMemberSpark,profileNameSpark,prayerSaveSpark,prayerMonthSpark,prayerHistorySpark,groupMessagesSpark,sendGroupMessageSpark,resetMemberSessionSpark} from "./spark-data.js?release=shared-wazifa-prefill-20261130-v1";
+import {localReadingDate,readingsSpark,invitationSpark,memberActiveSpark,memberDeleteSpark,classifyLegacyMemberSpark,profileNameSpark,prayerSaveSpark,prayerMonthSpark,prayerHistorySpark,groupMessagesSpark,sendGroupMessageSpark,resetMemberSessionSpark} from "./spark-data.js?release=separate-group-personal-target-20261130-v1";
 import {reauthenticateWithCredential,EmailAuthProvider,updatePassword,updateCurrentUser,signOut as firebaseSignOut} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {rollupSideGroup} from "./group-side-rollup.js";
 import {updateDoc,setDoc,onSnapshot,writeBatch,serverTimestamp,collection,doc,getDoc,getDocs,getDocFromServer,getDocsFromServer,runTransaction,query,where,limit,orderBy,startAfter} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
