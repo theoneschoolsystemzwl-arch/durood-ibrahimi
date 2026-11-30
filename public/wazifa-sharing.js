@@ -147,7 +147,7 @@ export async function sharePersonalWazifa(itemId,memberSerial,profile){
   return {recipient:recipient.displaySideSerial};
 }
 export async function acceptSharedWazifa(inboxId,settings){
-  const {kind,goal,startDate,durationDays,extraGoals=[]}=settings||{};
+  const {kind,goal,startDate,durationDays,extraGoals=[],title,instructions,purpose}=settings||{};
   const validDay=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+"T12:00:00Z"))&&new Date(d+"T12:00:00Z").toISOString().slice(0,10)===d;
   if(!["daily","fixed","open"].includes(kind)||!Number.isSafeInteger(goal)||goal<1||goal>1000000000||!validDay(startDate)||
     (kind==="fixed"&&(!Number.isSafeInteger(durationDays)||durationDays<1||durationDays>3650)))
@@ -177,6 +177,11 @@ export async function acceptSharedWazifa(inboxId,settings){
     if(source.recipientUid!==uid||source.arabic!==initial.arabic||source.senderUid!==initial.senderUid)throw Error("یہ پیغام بدل چکا ہے۔ دوبارہ کوشش کریں۔");
     const config={...Object.fromEntries(["title","arabic","instructions","purpose"].map(key=>[key,source[key]])),
       kind,goal,startDate,endDate,durationDays:kind==="fixed"?durationDays:0};
+    for(const [key,value,max] of [["title",title,80],["instructions",instructions,1200],["purpose",purpose,1200]]){
+      if(value===undefined)continue;
+      if(typeof value!=="string"||value.length>max||(key==="title"&&!value.trim()))throw Error("وظیفے کی تفصیلات درست درج کریں۔");
+      config[key]=value.trim();
+    }
     if(extra.length){
       config.extraPhrases=extra.map((p,i)=>({arabic:p.arabic,goal:extraGoals[i]}));
       config.goal=goal+extraGoals.reduce((sum,n)=>sum+n,0);
