@@ -1451,7 +1451,7 @@ function readerMarkup(group){
  '<progress id="wz-remaining-progress-bar" max="100" value="'+progress+'" aria-label="مکمل شدہ مجموعی حصہ، ساتھ باقی فیصد"></progress>'+
  '<span class="wz-progress-copy"><b id="wz-remaining-progress-label" dir="ltr">'+(100-progress).toFixed(2)+'%</b><small>باقی</small></span></div>')+
  '<div class="wz-daily-progress wz-progress-line">'+
- '<progress id="wz-daily-progress-bar" max="100" value="0" aria-label="منتخب تاریخ کے روزانہ ہدف کی پیش رفت"></progress>'+
+ '<progress id="wz-daily-progress-bar" max="100" value="0" aria-label="'+(group?"منتخب تاریخ کے روزانہ ہدف کی پیش رفت":"آج کے اصل روزانہ ہدف کی پیش رفت")+'"></progress>'+
  '<span class="wz-progress-copy"><b id="wz-daily-progress-label" dir="ltr">0.00%</b>'+
  '<small id="wz-daily-progress-detail" dir="ltr">0 / '+fmtSigned(s.dailyGoal)+'</small></span></div></div>'+
  '<div class="wz-daily-toolbar">'+
@@ -1560,13 +1560,13 @@ function refreshHeroReader(){
  const remainingBar=root.querySelector("#wz-remaining-progress-bar");
  if(remainingBar)remainingBar.value=percent;
  set("wz-remaining-progress-label",remainingPercent.toFixed(2)+"%");
- // Daily percentage uses the selected day's original daily target, not the
- // carried-over outstanding balance displayed separately in the five cards.
- const selectedDay=group?groupReadingDay():state.draftDay||readingDay();
- const dailyTarget=d.goal;
- const dailyPercent=dailyTarget>0?Math.min(100,d.read*100/dailyTarget):(!group&&w.kind!=="open"?100:0);
+ // Personal daily bar measures only today's original daily target and today's readings.
+ // Carry-over debt/credit remains unchanged in the existing balance calculations.
+ const dailyTarget=group?d.goal:targetForDay(w,readingDay());
+ const dailyRead=group?d.read:(state.draftDay===readingDay()?d.read:selectedDayFigures(false,w,record,readingDay()).read);
+ const dailyPercent=dailyTarget>0?Math.min(100,dailyRead*100/dailyTarget):(!group&&w.kind!=="open"?100:0);
  set("wz-daily-progress-label",dailyPercent.toFixed(2)+"%");
- set("wz-daily-progress-detail",fmt(d.read)+" / "+fmtSigned(dailyTarget));
+ set("wz-daily-progress-detail",fmt(dailyRead)+" / "+fmtSigned(dailyTarget));
  const dayBar=root.querySelector("#wz-daily-progress-bar");if(dayBar)dayBar.value=dailyPercent;
  const dial=root.querySelector("#wz-dial");
  const ringCycle=state.tapQueue>0?(state.tapQueue%100||100):0;
