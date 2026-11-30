@@ -824,7 +824,14 @@ assert(sharing.includes('tx.set(newItem,{...config,uid,total:0,today:0') && shar
  let html=ctx.wazifaHistoryMarkup(task);
  assert(html.includes("4000 زائد پڑھا گیا")&&html.includes("1000 زائد پڑھا گیا")&&html.includes("3000 زائد پڑھا گیا")&&html.includes("ہدف مکمل"));
  const debt={...task,total:12000,dailyLedger:{"2026-11-12":{count:1000},"2026-11-13":{count:11000}}};
- assert(ctx.wazifaHistoryMarkup(debt).includes("2000 بقایا"));
+ const cleared=ctx.wazifaHistoryMarkup(debt);
+ assert(cleared.includes("بقایا مکمل، ہدف پورا"));
+ assert(!cleared.includes("wz-day-pending"),"all historical arrears clear when the latest cumulative target is met");
+ const partial={...task,total:2000,dailyLedger:{"2026-11-12":{count:1000},"2026-11-13":{count:1000}}};
+ assert(ctx.wazifaHistoryMarkup(partial).includes("2000 بقایا"),"unsettled arrears remain red");
+ const after={...debt,total:12000,dailyLedger:{"2026-11-12":{count:1000},"2026-11-13":{count:5000}}};
+ assert.equal(ctx.datedProgress(after)[0].remaining,0,"settled past days stay green even if new debt arises");
+ assert.equal(ctx.datedProgress(after)[3].remaining,6000);
 }
 
 // Large manually entered totals are accepted without altering the 1000-count
