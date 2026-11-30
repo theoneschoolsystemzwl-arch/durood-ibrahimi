@@ -958,6 +958,7 @@ function formMarkup(){
  '<label class="wz-toggle" data-wz-group><input type="checkbox" name="active" '+(g&&original.active===false?'':'checked')+'> گروپ وظیفہ فعال رکھیں</label>'+
  '<label class="wz-toggle" data-wz-group><input type="checkbox" name="countAsDurood" '+(!g||original.countAsDurood!==false?'checked':'')+'> یہ درود شریف ہے (مجموعی درود میں بھی شمار کریں)</label>'+
  '<p class="wz-help">گروپ سیٹنگ صرف Owner کو نظر آئے گی؛ ذاتی وظیفہ صرف اپنے اکاؤنٹ میں محفوظ ہوگا۔</p>'+
+ (!g&&state.editId?'<button type="button" class="wz-button" data-wazifa-action="save-arabic-only">صرف عربی عبارت محفوظ کریں</button><p class="wz-help">عبارت کی اصلاح سے سابقہ گنتی، ہدف اور تاریخ تبدیل نہیں ہوں گے۔</p>':'')+
  '<button type="submit" class="wz-button wz-primary" '+(state.busy?'disabled':'')+'>محفوظ کریں</button>'+
  (!g&&state.editId&&isDailyPlan(original)&&original.startDate<=readingDay()?'<div class="wz-actions"><button type="button" class="wz-button '+(pausedOn(original,readingDay())?'wz-primary':'')+'" data-wazifa-action="pause-personal" data-wazifa-id="'+esc(state.editId)+'">'+(pausedOn(original,readingDay())?'▶ وظیفہ دوبارہ جاری کریں (Resume)':'⏸ وظیفہ روکیں (Pause)')+'</button></div>':'')+
  (state.editId&&!g?'<button type="button" class="wz-button wz-delete" data-wazifa-action="delete-personal" data-wazifa-id="'+esc(state.editId)+'">وظیفہ حذف کریں</button>':'')+
@@ -1885,6 +1886,35 @@ function back(){
  state.continueFor=null;state.continueEdit=false;
  render();
 }
+// Text-only correction: do not write count, date, goal, or plan fields.
+async function saveArabicOnly(form,button){
+ if(state.busy||!form||state.formScope!=="personal"||!state.editId)return;
+ const uid=auth.currentUser?.uid,id=state.editId;
+ if(!uid)return;
+ const arabic=form.elements.arabic.value.trim();
+ const extras=[...form.querySelectorAll("[data-wz-extra-row]")].map(row=>row.querySelector("textarea").value.trim());
+ if(!arabic||arabicLengthError(arabic)||extras.some(t=>!t||arabicLengthError(t))||
+   new TextEncoder().encode(arabic+extras.join("")).length>600000){
+   setError("عربی عبارت درست درج کریں؛ مجموعی عربی ڈیٹا 600,000 بائٹس سے زیادہ نہیں ہو سکتا۔");return;
+ }
+ state.busy=true;button.disabled=true;
+ try{
+  const ref=doc(db,"memberWazaif",uid,"items",id);
+  await runTransaction(db,async tx=>{
+   const snap=await tx.get(ref);
+   if(auth.currentUser?.uid!==uid||!snap.exists())throw Error("وظیفہ یا اکاؤنٹ تبدیل ہو گیا۔");
+   const old=snap.data(),oldExtras=extraPhrases(old);
+   if(extras.length!==oldExtras.length)throw Error("عبارت شامل یا حذف کرنے کے لیے عام محفوظ کریں استعمال کریں۔");
+   if(pdfMark(arabic)&&(arabic!==old.arabic||extras.length))throw Error("نئی PDF کے لیے عام محفوظ کریں استعمال کریں۔");
+   const patch={arabic,updatedAt:serverTimestamp()};
+   if(oldExtras.length)patch.extraPhrases=oldExtras.map((p,i)=>({arabic:extras[i],goal:p.goal}));
+   tx.update(ref,patch);
+  });
+  state.shareNotice="عربی عبارت محفوظ ہو گئی؛ سابقہ گنتی اور اہداف برقرار ہیں۔";
+  state.error="";state.mode="list";state.editId=null;render();
+ }catch(e){setError("عبارت محفوظ نہیں ہو سکی: "+(e.code||e.message));}
+ finally{state.busy=false;if(button.isConnected)button.disabled=false;}
+}
 async function saveForm(form){
  if(state.busy)return;
  const data=new FormData(form);
@@ -1961,7 +1991,7 @@ async function saveForm(form){
        const today=readingDay(),saved=existing.kind==="daily"?Number(existing.dailyLedger?.[today]?.count??(existing.day===today?existing.today:0)??0):Number(existing.total||0);
        const old=[{arabic:existing.arabic,goal:firstPhraseGoal(existing)},...extraPhrases(existing)];
        const next=[{arabic,goal:Number(kind==="daily"?data.get("dailyGoal"):data.get("goal"))},...phrases];
-       if(saved>0&&(kind!==existing.kind||next.length<old.length||old.some((v,i)=>v.arabic!==next[i]?.arabic)))throw Error("محفوظ گنتی کے ساتھ پرانی عبارت حذف یا تبدیل نہیں ہو سکتی؛ ہدف تبدیل کر سکتے ہیں۔");
+       if(saved>0&&(kind!==existing.kind||next.length<old.length))throw Error("محفوظ گنتی کے ساتھ سابقہ عبارت حذف یا وظیفے کی قسم تبدیل نہیں ہو سکتی؛ عبارت اور ہدف کی اصلاح کر سکتے ہیں۔");
       }
      if(existing&&existing.kind==="fixed"&&kind==="daily"&&(legacyContinuation(existing)||fixedExpired(existing))){
        if(!valid(dailyGoal))throw Error("درست روزانہ ہدف درج کریں۔");
@@ -2483,6 +2513,7 @@ document.addEventListener("click",event=>{
   if(target)changeWazifaDay(target);
   return;
  }
+ if(action==="save-arabic-only"){void saveArabicOnly($("#wazifa-form"),button);return;}
  if(action==="new")return openForm("personal");
  if(action==="share-personal"&&id){
    state.shareFor=state.shareFor===id?null:id;state.shareNotice="";render();return;
