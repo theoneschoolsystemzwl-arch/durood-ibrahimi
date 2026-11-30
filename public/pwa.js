@@ -1,4 +1,4 @@
-const RELEASE="personal-advance-ledger-20261130-v2";
+const RELEASE="signed-personal-target-20261130-v3";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}
