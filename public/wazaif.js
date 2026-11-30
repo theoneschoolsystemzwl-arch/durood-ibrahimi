@@ -877,19 +877,19 @@ function formMarkup(){
  const annual=window.duroodAnnualTargetPeriod?.(original);
  return '<div class="wz-form-head"><button type="button" class="wz-button" data-wazifa-action="back">بند کریں</button><h2>'+title+'</h2></div>'+
  '<form id="wazifa-form" class="wz-form"><label>وظیفے کا نام<input name="title" required maxlength="80" placeholder="مثلاً آیت الکرسی" value="'+esc(original.title||'')+'"></label>'+
- '<label id="wz-arabic-label" '+(pdfMark(original.arabic)?'hidden':'')+'>عربی عبارت / درود<textarea name="arabic" lang="ar" dir="rtl" id="wz-arabic-input" rows="12" required aria-describedby="wz-arabic-length" placeholder="مکمل عربی عبارت یا پوری سورۃ یہاں پیسٹ کریں">'+esc(original.arabic||'')+'</textarea></label>'+
+ '<label id="wz-arabic-label" '+(pdfMark(original.arabic)?'hidden':'')+'>1۔ عربی عبارت / درود<textarea name="arabic" lang="ar" dir="rtl" id="wz-arabic-input" rows="1" style="min-height:0!important;max-height:none!important;box-sizing:border-box;overflow-y:hidden;resize:none" required aria-describedby="wz-arabic-length" placeholder="مکمل عربی عبارت یا پوری سورۃ یہاں پیسٹ کریں">'+esc(original.arabic||'')+'</textarea></label>'+
  '<p id="wz-arabic-length" class="wz-arabic-length" role="status" aria-live="polite">الفاظ: 0 / 25,000</p>'+
+ '<div class="wz-form-goals"><label class="wz-goal-field" data-wz-goal="daily">روزانہ ہدف<input name="dailyGoal" type="number" min="1" max="1000000000" value="'+esc(legacy?activeDailyGoal(original):expired?Math.ceil(original.goal/spanDays(original.startDate,original.endDate)):original.dailyGoal||original.goal||200)+'"></label>'+
+ '<label class="wz-goal-field" data-wz-goal="total">کل ہدف<input name="goal" type="number" min="1" max="1000000000" '+(continued?'readonly ':'')+'value="'+esc(original.goal||1000)+'"></label>'+
+ '<label class="wz-goal-field" data-wz-goal="week">ہفتہ وار ہدف<input name="weeklyGoal" type="number" min="1" max="1000000000" value="'+esc(original.weeklyGoal||"")+'"></label>'+
+ '<label class="wz-goal-field" data-wz-goal="month">ماہانہ ہدف<input name="monthlyGoal" type="number" min="1" max="1000000000" value="'+esc(original.monthlyGoal||"")+'"></label>'+
+ '<label class="wz-goal-field" data-wz-goal="year">سالانہ کل ہدف<input name="yearlyGoal" type="number" min="1" max="1000000000" value="'+esc(original.yearlyGoal||1000000)+'"></label></div>'+
  '<div class="wz-pdf-tools"><button type="button" class="wz-button" data-wazifa-action="pdf-upload">↑ PDF اپلوڈ</button><input id="wz-pdf-file" type="file" accept="application/pdf,.pdf" hidden aria-label="PDF منتخب کریں"><button type="button" class="wz-button" data-wazifa-action="pdf-remove" '+(pdfMark(original.arabic)?'':'hidden')+'>PDF ہٹائیں / عبارت لکھیں</button></div><div id="wz-pdf-editor-preview">'+(pdfMark(original.arabic)?pdfViewerMarkup(original.arabic,g?"group":"personal",true):"")+'</div><p id="wz-pdf-status" class="wz-pdf-status" role="status" aria-live="polite"></p>'+
  '<label>طریقہ / ہدایات<textarea name="instructions" rows="3" maxlength="1200" placeholder="پڑھنے کا طریقہ">'+esc(original.instructions||'')+'</textarea></label>'+
  '<label>وظیفے کا مقصد<textarea name="purpose" rows="3" maxlength="1200" placeholder="اس وظیفے کا مقصد">'+esc(original.purpose||'')+'</textarea></label>'+
  '<p class="wz-label">وظیفے کی قسم منتخب کریں</p><div class="wz-kind">'+kinds.map(([id,name,description])=>
    '<label class="wz-kind-choice"><input type="radio" name="kind" value="'+id+'" '+(kind===id?'checked':'')+(continued&&id!==kind?' disabled':expired&&id==="open"?' disabled':'')+'><span><b>'+name+'</b><small>'+description+'</small></span></label>'
  ).join('')+'</div>'+
- '<div class="wz-form-goals"><label class="wz-goal-field" data-wz-goal="daily">روزانہ ہدف<input name="dailyGoal" type="number" min="1" max="1000000000" value="'+esc(legacy?activeDailyGoal(original):expired?Math.ceil(original.goal/spanDays(original.startDate,original.endDate)):original.dailyGoal||original.goal||200)+'"></label>'+
- '<label class="wz-goal-field" data-wz-goal="total">کل ہدف<input name="goal" type="number" min="1" max="1000000000" '+(continued?'readonly ':'')+'value="'+esc(original.goal||1000)+'"></label>'+
- '<label class="wz-goal-field" data-wz-goal="week">ہفتہ وار ہدف<input name="weeklyGoal" type="number" min="1" max="1000000000" value="'+esc(original.weeklyGoal||"")+'"></label>'+
- '<label class="wz-goal-field" data-wz-goal="month">ماہانہ ہدف<input name="monthlyGoal" type="number" min="1" max="1000000000" value="'+esc(original.monthlyGoal||"")+'"></label>'+
- '<label class="wz-goal-field" data-wz-goal="year">سالانہ کل ہدف<input name="yearlyGoal" type="number" min="1" max="1000000000" value="'+esc(original.yearlyGoal||1000000)+'"></label></div>'+
  '<div class="wz-form-goals" data-wz-auto-goals hidden>'+autoGroupGoalMarkup()+'</div>'+
  '<div class="wz-dates" data-wz-annual-dates hidden><label>موجودہ اسلامی سال کا آغاز<input name="annualStartDate" type="date" readonly value="'+esc(annual?.start||groupReadingDay())+'"></label>'+
  '<label>12 ربیع الاول — پاکستانی عیسوی تاریخ مقرر کریں<input name="annualEndDate" type="date" value="'+esc(annual?.end||"")+'"></label><p class="wz-help" id="wz-hijri-preview"></p><p class="wz-help">پاکستان میں رویتِ ہلال کے مطابق 12 ربیع الاول کی اصل تاریخ مالک خود محفوظ کرے۔ اسی دن کے اختتام پر سال مکمل، اگلے دن 13 ربیع الاول سے نیا سال شروع ہوگا۔ آئندہ سال کی خودکار تاریخ تخمینی ہے، اسے بھی درست کر سکتے ہیں۔ پرانی گنتی نہیں مٹے گی۔</p></div>'+
@@ -1706,10 +1706,20 @@ async function importWazifaPdf(form,file){
  }catch(error){pdfStatus(form,error?.message||"PDF نہیں کھل سکی۔",true);}
  finally{button.disabled=false;}
 }
+// Keep the inactive Arabic editor at one line; expand to fit its content while editing.
+function sizeArabicEditor(el,expanded=el===document.activeElement){
+ if(!el||!el.getClientRects().length)return;
+ const css=getComputedStyle(el),px=v=>parseFloat(v)||0;
+ const padding=px(css.paddingTop)+px(css.paddingBottom),border=px(css.borderTopWidth)+px(css.borderBottomWidth);
+ const oneLine=Math.ceil(px(css.lineHeight)||px(css.fontSize)*2||32)+padding+border;
+ el.style.setProperty("height",oneLine+"px","important");
+ if(expanded)el.style.setProperty("height",Math.max(oneLine,el.scrollHeight+border)+"px","important");
+}
 function syncArabicCounter(form){
  if(!form)return;
  const textarea=form.elements.arabic,notice=form.querySelector("#wz-arabic-length");
  if(!textarea||!notice)return;
+ sizeArabicEditor(textarea);
  const value=String(textarea.value??"");
  if(/^\[\[WZPDF:[a-f0-9]{32}:\d{1,3}:\d{1,2}\]\]$/.test(value)){
   notice.textContent="PDF — اصل صفحات، الفاظ کی حد لاگو نہیں";notice.classList.toggle("is-over-limit",false);textarea.setCustomValidity("");return;
@@ -2605,6 +2615,12 @@ document.addEventListener("change",event=>{
    if(event.target.name==="kind" && event.target.value==="group"&&!owner())return;
    syncForm();
  }
+},true);
+document.addEventListener("focusin",event=>{
+ if(event.target?.id==="wz-arabic-input")sizeArabicEditor(event.target,true);
+},true);
+document.addEventListener("focusout",event=>{
+ if(event.target?.id==="wz-arabic-input")sizeArabicEditor(event.target,false);
 },true);
 document.addEventListener("input",event=>{
  if(event.target?.closest("#wz-continue-form")&&
