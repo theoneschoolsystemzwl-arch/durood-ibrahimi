@@ -137,6 +137,8 @@ export async function sharePersonalWazifa(itemId,memberSerial,profile){
   if(meta)await pdf.ensurePdfCloud(data.arabic,uid,"personal");
   sameUid(uid);
   const outgoing=Object.fromEntries(DATA_KEYS.map(key=>[key,data[key]]));
+  if(Array.isArray(data.extraPhrases)&&data.extraPhrases.length)
+    outgoing.extraPhrases=data.extraPhrases.map(p=>({arabic:p.arabic,goal:p.goal}));
   const target=meta?inboxRef(recipient.uid,meta.id):doc(inboxCollection(recipient.uid));
   await setDoc(target,{...outgoing,senderUid:uid,recipientUid:recipient.uid,
     senderSerial:displayMemberSerial(profile),sourceId:itemId,
@@ -145,7 +147,7 @@ export async function sharePersonalWazifa(itemId,memberSerial,profile){
   return {recipient:recipient.displaySideSerial};
 }
 export async function acceptSharedWazifa(inboxId,settings){
-  const {kind,goal,startDate,durationDays}=settings||{};
+  const {kind,goal,startDate,durationDays,extraGoals=[]}=settings||{};
   const validDay=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+"T12:00:00Z"))&&new Date(d+"T12:00:00Z").toISOString().slice(0,10)===d;
   if(!["daily","fixed","open"].includes(kind)||!Number.isSafeInteger(goal)||goal<1||goal>1000000000||!validDay(startDate)||
     (kind==="fixed"&&(!Number.isSafeInteger(durationDays)||durationDays<1||durationDays>3650)))
@@ -157,6 +159,11 @@ export async function acceptSharedWazifa(inboxId,settings){
   const preview=await getDocFromServer(received);
   if(!preview.exists())throw Error("یہ شیئرڈ وظیفہ پہلے ہی محفوظ یا حذف ہو چکا ہے۔");
   const initial=preview.data(),pdf=await import("./wazifa-pdf.js?v=5"),meta=pdf.pdfMarker(initial.arabic);
+  const extra=Array.isArray(initial.extraPhrases)?initial.extraPhrases:[];
+  const validGoal=n=>Number.isSafeInteger(n)&&n>=1&&n<=1000000000;
+  if(!Array.isArray(extraGoals)||extraGoals.length!==extra.length||!extraGoals.every(validGoal)||
+    !validGoal(goal+extraGoals.reduce((sum,n)=>sum+n,0)))
+    throw Error("ہر عربی عبارت کا اپنا ہدف درست درج کریں؛ مجموعی ہدف ایک ارب سے زیادہ نہیں ہو سکتا۔");
   if(meta){
     if(initial.recipientUid!==uid||meta.id!==inboxId)throw Error("PDF شیئر درست نہیں۔");
     const bytes=await pdf.loadPdfAttachment(initial.arabic,uid,"shared:"+initial.senderUid);
@@ -170,6 +177,10 @@ export async function acceptSharedWazifa(inboxId,settings){
     if(source.recipientUid!==uid||source.arabic!==initial.arabic||source.senderUid!==initial.senderUid)throw Error("یہ پیغام بدل چکا ہے۔ دوبارہ کوشش کریں۔");
     const config={...Object.fromEntries(["title","arabic","instructions","purpose"].map(key=>[key,source[key]])),
       kind,goal,startDate,endDate,durationDays:kind==="fixed"?durationDays:0};
+    if(extra.length){
+      config.extraPhrases=extra.map((p,i)=>({arabic:p.arabic,goal:extraGoals[i]}));
+      config.goal=goal+extraGoals.reduce((sum,n)=>sum+n,0);
+    }
     tx.set(newItem,{...config,uid,total:0,today:0,day:todayLocal(),
       wNumber:n,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
     tx.delete(received);
