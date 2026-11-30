@@ -1334,7 +1334,7 @@ service cloud.firestore {
         (owner() || genderOf(get(memberPath(uid)).data) == myGender()) &&
         d.keys().hasOnly(['title','arabic','instructions','purpose','kind',
           'goal','startDate','endDate','senderUid','recipientUid','senderSerial',
-          'sourceId','createdAt']) &&
+          'sourceId','createdAt','extraPhrases']) &&
         d.keys().hasAll(['title','arabic','instructions','purpose','kind',
           'goal','startDate','endDate','senderUid','recipientUid','senderSerial',
           'sourceId','createdAt']) &&
@@ -1343,6 +1343,7 @@ service cloud.firestore {
         d.sourceId.size() <= 120 &&
         d.senderSerial == wzSharingSenderSerial() &&
         d.title == origin.title && d.arabic == origin.arabic &&
+        d.get('extraPhrases',[]) == origin.get('extraPhrases',[]) &&
         d.instructions == origin.instructions && d.purpose == origin.purpose &&
         d.kind == origin.kind && d.goal == origin.goal &&
         d.startDate == origin.startDate && d.endDate == origin.endDate &&
