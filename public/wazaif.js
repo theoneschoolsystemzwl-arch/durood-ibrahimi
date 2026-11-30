@@ -7,7 +7,7 @@ import {collection,doc,onSnapshot,query,limit,serverTimestamp,setDoc,updateDoc,d
   from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import {wazifaSerial,validMemberSerial,assignLegacyWazifaSerial,createPersonalWazifaWithSerial,
   sharePersonalWazifa,acceptSharedWazifa,discardSharedWazifa,inboxCollection}
-  from "./wazifa-sharing.js?v=6";
+  from "./wazifa-sharing.js?v=7";
 
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -808,8 +808,8 @@ function personalCard(task){
  '<div class="wz-actions"><button type="button" class="wz-button" data-wazifa-action="edit-personal" data-wazifa-id="'+esc(task.id)+'">سیٹنگ</button>'+
  '<button type="button" class="wz-button" data-wazifa-action="share-personal" data-wazifa-id="'+esc(task.id)+'" '+(!Number.isSafeInteger(task.wNumber)?'disabled':'')+'>دوسرے یوزر کو شیئر کریں</button>'+
  '</div>'+
- (state.shareFor===task.id?'<div class="wz-share-form" role="group"><label for="wz-share-target">صرف اپنی سائیڈ کی ممبر آئی ڈی (مثلاً M-2 یا F-2)</label>'+
- '<div class="wz-share-row"><input id="wz-share-target" placeholder="'+(state.profile?.gender==="female"?"F-2":"M-2")+'" dir="ltr" autocomplete="off" maxlength="16" aria-label="وصول کنندہ ممبر آئی ڈی">'+
+ (state.shareFor===task.id?'<div class="wz-share-form" role="group"><label for="wz-share-target">'+(owner()?'مرد یا خواتین کی ممبر آئی ڈی (مثلاً M-2 یا F-2)':'صرف اپنی سائیڈ کی ممبر آئی ڈی (مثلاً M-2 یا F-2)')+'</label>'+
+ '<div class="wz-share-row"><input id="wz-share-target" placeholder="'+(owner()?"M-2 / F-2":state.profile?.gender==="female"?"F-2":"M-2")+'" dir="ltr" autocomplete="off" maxlength="16" aria-label="وصول کنندہ ممبر آئی ڈی">'+
  '<button type="button" class="wz-button wz-primary" data-wazifa-action="send-personal" data-wazifa-id="'+esc(task.id)+'">وظیفہ بھیجیں</button></div>'+
  '<p class="wz-help">مردوں کی شناخت M-1، M-2 اور خواتین کی F-1، F-2 ہے۔ شیئرنگ صرف اپنی سائیڈ میں ہوگی۔</p></div>':'')+
  '</article>';
