@@ -1247,10 +1247,11 @@ function wazifaHistoryMarkup(record){
   const outside=goal===0&&count===0&&remaining===0&&
     record.kind==="fixed"&&day>record.endDate&&!periodOnDay(record,day)&&
     !(legacyContinuation(record)&&day>=record.continueStartDate);
-  const fulfilled=!outside&&remaining===0;
+  const fulfilled=!outside&&signedBalance<=0;
   const status=outside?'<span class="wz-day-neutral">مدت مکمل</span>':
-    fulfilled?'<span class="wz-day-complete">✓ بقایا مکمل، ہدف پورا</span>':
-    '<span class="wz-day-pending" role="status">● آج کا باقی ہدف پورا کریں — '+fmt(remaining)+' بقایا</span>';
+    signedBalance<0?'<span class="wz-day-complete">✓ '+fmt(-signedBalance)+' زائد پڑھا گیا</span>':
+    fulfilled?'<span class="wz-day-complete">✓ ہدف مکمل</span>':
+    '<span class="wz-day-pending" role="status">● آج کا باقی ہدف پورا کریں — '+fmt(signedBalance)+' بقایا</span>';
   const item=(label,n,klass="")=>'<div class="wz-ledger-slot"><span class="wz-ledger-label">'+label+'</span><span class="wz-ledger-item '+klass+'"><strong dir="ltr" '+(n<0?'style="color:#68e5a0" ':'')+'class="'+(Math.abs(n)>=100000?"wz-value-xl":n>=10000?"wz-value-wide":"")+'">'+fmtSigned(n)+'</strong></span></div>';
   return '<section class="wz-history-entry '+(fulfilled?"wz-day-ok":outside?"wz-day-idle":"wz-day-due")+
    '" dir="rtl" aria-label="'+esc(displayRecordDate(day))+' کا محفوظ ریکارڈ">'+

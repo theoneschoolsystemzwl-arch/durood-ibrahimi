@@ -810,3 +810,19 @@ assert(source.includes('esc(firstPhraseGoal(item))') && source.includes('esc(p.g
 assert(source.includes('dayOk(item.startDate)?item.startDate:readingDay()'));
 assert(source.includes('state.inbox=state.inbox.filter(item=>item.id!==id)'));
 assert(sharing.includes('tx.set(newItem,{...config,uid,total:0,today:0') && sharing.includes('tx.delete(received)'));
+
+// Signed personal dated ledger: surplus, next-day credit, and historical debt.
+{
+ const start=source.indexOf("function datedProgress(record){"),end=source.indexOf("function historyEditMarkup",start);
+ const hs=source.indexOf("function wazifaHistoryMarkup(record){"),he=source.indexOf("function memberGroupDailyGoal",hs);
+ const ctx=vm.createContext({readingDay:()=>"2026-11-15",dayOk:x=>!!x,addDays:(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10),pausedOn:()=>false,targetForDay:()=>3000,state:{historyLimit:60},readingPace:()=>0,readingSources:(_,n)=>({tasbih:0,manual:n}),fmt:String,fmtSigned:String,esc:String,displayRecordDate:String,durationText:()=>"",heroIcon:()=>""});
+ vm.runInContext(source.slice(start,end)+source.slice(hs,he),ctx);
+ const task={kind:"daily",startDate:"2026-11-12",total:12000,dailyLedger:{"2026-11-12":{count:7000},"2026-11-14":{count:5000}}};
+ const rows=ctx.datedProgress(task);
+ assert.deepEqual(Array.from(rows,r=>r.netGoal),[3000,-1000,2000,0]);
+ assert.deepEqual(Array.from(rows,r=>r.netGoal-r.count),[-4000,-1000,-3000,0]);
+ let html=ctx.wazifaHistoryMarkup(task);
+ assert(html.includes("4000 زائد پڑھا گیا")&&html.includes("1000 زائد پڑھا گیا")&&html.includes("3000 زائد پڑھا گیا")&&html.includes("ہدف مکمل"));
+ const debt={...task,total:12000,dailyLedger:{"2026-11-12":{count:1000},"2026-11-13":{count:11000}}};
+ assert(ctx.wazifaHistoryMarkup(debt).includes("2000 بقایا"));
+}
