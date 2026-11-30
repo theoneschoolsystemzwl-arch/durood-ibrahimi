@@ -1,5 +1,5 @@
 // Account-scoped W-1, W-2, ... personal Wazifa serials and same-gender
-// invitation inbox. All numbering + acceptance is atomic in Firestore.
+// invitation inbox (Master Owner may address either gender). All numbering + acceptance is atomic in Firestore.
 import {auth,db} from "./firebase-client.js";
 import {parseSideSerial,sideOf} from "./member-side-serial.js";
 import {readSideDirectory} from "./member-side-directory.js";
@@ -109,17 +109,21 @@ export async function findSameGenderRecipient(memberSerial,profile){
   if(!parsed)throw Error("درست ممبر آئی ڈی لکھیں، مثلاً M-2 یا F-2۔");
   const {number,type}=parsed;
   const gender=sideOf(profile);
-  if((type==="female"&&gender!=="female")||(type==="male"&&gender!=="male"))
+  const canShareAcrossSides=senderUid===OWNER_UID ||
+    (profile?.role==="owner" && (await auth.currentUser.getIdTokenResult()).claims.owner===true);
+  sameUid(senderUid);
+  if(!canShareAcrossSides && ((type==="female"&&gender!=="female")||(type==="male"&&gender!=="male")))
     throw Error("صرف اپنی سائیڈ کے ممبر کو شیئر کر سکتے ہیں۔");
-  const directory=await readSideDirectory(gender);
-  const hit=[...directory.values()].find(r=>type==="global"?Number(r.member.memberNumber)===number:r.number===number);
+  const sides=type==="global"&&canShareAcrossSides?["male","female"]:[type==="global"?gender:type];
+  const directories=await Promise.all(sides.map(side=>readSideDirectory(side)));
+  const hit=directories.flatMap(directory=>[...directory.values()]).find(r=>type==="global"?Number(r.member.memberNumber)===number:r.number===number);
   let recipient=hit?{...hit.member,displaySideSerial:hit.label}:null;
   sameUid(senderUid);
   if(!recipient||recipient.deleted===true||recipient.disabled===true)
-    throw Error("یہ ممبر نمبر آپ کی سائیڈ پر فعال نہیں یا موجود نہیں۔");
+    throw Error(canShareAcrossSides?"یہ ممبر نمبر فعال نہیں یا موجود نہیں۔":"یہ ممبر نمبر آپ کی سائیڈ پر فعال نہیں یا موجود نہیں۔");
   if(recipient.uid===senderUid)throw Error("اپنے اکاؤنٹ کو وظیفہ شیئر کرنے کی ضرورت نہیں۔");
   const recipientGender=recipient.gender==="female"?"female":"male";
-  if(recipientGender!==gender)throw Error("صرف اپنی سائیڈ کے ممبر کو شیئر کر سکتے ہیں۔");
+  if(!canShareAcrossSides && recipientGender!==gender)throw Error("صرف اپنی سائیڈ کے ممبر کو شیئر کر سکتے ہیں۔");
   return recipient;
 }
 export async function sharePersonalWazifa(itemId,memberSerial,profile){
