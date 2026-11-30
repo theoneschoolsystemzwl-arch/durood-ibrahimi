@@ -479,7 +479,7 @@ function pendingPersonalTask(task){
  const previousGoal=(current?last.cumulativeGoal-last.goal:last.cumulativeGoal);
  const todayDue=Math.max(0,todayGoal-todayRead-Math.max(0,previousRead-previousGoal));
  const priorDue=Math.max(0,previousGoal-previousRead-Math.max(0,todayRead-todayGoal));
- return todayDue+priorDue>0?{title:task.title,today:todayDue,previous:priorDue,total:todayDue+priorDue}:null;
+ return todayDue+priorDue>0?{taskId:task.id,title:task.title,today:todayDue,previous:priorDue,total:todayDue+priorDue}:null;
 }
 // Persist the reminder cooldown per account on this installation, even across refresh/logout.
 const pendingNoticeCooldownMs=24*60*60*1000;
@@ -529,7 +529,7 @@ function refreshPendingNotice(){
  const recoveryOnly=host.dataset.recoveryOnly==="true";
  if(!recoveryOnly)subscribePersonal();
  const group=recoveryOnly?null:window.duroodGroupPendingNotice?.();
- const rows=recoveryOnly?[]:[...(group&&group.total>0?[group]:[]),...(state.personalReady?personalList().map(pendingPersonalTask).filter(Boolean):[])];
+ const rows=recoveryOnly?[]:[...(group&&group.total>0?[{...group,isGroup:true}]:[]),...(state.personalReady?personalList().map(pendingPersonalTask).filter(Boolean):[])];
  const recovery=recoveryNoticeState();
  const autoEligible=host.dataset.auto==="true"&&rows.length>0;
  const shouldOpen=!state.noticeDismissed&&(state.noticeManual||(autoEligible&&(state.noticeAutoOpen||pendingNoticeDue())));
@@ -541,7 +541,7 @@ function refreshPendingNotice(){
  (owner()?'<div class="recovery-notice-heading">'+(english?"Password reset requests":"پاس ورڈ ری سیٹ کی درخواستیں")+(recovery.ids.length?' ('+recovery.ids.length+')':'')+'</div>':'')+
  (recovery.ids.length?'<ol>'+recovery.ids.map(id=>'<li><button type="button" class="button secondary recovery-request-link" data-recovery-notice-open="'+esc(id)+'" dir="auto">'+esc(id)+' — '+(english?"Open profile":"پروفائل کھولیں")+'</button></li>').join("")+'</ol>':owner()?'<p class="wz-pending-empty">'+(recovery.failed?(english?"Requests unavailable.":"درخواستیں لوڈ نہیں ہو سکیں۔"):recovery.loading?(english?"Loading requests…":"درخواستیں لوڈ ہو رہی ہیں…"):(english?"No pending requests.":"کوئی درخواست نہیں۔"))+'</p>':'')+
  (!recoveryOnly?'<div class="recovery-notice-heading">'+(english?"Pending recitations":"باقی وظائف کی یاد دہانی")+'</div>':'')+
- (!recoveryOnly?(rows.length?'<ol>'+rows.map((row,i)=>'<li><span class="wz-pending-index">'+(i+1)+'</span><div><strong dir="auto">'+esc(row.title||"")+'</strong><span class="wz-pending-total">'+(english?"Total pending: ":"کل باقی: ")+fmt(row.total)+'</span><small>'+(english?"Today: ":"آج باقی: ")+fmt(row.today)+' · '+(english?"Previous: ":"سابقہ باقی: ")+fmt(row.previous)+'</small></div></li>').join("")+'</ol>':'<p class="wz-pending-empty">'+empty+'</p>'):'');
+ (!recoveryOnly?(rows.length?'<ol>'+rows.map((row,i)=>'<li><button type="button" data-wz-notice-open="'+(row.isGroup?'group':'personal')+'" data-wz-notice-id="'+esc(row.taskId||'')+'" style="display:flex;align-items:flex-start;gap:6px;width:100%;padding:0;min-height:0;border:0;background:transparent;color:inherit;text-align:start;font:inherit;cursor:pointer"><span class="wz-pending-index">'+(i+1)+'</span><span style="flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:1px 6px;font-size:.83rem;line-height:1.6"><strong dir="auto">'+esc(row.title||"")+'</strong><span class="wz-pending-total">'+(english?"Total pending: ":"کل باقی: ")+fmt(row.total)+'</span><small>'+(english?"Today: ":"آج باقی: ")+fmt(row.today)+' · '+(english?"Previous: ":"سابقہ باقی: ")+fmt(row.previous)+'</small></span><span aria-hidden="true">›</span></button></li>').join("")+'</ol>':'<p class="wz-pending-empty">'+empty+'</p>'):'');
  if(host.innerHTML!==markup)host.innerHTML=markup;
  host.hidden=false;
  if(!host.open&&host.isConnected)host.show();
@@ -557,6 +557,24 @@ function dismissPendingNotice(){
  refreshPendingNotice();
 }
 document.addEventListener("click",event=>{
+ const pendingButton=event.target?.closest?.("[data-wz-notice-open]");
+ if(pendingButton){
+  if(!pendingButton.closest("#wz-dashboard-pending")?.open||!state.profile?.uid||auth.currentUser?.uid!==state.profile.uid||state.busy||state.tapBusy)return;
+  const kind=pendingButton.dataset.wzNoticeOpen,id=pendingButton.dataset.wzNoticeId;
+  if(kind==="group"){if(!state.groupExists||currentGroup().active!==true)return;}
+  else if(kind==="personal"){const task=state.personal.find(item=>item.id===id);if(!task||!pendingPersonalTask(task))return;}
+  else return;
+  const bridge=window.duroodClassicBridge;
+  if(typeof bridge?.openWazaifList!=="function")return;
+  dismissPendingNotice();
+  back(); // Persist any previous draft through the existing reader exit path.
+  bridge.openWazaifList();
+  const root=$("#wazaif-root");
+  const launch=kind==="group"?root?.querySelector('[data-wazifa-action="read-group"]'):
+   Array.from(root?.querySelectorAll('[data-wazifa-action="read-personal"]')||[]).find(button=>button.dataset.wazifaId===id);
+  if(launch&&!launch.disabled)launch.click(); // Reuse the existing reader, date, and offline-count handling.
+  return;
+ }
  const requestButton=event.target?.closest?.("[data-recovery-notice-open]");
  if(requestButton){const id=requestButton.dataset.recoveryNoticeOpen;if(owner()&&recoveryNoticeState().ids.includes(id)){dismissPendingNotice();window.duroodOpenRecoveryProfile?.(id);}return;}
  if(event.target?.closest?.("[data-wz-dismiss-notice]")){dismissPendingNotice();return;}
