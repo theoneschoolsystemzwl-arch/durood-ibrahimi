@@ -7,7 +7,7 @@ import {collection,doc,onSnapshot,query,limit,serverTimestamp,setDoc,updateDoc,d
   from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import {wazifaSerial,validMemberSerial,assignLegacyWazifaSerial,createPersonalWazifaWithSerial,
   sharePersonalWazifa,acceptSharedWazifa,discardSharedWazifa,inboxCollection}
-  from "./wazifa-sharing.js?v=7";
+  from "./wazifa-sharing.js?v=8";
 
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -821,7 +821,8 @@ function sharedSetupMarkup(){
  '<form id="wz-shared-form" class="wz-form"><p class="wz-help">اپنی نئی سیٹنگ مقرر کریں۔ بھیجنے والے کا ہدف، تاریخ اور شمار آپ کے ریکارڈ میں شامل نہیں ہوگا۔</p>'+
  '<label>وظیفے کی قسم<select name="kind" required><option value="">منتخب کریں</option><option value="daily">ڈیلی</option><option value="fixed">فکس</option><option value="open">اوپن</option></select></label>'+
  '<label>آغاز کی تاریخ<input type="date" name="startDate" required value="'+readingDay()+'"></label>'+
- '<label>ہدف (ڈیلی میں روزانہ، فکس میں مجموعی)<input type="number" name="goal" required min="1" max="1000000000"></label>'+
+ '<label>'+(extraPhrases(item).length?'پہلی عربی عبارت کا ہدف':'ہدف (ڈیلی میں روزانہ، فکس میں مجموعی)')+'<input type="number" name="goal" required min="1" max="1000000000"></label>'+
+ extraPhrases(item).map((p,i)=>'<fieldset><legend>عربی عبارت نمبر '+(i+2)+'</legend>'+arabicOrPdf(p.arabic,"shared:"+item.senderUid)+'<label>اپنا ہدف<input type="number" name="extraGoal" required min="1" max="1000000000"></label></fieldset>').join("")+
  '<label data-share-duration hidden>فکس وظیفے کے دن<input name="durationDays" type="number" min="1" max="3650"></label>'+
  '<button type="submit" class="wz-button wz-primary">اپنی سیٹنگ محفوظ کریں</button></form>';
 }
@@ -831,7 +832,7 @@ async function saveSharedSetup(form){
  state.busy=true;const button=form.querySelector('[type="submit"]');button.disabled=true;
  try{
   await reconcileLegacySerials();
-  const result=await acceptSharedWazifa(id,{kind:String(data.get("kind")),goal:Number(data.get("goal")),startDate:String(data.get("startDate")),durationDays:Number(data.get("durationDays"))});
+  const result=await acceptSharedWazifa(id,{kind:String(data.get("kind")),goal:Number(data.get("goal")),startDate:String(data.get("startDate")),durationDays:Number(data.get("durationDays")),extraGoals:data.getAll("extraGoal").map(Number)});
   state.shareNotice="شیئرڈ وظیفہ "+wazifaSerial(result)+" نئی سیٹنگ کے ساتھ محفوظ ہو گیا۔";
   state.sharedFor=null;state.error="";state.mode="list";render();
  }catch(e){setError(e);}finally{state.busy=false;if(button.isConnected)button.disabled=false;}
@@ -877,6 +878,7 @@ function inboxMarkup(){
  '<header class="wz-card-head"><div><span class="wz-caption">شیئرڈ وظیفہ · بھیجنے والا <bdi dir="ltr">'+esc(item.senderSerial)+'</bdi></span>'+
  '<h3>'+esc(item.title)+'</h3></div></header>'+
  arabicOrPdf(item.arabic,"shared:"+item.senderUid)+
+ extraPhrases(item).map((p,i)=>'<div class="wz-caption">عربی عبارت نمبر '+(i+2)+'</div>'+arabicOrPdf(p.arabic,"shared:"+item.senderUid)).join("")+
  '<p class="wz-help" data-no-translate>'+esc(localizeBuiltin(item.instructions))+'</p>'+
  '<div class="wz-actions"><button type="button" class="wz-button wz-primary" data-wazifa-action="accept-share" data-wazifa-id="'+esc(item.id)+'">اپنی سیٹنگ بنائیں</button>'+
  '<button type="button" class="wz-button wz-delete" data-wazifa-action="reject-share" data-wazifa-id="'+esc(item.id)+'">حذف کریں</button></div></article>').join('')+'</section>';
@@ -2519,7 +2521,6 @@ document.addEventListener("click",event=>{
    state.shareFor=state.shareFor===id?null:id;state.shareNotice="";render();return;
  }
  if(action==="send-personal"&&id){
-    if(extraPhrases(state.personal.find(p=>p.id===id)).length){setError("متعدد عبارتوں کا شیئر فی الحال دستیاب نہیں۔");return;}
    const input=$("#wz-share-target"),target=input?.value?.trim();
    if(!validMemberSerial(target)){setError("درست ممبر نمبر لکھیں، مثلاً M-2 یا F-2");return;}
    if(state.busy)return;
