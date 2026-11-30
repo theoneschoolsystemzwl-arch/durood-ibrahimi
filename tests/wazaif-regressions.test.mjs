@@ -691,20 +691,26 @@ console.log("Wazifa regression checks passed (numbering, fixed continuation, dat
  assert(readerRule.includes("allow read: if validGender(gender) && (owner() || (currentMember() && myGender()==gender));"));
 }
 
-// Prior balance excludes today's readings and persists across calendar boundaries.
+// Group daily obligations never carry forward prior excess or shortfall.
 {
  const classic=fs.readFileSync("public/classic-app.html","utf8");
  const a=classic.indexOf("function dailyCarryTarget("),b=classic.indexOf("function dashboardDailyCarry(",a);
  const ctx=vm.createContext({combinedValid:n=>Number.isSafeInteger(n)&&n>=0});
  vm.runInContext(classic.slice(a,b),ctx);
  const carry=vm.runInContext("dailyCarryTarget",ctx);
- for(const [daily,accrued,allRead,todayRead,pending,total] of [[300,300,100,100,0,300],[300,600,200,100,200,500],[300,900,300,100,400,700],[300,900,700,500,400,700],[300,900,800,100,0,300]]){
-  const r=carry(daily,accrued,allRead,todayRead);assert.equal(r.pending,pending);assert.equal(r.total,total);
+ for(const [daily,accrued,allRead,todayRead] of [[100,100,1000,1000],[100,200,1000,0],[100,300,1000,0],[100,300,0,0]]){
+  const r=carry(daily,accrued,allRead,todayRead);
+  assert.equal(r.total,100);assert.equal(r.pending,0);
  }
- assert.equal(carry(300,null,100,0),null);
- assert.equal(carry(300,200,100,0),null);
+ assert.equal(carry(null,100,0,0),null);
 }
-
+{
+ const personal=vm.runInContext("personalEffectiveTarget",ctx);
+ const task={kind:"fixed",startDate:"2026-11-01",endDate:"2026-12-11",goal:125000,day:"2026-11-01",today:5000,total:5000,dailyLedger:{"2026-11-01":{count:5000}}};
+ assert.equal(f.targetForDay(task,"2026-11-01"),3049);
+ assert.equal(personal(task,"2026-11-02"),1098);
+ assert.equal(personal({...task,kind:"daily",goal:100,day:"2026-11-01",today:1000,dailyLedger:{"2026-11-01":{count:1000}}},"2026-11-02"),0);
+}
 // Admin welcome configuration keeps valid settings and defaults invalid values.
 {
  const classic=fs.readFileSync("public/classic-app.html","utf8");
