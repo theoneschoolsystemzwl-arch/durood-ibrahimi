@@ -826,3 +826,22 @@ assert(sharing.includes('tx.set(newItem,{...config,uid,total:0,today:0') && shar
  const debt={...task,total:12000,dailyLedger:{"2026-11-12":{count:1000},"2026-11-13":{count:11000}}};
  assert(ctx.wazifaHistoryMarkup(debt).includes("2000 بقایا"));
 }
+
+// Large manually entered totals are accepted without altering the 1000-count
+// secure transaction/receipt size. Removals cannot exceed the saved date.
+{
+ const a=source.indexOf("function validManualAmount("),b=source.indexOf("function manualReceipt(",a);
+ assert(a>=0&&b>a);
+ const ctx=vm.createContext({});vm.runInContext(source.slice(a,b),ctx);
+ const valid=ctx.validManualAmount;
+ for(const amount of [5000,10000,14173,14899,125000,1000000000]){
+  assert(valid(String(amount),amount,"add",0));
+  assert(valid("+"+amount,amount,"add",0));
+ }
+ assert(!valid("-14173",14173,"remove",0));
+ assert(valid("-14173",14173,"remove",14173));
+ assert(!valid("1.5",1.5,"add",0));
+ assert(!valid("1000000001",1000000001,"add",0));
+ assert(source.includes("const step=Math.min(1000,amount-op.saved);"));
+ assert(source.includes("syncId:manualReceipt(op.token,index)"));
+}

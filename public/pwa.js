@@ -1,4 +1,4 @@
-const RELEASE="signed-personal-ledger-20261130-v5";
+const RELEASE="large-manual-wazifa-20261130-v6";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}

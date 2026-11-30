@@ -1225,7 +1225,7 @@ function historyEditMarkup(record,day){
  '<p class="wz-edit-date"><time datetime="'+esc(day)+'">'+esc(displayRecordDate(day))+'</time></p>'+
  '<div class="wz-edit-saved"><small>موجودہ محفوظ تعداد</small><strong>'+fmt(count)+'</strong></div>'+
  (permitted?'<div class="wz-edit-fields">'+
- '<label>تعداد لکھیں (اضافے کے لیے +، کمی کے لیے −)<input type="text" inputmode="numeric" name="amount" pattern="[+-]?[0-9]+" maxlength="7" autocomplete="off" placeholder="مثلاً 100، +100 یا -20" dir="ltr" required></label></div>':
+ '<label>تعداد لکھیں (اضافے کے لیے +، کمی کے لیے −)<input type="text" inputmode="numeric" name="amount" pattern="[+-]?[0-9]+" maxlength="11" autocomplete="off" placeholder="مثلاً 14173، +14173 یا -20" dir="ltr" required></label></div>':
  '<p class="wz-history-note">اس تاریخ کا اندراج وظیفے کی فعال مدت میں نہیں ہے۔</p>')+
  '<p class="wz-edit-error" id="wz-edit-error" role="alert" hidden></p>'+
  '<div class="wz-modal-actions">'+
@@ -2430,6 +2430,10 @@ function newManualToken(){
 function manualAdditionSource(day,amount,today=readingDay()){
  return amount>0&&day===today?"tasbih":"manual";
 }
+function validManualAmount(raw,amount,operation,removalCapacity){
+ return /^[-+]?\d+$/.test(raw)&&Number.isSafeInteger(amount)&&amount>=1&&amount<=1000000000&&
+   (operation==="add"||(operation==="remove"&&amount<=removalCapacity));
+}
 function manualReceipt(token,step){
  return token.slice(0,24)+step.toString(16).padStart(8,"0");
 }
@@ -2703,9 +2707,8 @@ document.addEventListener("submit",event=>{
   const priorKey=auth.currentUser?.uid?manualOperationKey(task.id,day):null;
   const priorOp=priorKey?readManualOperation(priorKey):null;
   const removalCapacity=priorOp?.status==="pending"&&priorOp.amount===-amount?Math.max(savedCount,Number(priorOp.baseCount)||0,amount):savedCount;
-  if(!allowed||!/^[-+]?\d+$/.test(raw)||!Number.isSafeInteger(amount)||amount<1||amount>10000||
-    !["add","remove"].includes(operation)||(operation==="remove"&&amount>removalCapacity)){
-   const error=form.querySelector("#wz-edit-error");if(error){error.hidden=false;error.textContent="درست تعداد درج کریں۔ کمی صرف اسی دن کی محفوظ تعداد تک ہو سکتی ہے۔";}return;
+  if(!allowed||!validManualAmount(raw,amount,operation,removalCapacity)){
+   const error=form.querySelector("#wz-edit-error");if(error){error.hidden=false;error.textContent="1 سے 1,000,000,000 تک مکمل تعداد درج کریں۔ کمی صرف اسی دن کی محفوظ تعداد تک ہو سکتی ہے۔";}return;
   }
   const feedback=form.querySelector("#wz-edit-error");
   const signedAmount=operation==="remove"?-amount:amount;
