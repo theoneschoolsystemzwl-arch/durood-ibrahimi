@@ -981,7 +981,8 @@ service cloud.firestore {
       let d=request.resource.data;
       return self(uid) && currentMember() &&
         d.keys().hasOnly(['uid','title','arabic','instructions','purpose','kind',
-          'goal','startDate','endDate','total','day','today','createdAt','updatedAt','wNumber','durationDays','dailyLedger','continueStartDate','continueDailyGoal','continueBaseTotal','continueGoalHistory','continuePeriods','lastReadingDay','lastReadingSource','pausePeriods','extraPhrases']) &&
+          'goal','startDate','endDate','total','day','today','createdAt','updatedAt','wNumber','durationDays','dailyLedger','continueStartDate','continueDailyGoal','continueBaseTotal','continueGoalHistory','continuePeriods','lastReadingDay','lastReadingSource','pausePeriods','extraPhrases','goalSchedule']) &&
+        (!('goalSchedule' in d) || (d.goalSchedule is map && d.goalSchedule.size() <= 3660)) &&
         validWzExtraPhrases(d) &&
         d.keys().hasAll(['uid','title','arabic','instructions','purpose','kind',
           'goal','startDate','endDate','total','day','today','createdAt','updatedAt']) &&
@@ -1152,7 +1153,7 @@ service cloud.firestore {
     }
     function validWzRegularEdit(d,changed) {
       return changed.hasOnly(['title','arabic','instructions','purpose','kind',
-                              'goal','startDate','endDate','durationDays','updatedAt','extraPhrases']) &&
+                              'goal','startDate','endDate','durationDays','updatedAt','extraPhrases','goalSchedule']) &&
         (!resource.data.keys().hasAny(['continueStartDate','continuePeriods']) ||
           (d.kind == resource.data.kind &&
            d.goal == resource.data.goal &&

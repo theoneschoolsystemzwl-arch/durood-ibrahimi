@@ -74,19 +74,47 @@ function isDailyPlan(task,day=readingDay()){
  return !!task&&(task.kind==="daily"||periodOnDay(task,day)?.mode==="daily"||
    (legacyContinuation(task)&&day>=task.continueStartDate));
 }
+function goalVersion(t,day,phase=t?.startDate){
+ const history=t?.goalSchedule||{};
+ const key=Object.keys(history).filter(k=>dayOk(k)&&k<=day&&history[k]?.phase===phase).sort().at(-1);
+ return key?{...history[key],date:key}:null;
+}
+function scopedGoalSchedule(task,parts,scope,today=readingDay(),phase=task.startDate,mode=task.kind,end=task.endDate){
+ const history={...(task.goalSchedule||{})},total=parts.reduce((a,n)=>a+n,0);
+ const effective=scope==="start"?phase:(today<phase?phase:today);
+ const oldVersion=goalVersion(task,phase,phase),prior=periodOnDay(task,phase);
+ const oldGoal=prior?.goal??task.goal;
+ const extra=prior?[]:task.extraPhrases||[];
+ const originalParts=[Math.max(1,Number(oldGoal)-extra.reduce((a,p)=>a+Number(p.goal||0),0)),...extra.map(p=>Number(p.goal))];
+ if(scope==="start"){
+  for(const key of Object.keys(history))if(history[key]?.phase===phase)delete history[key];
+ }else if(!oldVersion&&effective>phase)history[phase]={phase,goal:Number(oldGoal),parts:originalParts};
+ const entry={phase,goal:total,parts};
+ if(mode==="fixed"&&effective>phase&&effective<=end){
+  let previous=0;
+  for(let d=phase;d<effective;d=addDays(d,1))previous+=targetForDay(task,d);
+  const n=spanDays(effective,end),remaining=Math.max(0,total-previous);
+  entry.dailyBase=Math.floor(remaining/n);entry.remainder=remaining%n;
+ }
+ history[effective]=entry;
+ return history;
+}
+function versionDailyGoal(v,day){return Number(v.dailyBase||0)+(dayDistance(v.date,day)<Number(v.remainder||0)?1:0);}
 function targetForDay(t,day){
  if(pausedOn(t,day)&&!savedOn(t,day))return 0;
  if(!t||day<t.startDate)return 0;
  if(t.kind==="fixed"){
   if(day<=t.endDate){
-   const n=spanDays(t.startDate,t.endDate),i=dayDistance(t.startDate,day),base=Math.floor(t.goal/n);
-   return n&&i>=0?base+(i<t.goal%n?1:0):0;
+   const v=goalVersion(t,day),goal=v?.goal??t.goal;
+   if(v&&Number.isSafeInteger(v.dailyBase))return versionDailyGoal(v,day);
+   const n=spanDays(t.startDate,t.endDate),i=dayDistance(t.startDate,day),base=Math.floor(goal/n);
+   return n&&i>=0?base+(i<goal%n?1:0):0;
   }
   const period=periodOnDay(t,day);
-  if(period)return periodDailyGoal(period,day);
+  if(period){const v=goalVersion(t,day,period.startDate);if(v){if(period.mode==="daily")return v.goal;if(Number.isSafeInteger(v.dailyBase))return versionDailyGoal(v,day);return periodDailyGoal({...period,goal:v.goal},day);}return periodDailyGoal(period,day);}
   return legacyContinuation(t)&&day>=t.continueStartDate?continuationGoal(t,day):0;
  }
- return t.kind==="daily"?Number(t.goal||0):0;
+ return t.kind==="daily"?Number(goalVersion(t,day)?.goal??t.goal??0):0;
 }
 function runningGoal(t,day){
  let sum=Math.max(0,Number(t.goal||0));
@@ -882,8 +910,16 @@ function syncPhraseEditor(form){
  const first=Number((form.elements.kind.value==="daily"?form.elements.dailyGoal:form.elements.goal).value)||0;
  const sum=first+rows.reduce((n,row)=>n+(Number(row.querySelector("input").value)||0),0);
  host.querySelector("output").textContent=fmt(sum);
+ const scope=form.querySelector("[data-wz-goal-scope]"),original=state.personal.find(w=>w.id===state.editId);
+ if(scope&&original){
+  const currentParts=[first,...rows.map(row=>Number(row.querySelector("input").value)||0)];
+  const oldParts=[firstPhraseGoal(original),...extraPhrases(original).map(p=>Number(p.goal))];
+  const changed=!group&&JSON.stringify(currentParts)!==JSON.stringify(oldParts);
+  scope.hidden=!changed;for(const input of scope.querySelectorAll("input"))input.required=changed;
+ }
  host.querySelector('[data-wazifa-action="add-phrase"]').disabled=rows.length>=9||pdfMark(form.elements.arabic.value);
 }
+function goalScopeMarkup(){return '<fieldset data-wz-goal-scope hidden style="border:1px solid #35b995;border-radius:10px;padding:10px;margin:6px 0"><legend>ہدف کی تبدیلی کب سے؟</legend><label class="wz-toggle"><input type="radio" name="goalScope" value="today"> آج سے — پچھلے اہداف برقرار</label><label class="wz-toggle"><input type="radio" name="goalScope" value="start"> پہلے دن سے — سابقہ اہداف بھی تبدیل</label><p class="wz-help">صرف ہدف اور بقایا حساب تبدیل ہوگا؛ پڑھی ہوئی گنتی نہیں بدلے گی۔</p></fieldset>';}
 function formMarkup(){
  const g=state.formScope==="group";
  const original=g?currentGroup():state.personal.find(w=>w.id===state.editId)||{};
@@ -894,7 +930,7 @@ function formMarkup(){
  const title=g?"گروپ وظیفے کی سیٹنگ":state.editId?"ذاتی وظیفے میں ترمیم":"نیا وظیفہ";
  const annual=window.duroodAnnualTargetPeriod?.(original);
  return '<div class="wz-form-head"><button type="button" class="wz-button" data-wazifa-action="back">بند کریں</button><h2>'+title+'</h2></div>'+
- '<form id="wazifa-form" class="wz-form"><label>وظیفے کا نام<input name="title" required maxlength="80" placeholder="مثلاً آیت الکرسی" value="'+esc(original.title||'')+'"></label>'+
+ '<form id="wazifa-form" class="wz-form">'+(!g&&state.editId?goalScopeMarkup():"")+'<label>وظیفے کا نام<input name="title" required maxlength="80" placeholder="مثلاً آیت الکرسی" value="'+esc(original.title||'')+'"></label>'+
  '<label id="wz-arabic-label" '+(pdfMark(original.arabic)?'hidden':'')+'>1۔ عربی عبارت / درود<textarea name="arabic" lang="ar" dir="rtl" id="wz-arabic-input" rows="1" style="min-height:0!important;max-height:none!important;box-sizing:border-box;overflow-y:hidden;resize:none" required aria-describedby="wz-arabic-length" placeholder="مکمل عربی عبارت یا پوری سورۃ یہاں پیسٹ کریں">'+esc(original.arabic||'')+'</textarea></label>'+
  '<p id="wz-arabic-length" class="wz-arabic-length" role="status" aria-live="polite">الفاظ: 0 / 25,000</p>'+
  '<div class="wz-form-goals"><label class="wz-goal-field" data-wz-goal="daily">روزانہ ہدف<input name="dailyGoal" type="number" min="1" max="1000000000" value="'+esc(legacy?activeDailyGoal(original):expired?Math.ceil(original.goal/spanDays(original.startDate,original.endDate)):original.dailyGoal||(original.goal?firstPhraseGoal(original):200))+'"></label>'+
@@ -1309,7 +1345,8 @@ function syncArabicTicker(){
 window.addEventListener("resize",()=>requestAnimationFrame(()=>{syncArabicTicker();const form=$("#wazifa-form");if(form){sizeArabicEditor(form.elements.arabic);syncPhraseEditor(form);}}));
 function sequenceState(w,day=state.draftDay||readingDay()){
  const extra=extraPhrases(w);if(!extra.length||hasContinuation(w))return null;
- const phrases=[{arabic:w.arabic,goal:firstPhraseGoal(w)},...extra];
+ const version=goalVersion(w,day);
+ const phrases=[{arabic:w.arabic,goal:firstPhraseGoal(w)},...extra].map((p,i)=>({...p,goal:version?.parts?.[i]??p.goal})).slice(0,version?.parts?.length??(extra.length+1));
  const saved=w.kind==="daily"?Number(w.dailyLedger?.[day]?.count??(w.day===day?w.today:0)??0):Number(w.total||0);
  const queued=wzSync.pending(w.id,w.kind==="daily"?day:null);
  let left=Math.max(0,saved+queued),i=0;
@@ -1513,11 +1550,11 @@ function continuationFormMarkup(){
  const duration=edit&&last.mode==="fixed"?last.durationDays:
    last?.mode==="fixed"?last.durationDays:
    Math.max(1,Number(task.durationDays)||spanDays(task.startDate,task.endDate)||41);
- const dailyGoal=edit&&last.mode==="daily"?last.goal:activeDailyGoal(task,previousEnd)||200;
- const fixedGoal=edit&&last.mode==="fixed"?last.goal:task.goal||1000;
+ const dailyGoal=edit&&last.mode==="daily"?(goalVersion(task,readingDay(),last.startDate)?.goal??last.goal):activeDailyGoal(task,previousEnd)||200;
+ const fixedGoal=edit&&last.mode==="fixed"?(goalVersion(task,readingDay(),last.startDate)?.goal??last.goal):task.goal||1000;
  return '<div class="wz-form-head"><button type="button" class="wz-button" data-wazifa-action="back">واپس</button><h2>'+(edit?'موجودہ ہدف میں ترمیم':'اگلا وظیفہ اور نیا ہدف')+'</h2></div>'+
  '<form id="wz-continue-form" class="wz-form" data-edit-period="'+(edit?'1':'0')+'" data-period-signature="'+esc(edit?JSON.stringify(last):'')+'" data-previous-end="'+esc(previousEnd)+'">'+
- '<p class="wz-help">'+esc(task.title)+' · '+esc(wazifaSerial(task))+'</p>'+
+ '<p class="wz-help">'+esc(task.title)+' · '+esc(wazifaSerial(task))+'</p>'+(edit?goalScopeMarkup():"")+
  '<p class="wz-help">'+(edit?'اس مرحلے کا ہدف دوبارہ لکھیں۔ پڑھی ہوئی گنتی، پہلے مراحل اور تاریخیں محفوظ رہیں گی؛ اسی مرحلے کا بقایا نئے ہدف کے مطابق دوبارہ حساب ہوگا۔':
    'پچھلی مدت '+esc(previousEnd)+' کو مکمل ہوگئی۔ کیا آپ اسے جاری رکھنا چاہتے ہیں؟ پرانی گنتی اور تمام تاریخیں محفوظ رہیں گی۔')+'</p>'+
  '<label>اس مرحلے کے آغاز کی تاریخ<input name="nextStart" type="date" value="'+esc(next)+'" '+(edit?'':'readonly')+'></label>'+
@@ -1542,6 +1579,7 @@ function syncContinuationForm(changed=""){
  form.elements.nextFixedGoal.required=fixed;
  form.elements.nextDuration.required=fixed;
  form.elements.nextEnd.required=fixed;
+ const scope=form.querySelector("[data-wz-goal-scope]");if(scope){scope.hidden=false;for(const input of scope.querySelectorAll("input"))input.required=true;}
  const preview=form.querySelector("#wz-next-preview"),start=form.elements.nextStart.value;
  if(fixed){
    const endField=form.elements.nextEnd,daysField=form.elements.nextDuration;
@@ -1907,9 +1945,14 @@ async function saveForm(form){
        endDate,durationDays:kind==="fixed"?durationDays:0,updatedAt:serverTimestamp()};
      const uid=auth.currentUser.uid;
      const existing=state.editId?state.personal.find(item=>item.id===state.editId):null;
-      if(existing&&phrases.length&&!extraPhrases(existing).length){
-       const today=readingDay(),saved=kind==="daily"?Number(existing.dailyLedger?.[today]?.count??(existing.day===today?existing.today:0)??0):Number(existing.total||0);
-       if(saved>Number(kind==="daily"?data.get("dailyGoal"):data.get("goal")))throw Error("پہلی عبارت کا ہدف پہلے سے محفوظ گنتی سے کم نہیں ہو سکتا۔");
+      if(existing&&!hasContinuation(existing)&&kind===existing.kind){
+       const parts=[Number(kind==="daily"?data.get("dailyGoal"):data.get("goal")),...phrases.map(p=>p.goal)];
+       const oldParts=[firstPhraseGoal(existing),...extraPhrases(existing).map(p=>p.goal)];
+       if(JSON.stringify(parts)!==JSON.stringify(oldParts)){
+        const scope=String(data.get("goalScope")||"");
+        if(!["today","start"].includes(scope))throw Error("ہدف کی تبدیلی کے لیے آج سے یا پہلے دن سے منتخب کریں۔");
+        config.goalSchedule=scopedGoalSchedule(existing,parts,scope);
+       }
       }
       if(phrases.length||extraPhrases(existing).length)config.extraPhrases=phrases;
       if((phrases.length||extraPhrases(existing).length)&&existing&&hasContinuation(existing))throw Error("جاری شدہ فکس وظیفے کے سابقہ مرحلے کی عبارتیں فی الحال تبدیل نہیں کی جا سکتیں۔");
@@ -1918,7 +1961,7 @@ async function saveForm(form){
        const today=readingDay(),saved=existing.kind==="daily"?Number(existing.dailyLedger?.[today]?.count??(existing.day===today?existing.today:0)??0):Number(existing.total||0);
        const old=[{arabic:existing.arabic,goal:firstPhraseGoal(existing)},...extraPhrases(existing)];
        const next=[{arabic,goal:Number(kind==="daily"?data.get("dailyGoal"):data.get("goal"))},...phrases];
-       if(saved>0&&(kind!==existing.kind||next.length<old.length||old.some((v,i)=>v.arabic!==next[i]?.arabic||v.goal!==next[i]?.goal)))throw Error("موجودہ دور میں گنتی محفوظ ہے؛ پہلے والی عبارت یا ہدف تبدیل نہ کریں۔ نئی عبارت آخر میں شامل کر سکتے ہیں۔");
+       if(saved>0&&(kind!==existing.kind||next.length<old.length||old.some((v,i)=>v.arabic!==next[i]?.arabic)))throw Error("محفوظ گنتی کے ساتھ پرانی عبارت حذف یا تبدیل نہیں ہو سکتی؛ ہدف تبدیل کر سکتے ہیں۔");
       }
      if(existing&&existing.kind==="fixed"&&kind==="daily"&&(legacyContinuation(existing)||fixedExpired(existing))){
        if(!valid(dailyGoal))throw Error("درست روزانہ ہدف درج کریں۔");
@@ -2003,8 +2046,16 @@ async function saveContinuationForm(form){
             (newPeriod.mode==="fixed"&&date>newPeriod.endDate))
            throw Error("اس تاریخ کی پڑھی ہوئی گنتی محفوظ ہے ("+date+")؛ اسے نئی مدت سے باہر نہیں کر سکتے۔");
        }
-       if(JSON.stringify(newPeriod)!==JSON.stringify(latest))
+       const nextGoal=mode==="daily"?daily:fixedGoal,oldGoal=goalVersion(current,readingDay(),latest.startDate)?.goal??latest.goal;
+       if(nextGoal!==oldGoal){
+        const scope=String(new FormData(form).get("goalScope")||"");
+        if(!["today","start"].includes(scope))throw Error("آج سے یا پہلے دن سے منتخب کریں۔");
+        if(startDay!==latest.startDate||endDay!==latest.endDate)throw Error("ہدف اور مدت کی تبدیلی الگ الگ محفوظ کریں۔");
+        tx.update(ref,{goalSchedule:scopedGoalSchedule(current,[nextGoal],scope,readingDay(),latest.startDate,latest.mode,latest.endDate),updatedAt:serverTimestamp()});
+       }else if(JSON.stringify(newPeriod)!==JSON.stringify(latest)){
+         if(Object.values(current.goalSchedule||{}).some(v=>v.phase===latest.startDate))throw Error("ہدف کی تاریخی تبدیلی کے بعد اس مرحلے کی تاریخ تبدیل نہیں ہو سکتی۔");
          tx.update(ref,{continuePeriods:[...old.slice(0,-1),newPeriod],updatedAt:serverTimestamp()});
+       }
      }else{
        if(!fixedExpired(current)||previousEnd!==form.dataset.previousEnd)
          throw Error("اس وظیفے کا مرحلہ دوسری جگہ تبدیل ہو گیا۔ دوبارہ کھولیں۔");
