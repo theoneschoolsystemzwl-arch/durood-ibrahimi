@@ -7,7 +7,7 @@ import {collection,doc,onSnapshot,query,limit,serverTimestamp,setDoc,updateDoc,d
   from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import {wazifaSerial,validMemberSerial,assignLegacyWazifaSerial,createPersonalWazifaWithSerial,
   sharePersonalWazifa,acceptSharedWazifa,discardSharedWazifa,inboxCollection}
-  from "./wazifa-sharing.js?v=8";
+  from "./wazifa-sharing.js?v=9";
 
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -816,15 +816,30 @@ function personalCard(task){
 }
 function sharedSetupMarkup(){
  const item=state.inbox.find(x=>x.id===state.sharedFor);
- if(!item)return '<p class="wz-error">شیئرڈ وظیفہ دستیاب نہیں۔</p><button type="button" class="wz-button" data-wazifa-action="back">واپس</button>';
+ if(!item)return '<p class="wz-error">موصول شدہ وظیفہ دستیاب نہیں۔</p><button type="button" class="wz-button" data-wazifa-action="back">واپس</button>';
+ const kind=["daily","fixed","open"].includes(item.kind)?item.kind:"daily",fixed=kind==="fixed";
+ const start=dayOk(item.startDate)?item.startDate:readingDay();
+ const duration=fixed?Math.max(1,spanDays(item.startDate,item.endDate)||41):41;
  return '<div class="wz-form-head"><button type="button" class="wz-button" data-wazifa-action="back">واپس</button><h2>'+esc(item.title)+'</h2></div>'+
- '<form id="wz-shared-form" class="wz-form"><p class="wz-help">اپنی نئی سیٹنگ مقرر کریں۔ بھیجنے والے کا ہدف، تاریخ اور شمار آپ کے ریکارڈ میں شامل نہیں ہوگا۔</p>'+
- '<label>وظیفے کی قسم<select name="kind" required><option value="">منتخب کریں</option><option value="daily">ڈیلی</option><option value="fixed">فکس</option><option value="open">اوپن</option></select></label>'+
- '<label>آغاز کی تاریخ<input type="date" name="startDate" required value="'+readingDay()+'"></label>'+
- '<label>'+(extraPhrases(item).length?'پہلی عربی عبارت کا ہدف':'ہدف (ڈیلی میں روزانہ، فکس میں مجموعی)')+'<input type="number" name="goal" required min="1" max="1000000000"></label>'+
- extraPhrases(item).map((p,i)=>'<fieldset><legend>عربی عبارت نمبر '+(i+2)+'</legend>'+arabicOrPdf(p.arabic,"shared:"+item.senderUid)+'<label>اپنا ہدف<input type="number" name="extraGoal" required min="1" max="1000000000"></label></fieldset>').join("")+
- '<label data-share-duration hidden>فکس وظیفے کے دن<input name="durationDays" type="number" min="1" max="3650"></label>'+
- '<button type="submit" class="wz-button wz-primary">اپنی سیٹنگ محفوظ کریں</button></form>';
+ '<form id="wz-shared-form" class="wz-form"><p class="wz-help">اصل وظیفے کی تمام سیٹنگ اور اہداف پہلے سے درج ہیں۔ اپنی مرضی سے تبدیل کریں۔ سابقہ گنتی منتقل نہیں ہوگی۔ محفوظ کرتے ہی یہ آپ کا ذاتی وظیفہ بن جائے گا۔</p>'+
+ '<label>وظیفے کا نام<input name="title" required maxlength="80" value="'+esc(item.title)+'"></label>'+
+ '<label>وظیفے کی قسم<select name="kind" required>'+[["daily","ڈیلی"],["fixed","فکس"],["open","اوپن"]].map(([k,label])=>'<option value="'+k+'" '+(k===kind?'selected':'')+'>'+label+'</option>').join("")+'</select></label>'+
+ '<label>آغاز کی تاریخ<input type="date" name="startDate" required value="'+esc(start)+'"></label>'+
+ '<label data-share-duration '+(fixed?'':'hidden')+'>فکس وظیفے کے دن<input name="durationDays" type="number" min="1" max="3650" '+(fixed?'required':'')+' value="'+esc(duration)+'"></label>'+
+ '<div data-share-end '+(fixed?'':'hidden')+'><label>اختتامی تاریخ (خودکار)<input name="endDate" type="date" readonly value="'+esc(fixed?addDays(start,duration-1):"")+'"></label></div>'+
+ '<fieldset><legend>عربی عبارت نمبر 1</legend>'+arabicOrPdf(item.arabic,"shared:"+item.senderUid)+
+ '<label>ہدف (ڈیلی میں روزانہ، فکس یا اوپن میں مجموعی)<input type="number" name="goal" required min="1" max="1000000000" value="'+esc(firstPhraseGoal(item))+'"></label></fieldset>'+
+ extraPhrases(item).map((p,i)=>'<fieldset><legend>عربی عبارت نمبر '+(i+2)+'</legend>'+arabicOrPdf(p.arabic,"shared:"+item.senderUid)+'<label>ہدف<input type="number" name="extraGoal" required min="1" max="1000000000" value="'+esc(p.goal)+'"></label></fieldset>').join("")+
+ '<label>طریقہ / ہدایات<textarea name="instructions" rows="3" maxlength="1200">'+esc(item.instructions||"")+'</textarea></label>'+
+ '<label>وظیفے کا مقصد<textarea name="purpose" rows="3" maxlength="1200">'+esc(item.purpose||"")+'</textarea></label>'+
+ '<button type="submit" class="wz-button wz-primary">ذاتی وظیفہ محفوظ کریں</button></form>';
+}
+function syncSharedDates(form){
+ const fixed=form.elements.kind.value==="fixed",start=form.elements.startDate.value,n=Number(form.elements.durationDays.value);
+ form.querySelector("[data-share-duration]").hidden=!fixed;
+ form.elements.durationDays.required=fixed;
+ form.querySelector("[data-share-end]").hidden=!fixed;
+ form.elements.endDate.value=fixed&&dayOk(start)&&Number.isSafeInteger(n)&&n>=1&&n<=3650?addDays(start,n-1):"";
 }
 async function saveSharedSetup(form){
  if(state.busy)return;
@@ -832,8 +847,9 @@ async function saveSharedSetup(form){
  state.busy=true;const button=form.querySelector('[type="submit"]');button.disabled=true;
  try{
   await reconcileLegacySerials();
-  const result=await acceptSharedWazifa(id,{kind:String(data.get("kind")),goal:Number(data.get("goal")),startDate:String(data.get("startDate")),durationDays:Number(data.get("durationDays")),extraGoals:data.getAll("extraGoal").map(Number)});
-  state.shareNotice="شیئرڈ وظیفہ "+wazifaSerial(result)+" نئی سیٹنگ کے ساتھ محفوظ ہو گیا۔";
+  const result=await acceptSharedWazifa(id,{kind:String(data.get("kind")),goal:Number(data.get("goal")),startDate:String(data.get("startDate")),durationDays:Number(data.get("durationDays")),extraGoals:data.getAll("extraGoal").map(Number),title:String(data.get("title")||"").trim(),instructions:String(data.get("instructions")||"").trim(),purpose:String(data.get("purpose")||"").trim()});
+  state.inbox=state.inbox.filter(item=>item.id!==id);
+  state.shareNotice="ذاتی وظیفہ "+wazifaSerial(result)+" محفوظ ہو گیا۔";
   state.sharedFor=null;state.error="";state.mode="list";render();
  }catch(e){setError(e);}finally{state.busy=false;if(button.isConnected)button.disabled=false;}
 }
@@ -872,7 +888,7 @@ async function toggleDailyPause(id){
 }
 function inboxMarkup(){
  if(!state.inbox.length)return "";
- return '<section class="wz-inbox"><h2 class="wz-subtitle">شیئرڈ وظائف · '+fmt(state.inbox.length)+'</h2>'+
+ return '<section class="wz-inbox"><h2 class="wz-subtitle">موصول شدہ وظائف · '+fmt(state.inbox.length)+'</h2>'+
  '<p class="wz-help">وظیفہ محفوظ کرنے سے آپ کے اکاؤنٹ میں اگلا W نمبر خود بن جائے گا۔ حذف کرنے سے یہ مستقل ذاتی فہرست میں شامل نہیں ہوگا۔</p>'+
  state.inbox.map(item=>'<article class="wz-card wz-received">'+
  '<header class="wz-card-head"><div><span class="wz-caption">شیئرڈ وظیفہ · بھیجنے والا <bdi dir="ltr">'+esc(item.senderSerial)+'</bdi></span>'+
@@ -2750,7 +2766,7 @@ document.addEventListener("submit",event=>{
  saveForm(event.target);
 },true);
 document.addEventListener("change",event=>{
- if(event.target?.closest("#wz-shared-form")&&event.target.name==="kind"){const form=event.target.closest("form"),fixed=event.target.value==="fixed";form.querySelector("[data-share-duration]").hidden=!fixed;form.elements.durationDays.required=fixed;return;}
+ if(event.target?.closest("#wz-shared-form")&&["kind","startDate","durationDays"].includes(event.target.name)){syncSharedDates(event.target.closest("form"));return;}
  if(event.target?.id==="wz-pdf-file"){
   const input=event.target,form=input.closest("#wazifa-form"),file=input.files?.[0];input.value="";
   if(form&&file)void importWazifaPdf(form,file);return;
