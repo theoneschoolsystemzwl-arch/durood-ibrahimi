@@ -811,7 +811,7 @@ function personalCard(task){
  (state.shareFor===task.id?'<div class="wz-share-form" role="group"><label for="wz-share-target">'+(owner()?'مرد یا خواتین کی ممبر آئی ڈی (مثلاً M-2 یا F-2)':'صرف اپنی سائیڈ کی ممبر آئی ڈی (مثلاً M-2 یا F-2)')+'</label>'+
  '<div class="wz-share-row"><input id="wz-share-target" placeholder="'+(owner()?"M-2 / F-2":state.profile?.gender==="female"?"F-2":"M-2")+'" dir="ltr" autocomplete="off" maxlength="16" aria-label="وصول کنندہ ممبر آئی ڈی">'+
  '<button type="button" class="wz-button wz-primary" data-wazifa-action="send-personal" data-wazifa-id="'+esc(task.id)+'">وظیفہ بھیجیں</button></div>'+
- '<p class="wz-help">مردوں کی شناخت M-1، M-2 اور خواتین کی F-1، F-2 ہے۔ شیئرنگ صرف اپنی سائیڈ میں ہوگی۔</p></div>':'')+
+ '<p class="wz-help">مردوں کی شناخت M-1، M-2 اور خواتین کی F-1، F-2 ہے۔ '+(owner()?'مالک دونوں سائیڈز کو شیئر کر سکتا ہے۔':'شیئرنگ صرف اپنی سائیڈ میں ہوگی۔')+'</p></div>':'')+
  '</article>';
 }
 function sharedSetupMarkup(){
