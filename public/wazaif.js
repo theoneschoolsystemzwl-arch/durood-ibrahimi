@@ -1068,14 +1068,14 @@ function readingTimes(record,live=false){
 function dailyFigures(group,w,record,queued=0){
  const today=group?groupReadingDay():readingDay(),rows=group?[]:datedProgress(record);
  const r=rows.find(row=>row.day===today),entry=record?.dailyLedger?.[today]||{};
- const goal=group?memberGroupDailyGoal(w,today):targetForDay(w,today);
+ const goal=group?memberGroupDailyGoal(w,today):Math.max(0,Number(r?.netGoal??personalEffectiveTarget(w,today)));
  const saved=group?ownGroupDay(today):
   Number(r?.count??(record?.day===today?record.today:0))||0;
  const queuedToday=state.draftDay===today?queued:0;
  const previous=Math.max(0,Number(r?.previousDue||0)),credit=Math.max(0,Number(r?.previousCredit||0));
  const read=saved+queuedToday,sources=readingSources(entry,saved);
  return {goal,previous,tasbih:(group?saved:sources.tasbih)+queuedToday,
-  manual:group?0:sources.manual,read,pending:Math.max(0,goal+previous-credit-read)};
+  manual:group?0:sources.manual,read,pending:Math.max(0,goal-read)};
 }
 function selectedDayFigures(group,w,record,day=readingDay(),personalId=w?.id||state.readerId){
  const selected=group?groupReadingDay():day;
@@ -1090,7 +1090,7 @@ function selectedDayFigures(group,w,record,day=readingDay(),personalId=w?.id||st
  const dailyGoal=group?memberGroupDailyGoal(w,selected):Number(dated?.goal??targetForDay(w,selected));
  const previous=Math.max(0,Number(dated?.previousDue)||0);
  const credit=Math.max(0,Number(dated?.previousCredit)||0);
- const goal=Math.max(0,dailyGoal+previous-credit);
+ const goal=group?dailyGoal:Number(dated?.netGoal??Math.max(0,dailyGoal+previous-credit));
  const read=base+queuedManual+queuedTasbih;
  const tasbih=(group?base:source.tasbih)+queuedTasbih;
  const manual=(group?0:source.manual)+queuedManual;
@@ -1099,7 +1099,7 @@ function selectedDayFigures(group,w,record,day=readingDay(),personalId=w?.id||st
 function fiveTargetProgress(d){
  const goal=Math.max(0,Number(d.goal)||0);
  const read=Math.max(0,Number(d.read)||0);
- return goal>0?Math.min(100,100*read/goal):0;
+ return goal>0?Math.min(100,100*read/goal):100;
 }
 function fiveTargetLine(w,record){
  const day=state.draftDay||readingDay();
@@ -1190,7 +1190,10 @@ function datedProgress(record){
   const previousDue=Math.max(0,cumulativeGoal-cumulativeRead);
   const previousCredit=Math.max(0,cumulativeRead-cumulativeGoal);
   cumulativeGoal+=goal;cumulativeRead+=count;
-  dates.push({day:d,entry,goal,count,previousDue,previousCredit,
+  const netGoal=Math.max(0,goal+previousDue-previousCredit);
+  const advanceUsed=Math.min(goal,previousCredit);
+  const advanceOut=Math.max(0,cumulativeRead-cumulativeGoal);
+  dates.push({day:d,entry,goal,count,previousDue,previousCredit,netGoal,advanceUsed,advanceOut,
    cumulativeGoal,cumulativeRead,balance:cumulativeRead-cumulativeGoal,
    pendingAtDay:Math.max(0,cumulativeGoal-cumulativeRead)});
  }
@@ -1226,8 +1229,7 @@ function wazifaHistoryMarkup(record){
  const countedDays=Object.values(ledger).reduce((n,e)=>n+Math.max(0,Number(e?.count||0)),0);
  const historicUnallocated=Math.max(0,Number(record?.total||0)-countedDays);
  const rows=allRows.slice(-state.historyLimit).reverse().map(r=>{
-  const {day,entry:e,count,goal,remaining,previousDue,previousCredit}=r;
-  const netGoal=Math.max(0,goal+previousDue-previousCredit);
+  const {day,entry:e,count,goal,remaining,previousDue,previousCredit,netGoal,advanceUsed,advanceOut}=r;
   const source=readingSources(e,count),green=source.tasbih,yellow=source.manual;
   const time=Math.max(0,Number(e.durationMs||0));
   const outside=goal===0&&count===0&&remaining===0&&
@@ -1238,6 +1240,10 @@ function wazifaHistoryMarkup(record){
     fulfilled?'<span class="wz-day-complete">✓ بقایا مکمل، ہدف پورا</span>':
     '<span class="wz-day-pending" role="status">● آج کا باقی ہدف پورا کریں — '+fmt(remaining)+' بقایا</span>';
   const extra=count>netGoal?'<span class="wz-day-extra">اس تاریخ میں زائد '+fmt(count-netGoal)+'</span>':"";
+  const carry='<div class="wz-history-note" style="display:flex;flex-wrap:wrap;gap:4px 12px"><span>اصل ہدف: <bdi>'+fmt(goal)+'</bdi></span>'+
+   (previousDue?'<span>پچھلا بقایا: <bdi>'+fmt(previousDue)+'</bdi></span>':"")+
+   (previousCredit?'<span>سابقہ ایڈوانس: <bdi>'+fmt(previousCredit)+'</bdi></span><span>ہدف سے منہا: <bdi>'+fmt(advanceUsed)+'</bdi></span>':"")+
+   (advanceOut?'<span>اگلے دن منتقل ایڈوانس: <bdi>'+fmt(advanceOut)+'</bdi></span>':"")+'</div>';
   const item=(label,n,klass="")=>'<div class="wz-ledger-slot"><span class="wz-ledger-label">'+label+'</span><span class="wz-ledger-item '+klass+'"><strong class="'+(n>=100000?"wz-value-xl":n>=10000?"wz-value-wide":"")+'">'+fmt(n)+'</strong></span></div>';
   return '<section class="wz-history-entry '+(fulfilled?"wz-day-ok":outside?"wz-day-idle":"wz-day-due")+
    '" dir="rtl" aria-label="'+esc(displayRecordDate(day))+' کا محفوظ ریکارڈ">'+
@@ -1256,12 +1262,12 @@ function wazifaHistoryMarkup(record){
    '<span>تسبیح <bdi dir="ltr">'+durationText(time)+'</bdi></span>'+
    (yellow?'<span>دستی '+(pace>0?'<bdi dir="ltr">'+durationText(Math.round(yellow*pace))+'</bdi> تخمینی':'وقت نامعلوم')+'</span>':"")+
    '<span>کل <bdi dir="ltr">'+durationText(time+(pace>0?Math.round(yellow*pace):0))+'</bdi></span></span>'+
-   extra+'</div></div></section>';
+   extra+'</div>'+carry+'</div></section>';
  }).join("");
  const more=allRows.length>state.historyLimit?'<button type="button" class="wz-button wz-history-more" data-wazifa-action="history-more">مزید پرانا ریکارڈ دکھائیں</button>':"";
  return (historicUnallocated?'<p class="wz-history-unallocated">پرانے مجموعی شمار میں سے '+fmt(historicUnallocated)+' کی الگ تاریخ محفوظ نہیں تھی؛ اس لیے انہیں کسی غلط دن کے ہدف میں شامل نہیں کیا گیا۔</p>':"")+
  (rows||'<div class="wz-history-empty">ابھی ریکارڈ نہیں۔</div>')+more+
- '<p class="wz-history-note">پچھلا بقایا اگلے دن جمع ہوگا؛ بعد میں پورا ہونے پر کارڈ سبز ہو جائے گا۔ دستی وقت تسبیح کی اوسط رفتار سے تخمینہ ہے۔</p>';
+ '<p class="wz-history-note">پرسنل وظیفے کا زائد شمار اگلے دنوں کے اصل ہدف سے منہا ہوتا ہے؛ بقایا اگلے دن جمع ہوتا ہے۔ پڑھی گئی تعداد اپنی اصل تاریخ پر محفوظ رہتی ہے۔ دستی وقت تخمینی ہے۔</p>';
 }
 function memberGroupDailyGoal(w,day=groupReadingDay()){
  const goals=window.duroodMemberGroupTargets?.(day);
