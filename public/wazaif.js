@@ -116,6 +116,18 @@ function targetForDay(t,day){
  }
  return t.kind==="daily"?Number(goalVersion(t,day)?.goal??t.goal??0):0;
 }
+// Only personal plans carry a signed balance across dates. Group goals never use this.
+function personalEffectiveTarget(task,day){
+ if(!task||!dayOk(task.startDate)||day<task.startDate||task.kind==="open")return 0;
+ if(pausedOn(task,day)&&!savedOn(task,day))return 0;
+ let balance=0;
+ for(let d=task.startDate,i=0;d<day&&i<3660;i++,d=addDays(d,1)){
+  if(pausedOn(task,d)&&!savedOn(task,d))continue;
+  const count=Math.max(0,Number(task.dailyLedger?.[d]?.count??(task.day===d?task.today:0))||0);
+  balance+=targetForDay(task,d)-count;
+ }
+ return Math.max(0,targetForDay(task,day)+balance);
+}
 function runningGoal(t,day){
  let sum=Math.max(0,Number(t.goal||0));
  if(t?.kind!=="fixed"||!hasContinuation(t))return sum;
@@ -158,7 +170,7 @@ function fixedPlan(task){
     (legacyContinuation(task)?task.continueStartDate:"");
  const continuationDays=firstContinuation&&today>=firstContinuation?spanDays(firstContinuation,today):0;
  const extraDays=continuationDays;
- const daily=targetForDay(task,today);
+ const daily=personalEffectiveTarget(task,today);
  const goal=hasContinuation(task)?runningGoal(task,today):fixedGoal;
  const total=Math.max(0,Number(task.total)||0);
  const todayTotal=(continuing||today<=task.endDate)&&task.day===today?
@@ -767,7 +779,7 @@ function personalCardSummary(task){
  const rows=daily?datedProgress(task):[],last=rows.at(-1);
  const goal=daily?(last?.cumulativeGoal||0):Math.max(0,Number(task.goal)||0);
  const compared=daily?(last?.cumulativeRead||0):total;
- const dayGoal=daily?targetForDay(task,today):null;
+ const dayGoal=daily?personalEffectiveTarget(task,today):null;
  const left=Math.max(0,goal-compared),percent=boardPercent(compared,goal);
  const todayLeft=personalTodayLeft(task);
  return cardPlanBoard({tiles:[
@@ -1273,11 +1285,11 @@ function groupHistoryMarkup(w){
  for(let day=today,i=0;day>=start&&i<Math.min(3660,state.historyLimit);i++,day=addDays(day,-1)){
   const goal=memberGroupDailyGoal(w,day);
   const saved=ownGroupDay(day),pending=wzSync.pending("_group_",day);
-  const count=saved,left=Math.max(0,goal-count);
+  const count=saved,left=Math.max(0,goal-count),extra=Math.max(0,count-goal);
   const cell=(label,n,klass="")=>'<div class="wz-ledger-slot"><span class="wz-ledger-label">'+label+'</span><span class="wz-ledger-item '+klass+'"><strong>'+fmt(n)+'</strong></span></div>';
-  rows.push('<section class="wz-history-entry '+(left?"wz-day-due":"wz-day-ok")+'"><div class="wz-clear-heading"><time datetime="'+esc(day)+'">'+esc(displayRecordDate(day))+'</time><span class="wz-clear-state">'+(left?"بقایا "+fmt(left):"✓ ہدف مکمل")+'</span></div><div class="wz-ledger-lines"><div class="wz-ledger-line wz-ledger-five">'+cell("ہدف",goal,"wz-ledger-goal")+cell("تسبیح",count,"wz-ledger-green")+cell("محفوظ",saved)+cell("سنک باقی",pending,"wz-ledger-yellow")+cell("باقی",left,"wz-ledger-total")+'</div></div></section>');
+  rows.push('<section class="wz-history-entry '+(left?"wz-day-due":"wz-day-ok")+'"><div class="wz-clear-heading"><time datetime="'+esc(day)+'">'+esc(displayRecordDate(day))+'</time><span class="wz-clear-state">'+(left?"بقایا "+fmt(left):"✓ ہدف مکمل")+(extra?" • اضافی "+fmt(extra):"")+'</span></div><div class="wz-ledger-lines"><div class="wz-ledger-line wz-ledger-five">'+cell("ہدف",goal,"wz-ledger-goal")+cell("تسبیح",count,"wz-ledger-green")+cell("محفوظ",saved)+cell("سنک باقی",pending,"wz-ledger-yellow")+cell("باقی",left,"wz-ledger-total")+'</div></div></section>');
  }
- return '<p class="wz-help">تاریخِ رکنیت: '+esc(displayRecordDate(start))+' • میری مجموعی تسبیح: '+fmt(Number(state.groupMember?.total||0))+(state.groupDaysReady?"":" • ریکارڈ لوڈ ہو رہا ہے")+'</p>'+rows.join("")+
+ return '<p class="wz-help">تاریخِ رکنیت: '+esc(displayRecordDate(start))+' • میری مجموعی تسبیح: '+fmt(Number(state.groupMember?.total||0))+(state.groupDaysReady?"":" • ریکارڈ لوڈ ہو رہا ہے")+'<br>ہر دن کا ہدف الگ ہے۔ اضافی تعداد مجموعی شمار میں شامل ہے، اگلے دن کا ہدف کم نہیں ہوگا۔</p>'+rows.join("")+
  (spanDays(start,today)>state.historyLimit?'<button type="button" class="wz-button" data-wazifa-action="history-more">مزید پرانا ریکارڈ</button>':"");
 }
 function groupCounterSummaryMarkup(){
@@ -1296,7 +1308,7 @@ function heroReadingState(group,w,record){
  const total=Math.max(0,Number(record.total)||0);
  const plan=!group?fixedPlan(w):null;
  const continuing=!group&&continuationActive(w,today);
- const dailyGoal=group?memberGroupDailyGoal(w,today):activeDailyGoal(w,today);
+ const dailyGoal=group?memberGroupDailyGoal(w,today):w.kind==="open"?activeDailyGoal(w,today):personalEffectiveTarget(w,today);
  const totalGoal=continuing?plan.goal:
   group?Number(window.duroodAggregateGroupTargets?.()?.yearlyGoal||0):Number(w.goal||0);
  const left=Math.max(0,totalGoal-total);
@@ -1531,8 +1543,8 @@ function refreshHeroReader(){
  // Daily percentage uses the selected day's original daily target, not the
  // carried-over outstanding balance displayed separately in the five cards.
  const selectedDay=group?groupReadingDay():state.draftDay||readingDay();
- const dailyTarget=Math.max(0,Number(group?memberGroupDailyGoal(w,selectedDay):targetForDay(w,selectedDay))||0);
- const dailyPercent=dailyTarget>0?Math.min(100,d.read*100/dailyTarget):0;
+ const dailyTarget=d.goal;
+ const dailyPercent=dailyTarget>0?Math.min(100,d.read*100/dailyTarget):(!group&&w.kind!=="open"?100:0);
  set("wz-daily-progress-label",dailyPercent.toFixed(2)+"%");
  set("wz-daily-progress-detail",fmt(d.read)+" / "+fmt(dailyTarget));
  const dayBar=root.querySelector("#wz-daily-progress-bar");if(dayBar)dayBar.value=dailyPercent;
