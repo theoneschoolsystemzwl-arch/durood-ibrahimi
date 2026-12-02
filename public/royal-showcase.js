@@ -1,0 +1,101 @@
+/* Royal achievement showcase: read-only milestones from existing member records.
+ * No wallet balances, inventory or purchases are simulated. */
+(function(){
+"use strict";
+const T=(en,ur)=>tr(en,ur);
+const steps=[100,1000,10000,100000,1000000,10000000];
+const names=[["Pearl","موتی"],["Bronze","کانسی"],["Silver","چاندی"],["Gold","سونا"],["Diamond","ہیرا"],["Legacy","خصوصی اعزاز"]];
+const colors=["#dae8ed","#cd906a","#c1d2df","#e8c76c","#a9dfff","#e5b2ff"];
+let dialog=null, selectedUid=null, viewerUid=null, tab="showcase";
+function allowed(uid){
+ const me=currentUser();
+ if(!me?.uid)return null;
+ const p=visibleMembers().find(x=>x.uid===uid&&!x.disabled&&!x.deleted);
+ return p&&(p.uid===me.uid||me.isOwner||p.gender&&p.gender===me.gender)?p:null;
+}
+function total(p){const n=Number(p.added);return Number.isSafeInteger(n)&&n>=0?n:null;}
+function node(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
+function button(label,fn,cls){const b=node("button",label,cls||"royal-button");b.type="button";b.addEventListener("click",fn);return b;}
+function badgeIndex(n){return n===null?-1:steps.filter(x=>n>=x).length-1;}
+function render(){
+ const p=allowed(selectedUid);if(!p||currentUser()?.uid!==viewerUid){close();return;}
+ const n=total(p),level=badgeIndex(n);
+ dialog.replaceChildren();
+ const header=node("header",undefined,"royal-header");
+ header.append(node("h2",T("Achievement Profile","اچیومنٹ پروفائل")),button("×",close,"royal-close"));dialog.append(header);
+ const hero=node("div",undefined,"royal-hero");
+ const portrait=node("div",undefined,"royal-portrait");
+ if(level>=0){portrait.style.borderColor=colors[level];portrait.style.boxShadow="0 0 14px "+colors[level]+"55";}
+ const photo=liveMemberPhotos.get(p.uid)||p.photo;
+ if(typeof photo==="string"&&/^(data:image\/(jpeg|png|webp);base64,|https:\/\/)/i.test(photo)){const img=node("img");img.src=photo;img.alt="";portrait.append(img);}
+ else portrait.append(node("span",memberName(p).trim().slice(0,2)));
+ hero.append(portrait,node("strong",memberName(p)),node("span",memberIdentityText(p.id),"royal-muted"));
+ if(level>=0)hero.append(node("span","✦ "+T(...names[level]),"royal-grade"));
+ dialog.append(hero);
+ const nav=node("div",undefined,"royal-nav");
+ for(const [key,en,ur] of [["showcase","Showcase","نمائش"],["records","Achievements","کامیابیاں"],["collection","Collection","کلیکشن"]]){
+ const b=button(T(en,ur),()=>{tab=key;render();});b.setAttribute("aria-pressed",String(tab===key));nav.append(b);}
+ dialog.append(nav);
+ const body=node("section",undefined,"royal-body");dialog.append(body);
+ if(tab==="collection"){
+ body.append(node("h3",T("Purchased & unlocked items","خریدے اور حاصل کیے گئے آئٹمز")),node("p",T("The secure item inventory and shop are not connected yet. No purchased items can be displayed.","محفوظ آئٹم کلیکشن اور شاپ ابھی منسلک نہیں ہیں۔ خریدے گئے آئٹمز ابھی نہیں دکھائے جا سکتے۔"),"royal-muted"));
+ }else if(n===null){body.append(node("p",T("Member total is not available.","ممبر کا مجموعی شمار دستیاب نہیں۔")));}
+ else{
+ body.append(node("p",T("Recorded lifetime Durood","ریکارڈ شدہ مجموعی درود"),"royal-muted"),node("strong",n.toLocaleString("en-US"),"royal-number"));
+ const grid=node("div",undefined,"royal-grid");
+ for(let i=0;i<steps.length;i++){if(tab==="showcase"&&n<steps[i])continue;const tile=node("div",undefined,"royal-tile");
+ tile.append(node("span",n>=steps[i]?"✦":"🔒","royal-icon"),node("strong",T(...names[i])),node("small",steps[i].toLocaleString("en-US")),node("small",n>=steps[i]?T("Unlocked milestone","مکمل سنگ میل"):T("Not yet reached","ابھی نامکمل")));if(n>=steps[i])tile.style.borderColor=colors[i];grid.append(tile);}
+ if(!grid.children.length)body.append(node("p",T("First milestone: 100 recorded Durood.","پہلا سنگ میل: 100 ریکارڈ شدہ درود۔")));
+ body.append(grid);
+ body.append(node("small",T("App milestones only; not a measure of spiritual reward. These are record-based badges, not wallet rewards.","یہ صرف ایپ کے سنگ میل ہیں، روحانی اجر کی پیمائش نہیں۔ یہ ریکارڈ پر مبنی بیجز ہیں، والٹ انعامات نہیں۔"),"royal-muted"));
+ }
+}
+function close(){if(dialog){dialog.close();dialog.remove();dialog=null;}selectedUid=null;viewerUid=null;}
+function open(uid){
+ if(!allowed(uid))return;
+ close();selectedUid=uid;viewerUid=currentUser().uid;tab="showcase";
+ dialog=node("dialog",undefined,"royal-showcase");dialog.setAttribute("aria-label",T("Achievement Profile","اچیومنٹ پروفائل"));
+ dialog.addEventListener("cancel",e=>{e.preventDefault();close();});
+ document.body.append(dialog);render();if(dialog)dialog.showModal();
+}
+function decorate(){
+ const me=currentUser();if(dialog&&(!me||me.uid!==viewerUid||!allowed(selectedUid)))close();
+ for(const a of document.querySelectorAll("#app [data-avatar-uid]")){
+ const p=allowed(a.dataset.avatarUid);if(!p)continue;
+ a.classList.add("royal-avatar");a.removeAttribute("aria-hidden");a.setAttribute("title",T("View achievement profile","اچیومنٹ پروفائل دیکھیں"));a.setAttribute("aria-label",T("View achievement profile","اچیومنٹ پروفائل دیکھیں")+" — "+memberName(p));
+ // Do not introduce a nested interactive element into existing member buttons.
+ if(!a.closest("button,a,[role=button]")){a.tabIndex=0;a.setAttribute("role","button");}
+ const i=badgeIndex(total(p));if(i>=0){a.style.outline="2px solid "+colors[i];a.style.outlineOffset="2px";}
+ }
+ const foot=document.querySelector("#app .profile-card-foot");
+ if(me&&foot&&!foot.querySelector("[data-royal-entry]")){
+ const b=button("🏆 "+T("Achievements","کامیابیاں"),()=>open(me.uid));b.dataset.royalEntry="1";foot.append(b);}
+}
+const css=node("style",`
+.royal-avatar{cursor:pointer}
+.royal-showcase{box-sizing:border-box;width:min(94vw,480px);max-height:85dvh;margin:auto;padding:16px;border:1px solid #bda15c;border-radius:18px;background:#09271c;color:#fff3d0;overflow:auto;box-shadow:0 12px 60px #0009}
+.royal-showcase::backdrop{background:#000a}
+.royal-header,.royal-nav{display:flex;align-items:center;gap:7px;justify-content:space-between}
+.royal-header h2{font-size:18px;margin:0}
+.royal-button,.royal-close{border:1px solid #bda15c;border-radius:8px;background:#173e2d;color:#fff3d0;padding:7px 9px;font:inherit;cursor:pointer}
+.royal-button[aria-pressed=true]{background:#d7b75e;color:#13251c}
+.royal-close{font-size:24px;padding:0 12px}
+.royal-hero{display:grid;justify-items:center;gap:8px;padding:16px 0}
+.royal-portrait{display:grid;place-items:center;width:96px;height:96px;overflow:hidden;border:5px double #bda15c;border-radius:50%;background:#244c3b;font-size:28px}
+.royal-portrait img{width:100%;height:100%;object-fit:cover}
+.royal-grade,.royal-icon{color:#f5d781}
+.royal-muted{color:#c0d2c8;font-size:12px}
+.royal-body{padding:12px 0;display:grid;gap:8px}
+.royal-number{font-size:24px;color:#f5d781;direction:ltr}
+.royal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.royal-tile{display:grid;justify-items:center;gap:4px;text-align:center;border:1px solid #53695c;border-radius:10px;padding:10px;background:#14382a}
+.royal-icon{font-size:22px}
+.royal-tile small{color:#c0d2c8}
+.profile-card-foot [data-royal-entry]{font-size:11px;padding:4px 7px}
+`);
+document.head.append(css);
+function handle(e){const a=e.target.closest?.("#app [data-avatar-uid]");if(!a||!allowed(a.dataset.avatarUid))return;if(e.type==="keydown"&&(e.key!=="Enter"&&e.key!==" "||a.tabIndex!==0))return;e.preventDefault();e.stopImmediatePropagation();open(a.dataset.avatarUid);}
+document.addEventListener("click",handle,true);document.addEventListener("keydown",handle,true);
+let queued=false;const observer=new MutationObserver(()=>{if(!queued){queued=true;queueMicrotask(()=>{queued=false;decorate();});}});
+observer.observe(document.querySelector("#app"),{childList:true,subtree:true});decorate();
+})();
