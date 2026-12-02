@@ -2381,7 +2381,7 @@ function settings(person) {
   for (const [code,invite] of invites) {
     if (invite.by === person.id && !invite.used && !invite.revoked && code !== starterCode && code !== legacyStarterCode) activeCode = code;
   }
-  return heading(tr("Profile & Settings", 'پروفائل اور ترتیبات')) + themePicker(person) + (person.isOwner?welcomeSettingsMarkup():'') +
+  return heading(tr("Profile & Settings", 'پروفائل اور ترتیبات')) + royalEntryMarkup() + themePicker(person) + (person.isOwner?welcomeSettingsMarkup():'') +
     (person.id === 1 ? tr("<section class=\"panel section\"><div class=\"panel-head\"><h2>Owner settings</h2>", '<section class="panel section"><div class="panel-head"><h2>مالک کی ترتیبات</h2>') +
       tr("<button class=\"button secondary\" data-action=\"nav\" data-value=\"directory\">Manage users</button></div>", '<button class="button secondary" data-action="nav" data-value="directory">صارفین کا انتظام</button></div>') +
       ur(tr("Select a member to suspend, restore or delete their account.", 'ممبر منتخب کر کے اس کا اکاؤنٹ بند، بحال یا حذف کریں۔'),'p','muted') + '</section><div class="section"></div>' : '') +
@@ -2408,7 +2408,7 @@ function settings(person) {
     feedback('invite-feedback') + '</section>';
 }
 
-function royalEntryMarkup(){return '<button type="button" class="royal-button" data-royal-entry>🏆 '+tr("My Achievements","میری اچیومنٹس")+'</button>';}
+function royalEntryMarkup(){return '<button type="button" class="royal-button royal-profile-entry" data-royal-entry>🏆 '+tr("My Achievements","میری اچیومنٹس")+'</button>';}
 
 function profileCard(person) {
   const role = person.id === 1 ? tr("Owner", 'مالک') : tr("Member", 'رکن');
@@ -2426,7 +2426,7 @@ function profileCard(person) {
     tr("<div class=\"profile-card-foot\"><span class=\"profile-logout-controls\"><button class=\"button secondary logout\" data-action=\"logout\">Log out</button>", '<div class="profile-card-foot"><span class="profile-logout-controls"><button class="button secondary logout" data-action="logout">لاگ آؤٹ</button>') + pendingBellMarkup() + '</span>' +
     sectionSwitch(person) + '<span class="pill account-id">' + displayId(person.id) + '<span aria-hidden="true">·</span>' + role +
     '<span aria-hidden="true">·</span>' + tr('Level','لیول') + ' <bdi data-profile-member-level>' + formatNumber(memberLevel(person)) + '</bdi>' +
-    '</span>' + royalEntryMarkup() + '</div></section></header>';
+    '</span></div></section></header>';
 }
 
 let dashboardGroupSettings=null,dashboardGroupStats=null,dashboardGroupYear=null,dashboardGroupDays=null;
@@ -5370,7 +5370,7 @@ function womenSectionCard(person) {
     '<small class="muted direct-invites">' + tr('Members (including founder): ', 'بانی سمیت گروپ کے ارکان: ') +
     '<bdi data-profile-member-count>'+(founder?formatNumber(groupMemberCount(founder)):"—")+'</bdi></small>'+
     '<small class="muted">'+tr("Level ","لیول ")+'<bdi data-profile-member-level>'+(founder?formatNumber(memberLevel(founder)):"—")+'</bdi></small></div></div>' +
-    '<div class="profile-card-foot">' + pendingBellMarkup() + sectionSwitch(person) + (founder?'<span class="pill account-id">'+displayId(founder.id)+'</span>':'') + royalEntryMarkup() + '</div></section></header>';
+    '<div class="profile-card-foot">' + pendingBellMarkup() + sectionSwitch(person) + (founder?'<span class="pill account-id">'+displayId(founder.id)+'</span>':'') + '</div></section></header>';
 }
 
 function changeLanguage(value) {
@@ -7573,6 +7573,6 @@ ui.addEventListener("submit",event=>{
   window.addEventListener('pagehide',()=>stop());
 })();
 </script>
-<script src="./royal-showcase.js?v=20261203-v7"></script>
+<script src="./royal-showcase.js?v=20261203-v8"></script>
 </body>
 </html>
