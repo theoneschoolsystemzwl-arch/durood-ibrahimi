@@ -31,7 +31,7 @@ function render(){
  else portrait.append(node("span",memberName(p).trim().slice(0,2)));
  hero.append(portrait,node("strong",memberName(p)),node("span",memberIdentityText(p.id),"royal-muted"));
  if(level>=0)hero.append(node("span","✦ "+T(...names[level]),"royal-grade"));
- dialog.append(hero);
+ dialog.append(hero);void paintEquipped(p.uid,portrait);
  const nav=node("div",undefined,"royal-nav"); nav.style.flexWrap="wrap";
  for(const [key,en,ur] of [["showcase","Showcase","نمائش"],["records","Achievements","کامیابیاں"],["collection","Collection","کلیکشن"],...(p.uid===currentUser()?.uid?[["wallet","Wallet","والٹ"],["shop","Shop","شاپ"],["selling","Selling","فروخت"],["dressing","Profile Settings","پروفائل سیٹنگ"],["ranking","Ranking","رینکنگ"],["history","History","ہسٹری"]]:[])]){
  const b=button(T(en,ur),()=>{tab=key;render();});b.setAttribute("aria-pressed",String(tab===key));nav.append(b);}
@@ -41,7 +41,7 @@ function render(){
  if(tab==="records"&&p.uid===currentUser()?.uid){void showMissions(body,p);return;}
  if(["shop","selling","dressing","ranking","history"].includes(tab)){void showHub(body,p);return;}
  if(tab==="collection"){
- body.append(node("h3",T("Purchased & unlocked items","خریدے اور حاصل کیے گئے آئٹمز")),node("p",T("The secure item inventory and shop are not connected yet. No purchased items can be displayed.","محفوظ آئٹم کلیکشن اور شاپ ابھی منسلک نہیں ہیں۔ خریدے گئے آئٹمز ابھی نہیں دکھائے جا سکتے۔"),"royal-muted"));
+ void showItems(body,p,"collection");
  }else if(n===null){body.append(node("p",T("Member total is not available.","ممبر کا مجموعی شمار دستیاب نہیں۔")));}
  else{
  body.append(node("p",T("Recorded lifetime Durood","ریکارڈ شدہ مجموعی درود"),"royal-muted"),node("strong",n.toLocaleString("en-US"),"royal-number"));
@@ -54,7 +54,7 @@ function render(){
  }
 }
 async function showMissions(body,p){
- const cat=await import("./royal-catalog.js?v=1");if(!body.isConnected)return;
+ const cat=await import("./royal-catalog.js?v=2");if(!body.isConnected)return;
  body.append(node("h3",T("Achievement Missions","اچیومنٹ مشنز")),node("small",T("100 initial missions · 10,000,000 reserved numbered instances","100 ابتدائی مشنز · ایک کروڑ نمبر شدہ مشنز کی گنجائش"),"royal-muted"));
  const sel=node("select");sel.className="royal-button";const all=[...new Set(cat.MISSIONS.map(m=>m.category))];for(const k of all){const opt=node("option",k);opt.value=k;sel.append(opt);}sel.value="Daily";body.append(sel);
  const list=node("div",undefined,"royal-missions");body.append(list);
@@ -69,19 +69,44 @@ async function showMissions(body,p){
  body.append(node("small",T("Only six lifetime rewards have claim rules. Other rewards are proposed, not yet payable.","صرف چھ مجموعی انعامات کے کلیم قواعد بنے ہیں۔ دیگر انعامات مجوزہ ہیں، ابھی قابل وصول نہیں۔"),"royal-muted"));
 }
 async function showHub(body,p){
- const cat=await import("./royal-catalog.js?v=1");if(!body.isConnected)return;
- if(tab==="shop"){body.append(node("h3",T("Official Shop · Catalog preview","آفیشل شاپ · نمونہ کلیکشن")));const sel=node("select");sel.className="royal-button";for(const k of [...new Set(cat.SHOP.map(x=>x.category))]){const o=node("option",k);o.value=k;sel.append(o);}const list=node("div",undefined,"royal-grid");body.append(sel,list);
- function draw(){list.replaceChildren();for(const x of cat.SHOP.filter(x=>x.category===sel.value)){const a=node("div",undefined,"royal-tile");a.append(node("span",x.icon,"royal-icon"),node("strong",x.name),node("small",x.price.toLocaleString("en-US")+" "+x.unit));const b=button(T("Purchase not enabled","خریداری ابھی بند"),()=>{});b.disabled=true;a.append(b);list.append(a);}}sel.addEventListener("change",draw);draw();return;}
- if(tab==="selling"){body.append(node("h3",T("Selling Shop","سیلنگ شاپ")),node("p",T("App buyback: 50% of original purchase price. Member listing: your own price, e.g. 70%.","ایپ کو واپسی اصل قیمت کا 50%۔ ممبر مارکیٹ اپنی قیمت، مثلاً 70%۔")),node("small",T("Trading is disabled until inventory and transaction rules are tested.","آئٹمز اور لین دین کے محفوظ قواعد مکمل ہونے تک فروخت بند ہے۔"),"royal-muted"));return;}
- if(tab==="dressing"){body.append(node("h3",T("Profile Dressing Room · Preview only","پروفائل سیٹنگ · صرف نمونہ")));const portrait=node("div",undefined,"royal-portrait");portrait.append(node("span",memberName(p).slice(0,2)));const sel=node("select");sel.className="royal-button";for(const [n,c] of [["Golden","#e3be58"],["Diamond","#bdeaff"],["Emerald","#57ce91"],["Ruby","#e15779"]]){const o=node("option",n);o.value=c;sel.append(o);}function draw(){portrait.style.borderColor=sel.value;portrait.style.boxShadow="0 0 16px "+sel.value;}sel.addEventListener("change",draw);body.append(portrait,sel,node("small",T("Preview only. Equipped items require verified ownership.","صرف نمونہ؛ آئٹم لگانے کے لیے تصدیق شدہ ملکیت ضروری ہے۔"),"royal-muted"));draw();return;}
+ const cat=await import("./royal-catalog.js?v=2");if(!body.isConnected)return;
+ if(["shop","selling","dressing"].includes(tab)){await showItems(body,p,tab);return;}
  if(tab==="ranking"){body.append(node("h3",T("Ranking","رینکنگ")),node("p",T("Hourly, daily, weekly, monthly and annual ranking rewards require verified period snapshots.","گھنٹہ وار، روزانہ، ہفتہ وار، ماہانہ اور سالانہ رینکنگ انعامات کے لیے تصدیق شدہ مدت کا ریکارڈ ضروری ہے۔")));return;}
  body.append(node("h3",T("Reward History","انعامات کی ہسٹری")),node("p",T("Full transaction history is not connected yet.","مکمل لین دین کی ہسٹری ابھی منسلک نہیں ہے۔")));
+}
+const equipCache=new Map();let cacheViewer=null;
+function paintItem(el,item){if(!el.isConnected)return;el.querySelector(".royal-equipped-icon")?.remove();if(!item){if(el.dataset.royalEquipped){delete el.dataset.royalEquipped;el.style.removeProperty("box-shadow");}return;}
+ el.dataset.royalEquipped=String(item.id);el.style.boxShadow="0 0 0 3px "+({WD:"#bdeaff",GS:"#eac338",RR:"#e3385b"}[item.unit])+",0 0 12px #e7c76c";const mark=node("span",item.icon,"royal-equipped-icon");mark.title=item.name;el.append(mark);}
+async function paintEquipped(uid,el){const me=currentUser()?.uid;if(!me)return;if(cacheViewer!==me){equipCache.clear();cacheViewer=me;}try{let c=equipCache.get(uid);if(!c||Date.now()-c.at>120000){if(equipCache.size>=100&&!equipCache.has(uid))return;const api=await import("./royal-wallet.js?v=3");if(cacheViewer!==me)return;c={at:Date.now(),promise:api.readEquipped(uid)};equipCache.set(uid,c);}const item=await c.promise;if(cacheViewer===me&&currentUser()?.uid===me)paintItem(el,item);}catch{}}
+async function showItems(body,p,mode){
+ const status=node("p",T("Loading…","لوڈ ہو رہا ہے…"),"royal-muted");body.append(status);
+ const self=p.uid===currentUser()?.uid;
+ if(mode!=="collection"&&!self)return;
+ try{
+ const api=await import("./royal-wallet.js?v=3"),cat=await import("./royal-catalog.js?v=2");
+ const [items,wallet,equipped]=await Promise.all([api.readCollection(p.uid),mode==="shop"?api.readWallet(p.uid):Promise.resolve(null),api.readEquipped(p.uid)]);if(!body.isConnected)return;
+ body.replaceChildren();body.append(node("h3",({shop:T("Official Shop","آفیشل شاپ"),selling:T("Selling Shop","فروخت"),dressing:T("Profile Dressing Room","پروفائل سیٹنگ"),collection:T("My Collection","کلیکشن")})[mode]));
+ const owned=new Set(items.map(x=>x.id));const list=node("div",undefined,"royal-grid");let selected="";
+ if(mode==="shop"){const sel=node("select");sel.className="royal-button";for(const k of [...new Set(cat.SHOP.map(x=>x.category))]){const o=node("option",k);o.value=k;sel.append(o);}selected=sel.value;sel.addEventListener("change",()=>{selected=sel.value;draw();});body.append(sel);if(!wallet)body.append(button(T("Activate wallet first","پہلے والٹ فعال کریں"),()=>{tab="wallet";render();}));}
+ if(mode==="selling")body.append(node("small",T("Official buyback: 50% of original price. Member-to-member sales are not enabled yet.","آفیشل شاپ کو اصل قیمت کا 50% واپس ملے گا۔ ممبر مارکیٹ کی خرید و فروخت ابھی فعال نہیں۔"),"royal-muted"));
+ if(mode==="dressing"){const preview=node("div",undefined,"royal-portrait");const photo=liveMemberPhotos.get(p.uid)||p.photo;if(typeof photo==="string"&&/^(data:image\/(jpeg|png|webp);base64,|https:\/\/)/i.test(photo)){const img=node("img");img.src=photo;img.alt="";preview.append(img);}else preview.append(node("span",memberName(p).slice(0,2)));body.append(preview);paintItem(preview,equipped);body.append(button(T("Remove decoration","سجاوٹ ہٹائیں"),async()=>{await act(()=>api.equip(p.uid,""));}));}
+ const msg=node("p","","royal-muted");body.append(msg,list);
+ async function act(fn){if(!body.isConnected||currentUser()?.uid!==p.uid)return;const buttons=[...body.querySelectorAll("button")];buttons.forEach(b=>b.disabled=true);try{await fn();equipCache.delete(p.uid);if(body.isConnected){render();decorate();}}catch(e){if(body.isConnected){msg.textContent=T("Action failed. Check balance, ownership and internet connection.","کارروائی ناکام۔ بیلنس، ملکیت اور انٹرنیٹ چیک کریں۔");buttons.forEach(b=>b.disabled=false);draw();}}}
+ function draw(){list.replaceChildren();const rows=mode==="shop"?cat.SHOP.filter(x=>x.category===selected):items;
+ for(const x of rows){const tile=node("div",undefined,"royal-tile");tile.append(node("span",x.icon,"royal-icon"),node("strong",x.name),node("small",x.price.toLocaleString("en-US")+" "+x.unit));
+ if(mode==="shop"){const b=button(owned.has(x.id)?T("Owned","ملکیت میں"):T("Buy","خریدیں"),()=>act(()=>api.tradeItem(p.uid,x.id,"buy")));b.disabled=owned.has(x.id)||!wallet||wallet[x.unit.toLowerCase()]<x.price;tile.append(b);}
+ if(mode==="selling"){const v=api.refund(x);const label=Object.entries(v).filter(([,n])=>n>0).map(([u,n])=>n.toLocaleString("en-US")+" "+u.toUpperCase()).join(" + ");const b=button(T("Sell to app: ","ایپ کو فروخت: ")+label,()=>act(()=>api.tradeItem(p.uid,x.id,"sell")));b.disabled=equipped?.id===x.id;tile.append(b);if(b.disabled)tile.append(node("small",T("Remove from profile first","پہلے پروفائل سے ہٹائیں")));}
+ if(mode==="dressing"){const b=button(equipped?.id===x.id?T("Equipped","لگا ہوا"):T("Equip","لگائیں"),()=>act(()=>api.equip(p.uid,x.id)));b.disabled=equipped?.id===x.id;tile.append(b);}
+ if(mode==="collection"&&equipped?.id===x.id)tile.append(node("small",T("Displayed on profile","پروفائل پر موجود")));list.append(tile);}
+ if(!rows.length)list.append(node("p",T("No owned items yet.","ابھی کوئی آئٹم موجود نہیں۔")));
+ }draw();
+ }catch(e){if(body.isConnected)status.textContent=T("Collection unavailable. Connect online and try again.","کلیکشن دستیاب نہیں۔ انٹرنیٹ سے منسلک ہو کر دوبارہ کوشش کریں۔");}
 }
 async function showWallet(body,uid){
  const active=()=>body.isConnected&&currentUser()?.uid===uid&&selectedUid===uid&&tab==="wallet";
  const status=node("p",T("Loading secure wallet…","محفوظ والٹ کھل رہا ہے…"),"royal-muted");body.append(status);
  try{
- const api=await import("./royal-wallet.js?v=2");if(!active())return;
+ const api=await import("./royal-wallet.js?v=3");if(!active())return;
  let [data,recorded]=await Promise.all([api.readWallet(uid),api.readRecordedTotal(uid)]);if(!active())return;
  function draw(){
  if(!active())return;body.replaceChildren();
@@ -107,7 +132,7 @@ async function showWallet(body,uid){
  function preview(){const n=Number(input.value);const ok=Number.isSafeInteger(n)&&n>0&&n<=Math.floor(data[from]/api.RATE);b.disabled=!ok;msg.textContent=Number.isSafeInteger(n)&&n>0&&n<=90000000000?((n*api.RATE).toLocaleString("en-US")+" "+from.toUpperCase()):"—";}
  input.addEventListener("input",preview);line.append(input,msg,b);body.append(line);preview();
  }
- body.append(node("small",T("Private balance. Rewards use saved counts; shop purchases are not enabled yet.","نجی بیلنس۔ انعامات محفوظ شمار پر مبنی ہیں؛ شاپ کی خریداری ابھی فعال نہیں ہے۔"),"royal-muted"));
+ body.append(node("small",T("Private balance. Rewards use saved counts; shop purchases use the official catalog.","نجی بیلنس۔ انعامات محفوظ شمار پر مبنی ہیں؛ خریداری آفیشل شاپ سے ہوگی۔"),"royal-muted"));
  }
  draw();
  }catch(e){if(active())status.textContent=T("Wallet unavailable. Connect to the internet and try again.","والٹ دستیاب نہیں۔ انٹرنیٹ سے منسلک ہو کر دوبارہ کوشش کریں۔");}
@@ -127,12 +152,12 @@ function decorate(){
  a.classList.add("royal-avatar");a.removeAttribute("aria-hidden");a.setAttribute("title",T("View achievement profile","اچیومنٹ پروفائل دیکھیں"));a.setAttribute("aria-label",T("View achievement profile","اچیومنٹ پروفائل دیکھیں")+" — "+memberName(p));
  // Do not introduce a nested interactive element into existing member buttons.
  if(!a.closest("button,a,[role=button]")){a.tabIndex=0;a.setAttribute("role","button");}
- const i=badgeIndex(total(p));if(i>=0){a.style.outline="2px solid "+colors[i];a.style.outlineOffset="2px";}
+ const i=badgeIndex(total(p));if(i>=0){a.style.outline="2px solid "+colors[i];a.style.outlineOffset="2px";} if(!a.dataset.royalRequested){a.dataset.royalRequested="1";void paintEquipped(p.uid,a);}
  }
  
 }
 const css=node("style",`
-.royal-avatar{cursor:pointer}
+.royal-avatar{cursor:pointer;position:relative}.royal-portrait{position:relative;overflow:visible!important}.royal-portrait img{border-radius:50%}.royal-equipped-icon{position:absolute;right:-5px;bottom:-5px;font-size:18px;line-height:1;background:#173e2d;color:#f7d781;border:1px solid #bda15c;border-radius:50%;padding:3px;pointer-events:none}
 .royal-missions{display:grid;gap:9px}.royal-mission{display:grid;gap:8px;border:1px solid #957a43;border-radius:10px;padding:12px;background:linear-gradient(130deg,#1a4531,#102b24)}
 .royal-mission-head{display:flex;justify-content:space-between;gap:8px}.royal-mission-head strong:last-child{color:#bdeaff;white-space:nowrap}.royal-mission progress{width:100%;height:10px;accent-color:#e6be58}.royal-mission button:disabled,.royal-tile button:disabled{opacity:.55;cursor:default}
 .royal-showcase{box-sizing:border-box;width:min(98vw,760px);max-height:94dvh;margin:auto;padding:16px;border:1px solid #bda15c;border-radius:18px;background:#09271c;color:#fff3d0;overflow:auto;box-shadow:0 12px 60px #0009}

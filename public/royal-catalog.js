@@ -907,7 +907,7 @@ export const SHOP=[
     "category": "Calligraphy",
     "icon": "✦",
     "unit": "WD",
-    "price": 5000,
+    "price": 50000,
     "tradeable": false
   },
   {

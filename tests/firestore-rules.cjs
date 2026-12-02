@@ -98,6 +98,24 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,runTrans
   await assertSucceeds(updateDoc(w,{wd:600,claimed:2}));
   await assertFails(updateDoc(w,{wd:1600,claimed:3}));
   await assertFails(updateDoc(w,{wd:0,claimed:0}));
+  // Official shop and profile: atomic payment, exact refund, no forged ownership.
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"royalWallets",newId),{wd:2000,gs:0,rr:0,claimed:2});});
+  const item=doc(newDb,"royalInventory",newId,"1"),dress=doc(newDb,"royalProfiles",newId);
+  await assertFails(setDoc(item,{owned:true,at:serverTimestamp()}));
+  await assertFails(setDoc(dress,{equipped:"1"}));
+  const purchase=(price)=>runTransaction(newDb,async tx=>{tx.update(w,{wd:price,shopItem:"1",shopAction:"buy",shopAt:serverTimestamp()});tx.set(item,{owned:true,at:serverTimestamp()});});
+  await assertFails(purchase(1999));
+  await assertSucceeds(purchase(1000));
+  await assertFails(purchase(0));
+  await assertSucceeds(setDoc(dress,{equipped:"1"}));
+  const sell=(balance)=>runTransaction(newDb,async tx=>{tx.update(w,{wd:balance,shopItem:"1",shopAction:"sell",shopAt:serverTimestamp()});tx.set(item,{owned:false,at:serverTimestamp()});});
+  await assertFails(sell(1500));
+  await assertSucceeds(setDoc(dress,{equipped:""}));
+  await assertFails(sell(2000));
+  await assertSucceeds(sell(1500));
+  await assertFails(sell(2000));
+  await assertFails(setDoc(dress,{equipped:"1"}));
+
   await env.withSecurityRulesDisabled(async ctx=>{const {deleteDoc}=require("firebase/firestore");await deleteDoc(doc(ctx.firestore(),"memberCounts",newId));});
 
   const requestDb=db=>doc(db,"memberRecoveryRequests","member2");
