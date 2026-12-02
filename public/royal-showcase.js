@@ -10,7 +10,7 @@ let dialog=null, selectedUid=null, viewerUid=null, tab="showcase";
 function allowed(uid){
  const me=currentUser();
  if(!me?.uid)return null;
- const p=visibleMembers().find(x=>x.uid===uid&&!x.disabled&&!x.deleted);
+ const p=uid===me.uid&&!me.disabled&&!me.deleted?me:visibleMembers().find(x=>x.uid===uid&&!x.disabled&&!x.deleted);
  return p&&(p.uid===me.uid||me.isOwner||p.gender&&p.gender===me.gender)?p:null;
 }
 const groupTotals=new Map();let groupViewer=null;
@@ -61,7 +61,7 @@ function render(){
  const body=node("section",undefined,"royal-body");dialog.append(body);
  if(tab==="wallet"){void showWallet(body,p.uid);return;}
  if(tab==="gifts"){void showGifts(body,p);return;}
- if(tab==="records"&&p.uid===currentUser()?.uid){void showMissions(body,p);return;}
+ if(tab==="records"&&p.uid===currentUser()?.uid){void showMissions(body,p).catch(()=>{if(body.isConnected){body.replaceChildren(node("p",T("Achievements unavailable. Connect to the internet and reopen.","اچیومنٹس دستیاب نہیں۔ انٹرنیٹ سے منسلک ہو کر دوبارہ کھولیں۔")));}});return;}
  if(["shop","selling","dressing","ranking","history"].includes(tab)){void showHub(body,p);return;}
  if(tab==="collection"){
  void showItems(body,p,"collection");
@@ -231,10 +231,10 @@ const css=node("style",`
 .royal-tile{display:grid;justify-items:center;gap:4px;text-align:center;border:1px solid #53695c;border-radius:10px;padding:10px;background:#14382a}
 .royal-icon{font-size:22px}
 .royal-tile small{color:#c0d2c8}
-.profile-card-foot [data-royal-entry]{font-size:11px;padding:4px 7px}
+.profile-card-foot [data-royal-entry]{flex:1 1 100%;min-height:34px;font-size:13px;font-weight:800;padding:5px 10px;background:#173e2d;color:#fff3d0;border:1px solid #d7b75e;border-radius:9px;box-sizing:border-box;cursor:pointer}
 `);
 document.head.append(css);
-function handle(e){const a=e.target.closest?.("#app [data-avatar-uid]");if(!a||!allowed(a.dataset.avatarUid))return;if(e.type==="keydown"&&(e.key!=="Enter"&&e.key!==" "||a.tabIndex!==0))return;e.preventDefault();e.stopImmediatePropagation();open(a.dataset.avatarUid);}
+function handle(e){const entry=e.target.closest?.("#app [data-royal-entry]");if(entry&&e.type==="click"){const me=currentUser();if(!me?.uid||!allowed(me.uid))return;e.preventDefault();e.stopImmediatePropagation();open(me.uid);return;}const a=e.target.closest?.("#app [data-avatar-uid]");if(!a||!allowed(a.dataset.avatarUid))return;if(e.type==="keydown"&&(e.key!=="Enter"&&e.key!==" "||a.tabIndex!==0))return;e.preventDefault();e.stopImmediatePropagation();open(a.dataset.avatarUid);}
 document.addEventListener("click",handle,true);document.addEventListener("keydown",handle,true);
 let queued=false;const observer=new MutationObserver(()=>{if(!queued){queued=true;queueMicrotask(()=>{queued=false;decorate();});}});
 observer.observe(document.querySelector("#app"),{childList:true,subtree:true});decorate();
