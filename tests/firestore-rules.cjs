@@ -1,7 +1,7 @@
 // Firebase Firestore emulator security tests: no cloud credentials or billing.
 const fs=require("node:fs");
 const {initializeTestEnvironment,assertSucceeds,assertFails}=require("@firebase/rules-unit-testing");
-const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,runTransaction,serverTimestamp,increment}=require("firebase/firestore");
+const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,runTransaction,serverTimestamp,increment,writeBatch}=require("firebase/firestore");
 (async()=>{
  const env=await initializeTestEnvironment({
    projectId:"demo-durood",
@@ -82,9 +82,9 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,runTrans
   await assertFails(updateDoc(w,{wd:1}));
   await assertFails(getDoc(doc(ownerDb,"royalWallets",newId)));
   await assertFails(getDoc(doc(guestDb,"royalWallets",newId)));
-  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"royalWallets",newId),{wd:100000,gs:99999,rr:0});});
-  await assertFails(updateDoc(w,{wd:1,gs:100000}));
-  await assertSucceeds(updateDoc(w,{wd:0,gs:100000}));
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"royalWallets",newId),{wd:250000,gs:1,rr:0});});
+  await assertFails(updateDoc(w,{wd:1,gs:2}));
+  await assertSucceeds(updateDoc(w,{wd:0,gs:2}));
   await assertFails(updateDoc(w,{gs:1,rr:1}));
   await assertSucceeds(updateDoc(w,{gs:0,rr:1}));
   await assertFails(updateDoc(w,{rr:2}));
@@ -115,6 +115,19 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,runTrans
   await assertSucceeds(sell(1500));
   await assertFails(sell(2000));
   await assertFails(setDoc(dress,{equipped:"1"}));
+  const ow=doc(ownerDb,"royalWallets",ownerId);
+  await assertSucceeds(setDoc(ow,{wd:0,gs:0,rr:0}));
+  const gift=(db,from,to,mode,amount,delta,tag)=>{const id="giftTest"+tag.padStart(12,"0"),batch=writeBatch(db);const p={giftId:id,giftAt:serverTimestamp()};batch.set(doc(db,"royalGifts",id),{from,to,mode,unit:"wd",amount,at:serverTimestamp()});if(mode==="transfer")batch.update(doc(db,"royalWallets",from),{...p,wd:increment(-amount)});batch.update(doc(db,"royalWallets",to),{...p,wd:increment(delta)});return batch.commit();};
+  await assertFails(gift(newDb,newId,ownerId,"grant",100,100,"1"));
+  await assertFails(gift(newDb,newId,ownerId,"transfer",100,101,"2"));
+  await assertFails(gift(newDb,newId,ownerId,"transfer",1501,1501,"3"));
+  await assertSucceeds(gift(newDb,newId,ownerId,"transfer",100,100,"4"));
+  await assertFails(gift(newDb,newId,ownerId,"transfer",100,100,"4"));
+  await assertSucceeds(gift(ownerDb,ownerId,newId,"grant",10,10,"5"));
+  await assertSucceeds(setDoc(doc(ownerDb,"royalSettings","gifts"),{ownerEnabled:true,memberEnabled:false,crossGender:false}));
+  await assertFails(gift(newDb,newId,ownerId,"transfer",100,100,"6"));
+  await assertFails(setDoc(doc(newDb,"royalSettings","gifts"),{ownerEnabled:true,memberEnabled:true,crossGender:true}));
+
 
   await env.withSecurityRulesDisabled(async ctx=>{const {deleteDoc}=require("firebase/firestore");await deleteDoc(doc(ctx.firestore(),"memberCounts",newId));});
 
