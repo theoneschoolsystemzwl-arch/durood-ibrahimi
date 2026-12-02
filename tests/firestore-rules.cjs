@@ -88,6 +88,18 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,runTrans
   await assertFails(updateDoc(w,{gs:1,rr:1}));
   await assertSucceeds(updateDoc(w,{gs:0,rr:1}));
   await assertFails(updateDoc(w,{rr:2}));
+  // Rewards must match the next unclaimed milestone and saved member count.
+  await assertFails(updateDoc(w,{wd:100,claimed:1}));
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"memberCounts",newId),{total:1000});});
+  await assertFails(updateDoc(w,{wd:500,claimed:2}));
+  await assertFails(updateDoc(w,{wd:101,claimed:1}));
+  await assertSucceeds(updateDoc(w,{wd:100,claimed:1}));
+  await assertFails(updateDoc(w,{wd:200,claimed:1}));
+  await assertSucceeds(updateDoc(w,{wd:600,claimed:2}));
+  await assertFails(updateDoc(w,{wd:1600,claimed:3}));
+  await assertFails(updateDoc(w,{wd:0,claimed:0}));
+  await env.withSecurityRulesDisabled(async ctx=>{const {deleteDoc}=require("firebase/firestore");await deleteDoc(doc(ctx.firestore(),"memberCounts",newId));});
+
   const requestDb=db=>doc(db,"memberRecoveryRequests","member2");
   const pending={status:"pending",requestedAt:serverTimestamp()};
   await assertFails(setDoc(doc(guestDb,"memberRecoveryRequests","owner"),pending));

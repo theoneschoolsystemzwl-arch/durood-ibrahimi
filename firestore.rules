@@ -2,26 +2,37 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // Authenticated server-time calibration, isolated per member.
-    // Private currency wallet. Clients may initialize zero and exchange existing balances only.
-    // Minting, purchases and transfers require separate audited reward rules.
+    // Private wallet. Milestone claims are sequential and use saved memberCounts,
+    // not a client-supplied count. Recorded recitations are not proof of physical activity.
     match /royalWallets/{uid} {
       function validWallet(d) {
-        return d.keys().hasAll(['wd','gs','rr']) && d.keys().hasOnly(['wd','gs','rr']) &&
+        return d.keys().hasAll(['wd','gs','rr']) && d.keys().hasOnly(['wd','gs','rr','claimed']) &&
           d.wd is int && d.gs is int && d.rr is int &&
           d.wd >= 0 && d.gs >= 0 && d.rr >= 0 &&
-          d.wd <= 9000000000000000 && d.gs <= 9000000000000000 && d.rr <= 9000000000000000;
+          d.wd <= 9000000000000000 && d.gs <= 9000000000000000 && d.rr <= 9000000000000000 &&
+          d.get('claimed',0) is int && d.get('claimed',0) >= 0 && d.get('claimed',0) <= 6;
       }
       function exchange(a,b) {
-        return (b.rr == a.rr && b.gs > a.gs && b.gs-a.gs <= 90000000000 &&
+        return b.get('claimed',0) == a.get('claimed',0) &&
+          ((b.rr == a.rr && b.gs > a.gs && b.gs-a.gs <= 90000000000 &&
           a.wd-b.wd == (b.gs-a.gs)*100000) ||
           (b.wd == a.wd && b.rr > a.rr && b.rr-a.rr <= 90000000000 &&
-          a.gs-b.gs == (b.rr-a.rr)*100000);
+          a.gs-b.gs == (b.rr-a.rr)*100000));
+      }
+      function claim(a,b) {
+        let i=a.get('claimed',0);
+        let thresholds=[100,1000,10000,100000,1000000,10000000];
+        let rewards=[100,500,1000,5000,25000,100000];
+        return i < 6 && b.get('claimed',0) == i+1 &&
+          b.gs == a.gs && b.rr == a.rr && b.wd == a.wd + rewards[i] &&
+          exists(countPath(uid)) && get(countPath(uid)).data.total >= thresholds[i];
       }
       allow get: if self(uid) && currentMember();
       allow create: if self(uid) && currentMember() && validWallet(request.resource.data) &&
-        request.resource.data.wd == 0 && request.resource.data.gs == 0 && request.resource.data.rr == 0;
+        request.resource.data.wd == 0 && request.resource.data.gs == 0 && request.resource.data.rr == 0 &&
+        request.resource.data.get('claimed',0) == 0;
       allow update: if self(uid) && currentMember() && validWallet(request.resource.data) &&
-        validWallet(resource.data) && exchange(resource.data,request.resource.data);
+        validWallet(resource.data) && (exchange(resource.data,request.resource.data) || claim(resource.data,request.resource.data));
       allow list, delete: if false;
     }
     match /globalClock/{uid} {
