@@ -2,6 +2,28 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // Authenticated server-time calibration, isolated per member.
+    // Private currency wallet. Clients may initialize zero and exchange existing balances only.
+    // Minting, purchases and transfers require separate audited reward rules.
+    match /royalWallets/{uid} {
+      function validWallet(d) {
+        return d.keys().hasAll(['wd','gs','rr']) && d.keys().hasOnly(['wd','gs','rr']) &&
+          d.wd is int && d.gs is int && d.rr is int &&
+          d.wd >= 0 && d.gs >= 0 && d.rr >= 0 &&
+          d.wd <= 9000000000000000 && d.gs <= 9000000000000000 && d.rr <= 9000000000000000;
+      }
+      function exchange(a,b) {
+        return (b.rr == a.rr && b.gs > a.gs && b.gs-a.gs <= 90000000000 &&
+          a.wd-b.wd == (b.gs-a.gs)*100000) ||
+          (b.wd == a.wd && b.rr > a.rr && b.rr-a.rr <= 90000000000 &&
+          a.gs-b.gs == (b.rr-a.rr)*100000);
+      }
+      allow get: if self(uid) && currentMember();
+      allow create: if self(uid) && currentMember() && validWallet(request.resource.data) &&
+        request.resource.data.wd == 0 && request.resource.data.gs == 0 && request.resource.data.rr == 0;
+      allow update: if self(uid) && currentMember() && validWallet(request.resource.data) &&
+        validWallet(resource.data) && exchange(resource.data,request.resource.data);
+      allow list, delete: if false;
+    }
     match /globalClock/{uid} {
       allow get: if self(uid) && currentMember();
       allow create, update: if self(uid) && currentMember() &&

@@ -184,7 +184,7 @@ const ledgerEnv={
  selectedDayFigures:()=>({goal:100,tasbih:0,manual:100,read:100,pending:0}),
  targetForDay:()=>100,
  readingTimes:()=>({tasbih:0,manual:0,total:0,hasSpeed:false}),
- durationText:()=>"",fmt:n=>String(n),Math,Number,
+ durationText:()=>"",fmt:n=>String(n),fmtSigned:n=>String(n),Math,Number,
  updateWzSyncStatus:()=>{},
  wazifaHistoryMarkup:()=>{historyRenderCount++;return '<strong>دستی 100</strong>';},
  document:{activeElement:focusedEditButton}

@@ -46,6 +46,8 @@ jobs:
           node-version: '22'
       - name: Verify Wazifa JavaScript syntax and regression behavior
         run: |
+          node --check public/royal-showcase.js
+          node --input-type=module --check < public/royal-wallet.js
           node --check public/wazaif.js
           node --check public/wazaif-counter.js
           node --check public/wazifa-sharing.js

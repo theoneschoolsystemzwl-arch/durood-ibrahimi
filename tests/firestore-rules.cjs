@@ -75,6 +75,19 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,runTrans
   await assertSucceeds(setDoc(doc(newDb,"activeLogins",newId),{
     authTime:1700000000,sessionId:"test-device-member-two",claimedAt:serverTimestamp()
   }));
+  // Wallet starts at zero, is private, and cannot mint value via exchanges.
+  const w=doc(newDb,"royalWallets",newId);
+  await assertFails(setDoc(w,{wd:1,gs:0,rr:0}));
+  await assertSucceeds(setDoc(w,{wd:0,gs:0,rr:0}));
+  await assertFails(updateDoc(w,{wd:1}));
+  await assertFails(getDoc(doc(ownerDb,"royalWallets",newId)));
+  await assertFails(getDoc(doc(guestDb,"royalWallets",newId)));
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"royalWallets",newId),{wd:100000,gs:99999,rr:0});});
+  await assertFails(updateDoc(w,{wd:1,gs:100000}));
+  await assertSucceeds(updateDoc(w,{wd:0,gs:100000}));
+  await assertFails(updateDoc(w,{gs:1,rr:1}));
+  await assertSucceeds(updateDoc(w,{gs:0,rr:1}));
+  await assertFails(updateDoc(w,{rr:2}));
   const requestDb=db=>doc(db,"memberRecoveryRequests","member2");
   const pending={status:"pending",requestedAt:serverTimestamp()};
   await assertFails(setDoc(doc(guestDb,"memberRecoveryRequests","owner"),pending));

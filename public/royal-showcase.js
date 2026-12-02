@@ -32,11 +32,12 @@ function render(){
  hero.append(portrait,node("strong",memberName(p)),node("span",memberIdentityText(p.id),"royal-muted"));
  if(level>=0)hero.append(node("span","✦ "+T(...names[level]),"royal-grade"));
  dialog.append(hero);
- const nav=node("div",undefined,"royal-nav");
- for(const [key,en,ur] of [["showcase","Showcase","نمائش"],["records","Achievements","کامیابیاں"],["collection","Collection","کلیکشن"]]){
+ const nav=node("div",undefined,"royal-nav"); nav.style.flexWrap="wrap";
+ for(const [key,en,ur] of [["showcase","Showcase","نمائش"],["records","Achievements","کامیابیاں"],["collection","Collection","کلیکشن"],...(p.uid===currentUser()?.uid?[["wallet","Wallet","والٹ"]]:[])]){
  const b=button(T(en,ur),()=>{tab=key;render();});b.setAttribute("aria-pressed",String(tab===key));nav.append(b);}
  dialog.append(nav);
  const body=node("section",undefined,"royal-body");dialog.append(body);
+ if(tab==="wallet"){void showWallet(body,p.uid);return;}
  if(tab==="collection"){
  body.append(node("h3",T("Purchased & unlocked items","خریدے اور حاصل کیے گئے آئٹمز")),node("p",T("The secure item inventory and shop are not connected yet. No purchased items can be displayed.","محفوظ آئٹم کلیکشن اور شاپ ابھی منسلک نہیں ہیں۔ خریدے گئے آئٹمز ابھی نہیں دکھائے جا سکتے۔"),"royal-muted"));
  }else if(n===null){body.append(node("p",T("Member total is not available.","ممبر کا مجموعی شمار دستیاب نہیں۔")));}
@@ -49,6 +50,31 @@ function render(){
  body.append(grid);
  body.append(node("small",T("App milestones only; not a measure of spiritual reward. These are record-based badges, not wallet rewards.","یہ صرف ایپ کے سنگ میل ہیں، روحانی اجر کی پیمائش نہیں۔ یہ ریکارڈ پر مبنی بیجز ہیں، والٹ انعامات نہیں۔"),"royal-muted"));
  }
+}
+async function showWallet(body,uid){
+ const active=()=>body.isConnected&&currentUser()?.uid===uid&&selectedUid===uid&&tab==="wallet";
+ const status=node("p",T("Loading secure wallet…","محفوظ والٹ کھل رہا ہے…"),"royal-muted");body.append(status);
+ try{
+ const api=await import("./royal-wallet.js?v=1");if(!active())return;
+ let data=await api.readWallet(uid);if(!active())return;
+ function draw(){
+ if(!active())return;body.replaceChildren();
+ body.append(node("h3",T("Royal Wallet","شاہی والٹ")));
+ const grid=node("div",undefined,"royal-grid");grid.style.gridTemplateColumns="repeat(3,minmax(0,1fr))";
+ for(const c of api.CURRENCIES){const tile=node("div",undefined,"royal-tile");const icon=node("span",c.symbol,"royal-icon");icon.style.color=c.color;const value=node("strong",data?data[c.code].toLocaleString("en-US"):"—");value.style.color=c.color;tile.append(icon,value,node("small",c.name));grid.append(tile);}body.append(grid);
+ body.append(node("p","100,000 WD = 1 GS"),node("p","100,000 GS = 1 RR"),node("p","10,000,000,000 WD = 1 RR"));
+ if(!data){const b=button(T("Activate wallet","والٹ فعال کریں"),async()=>{b.disabled=true;try{data=await api.initializeWallet(uid);draw();}catch(e){b.disabled=false;msg.textContent=T("Wallet unavailable. Try again online.","والٹ دستیاب نہیں۔ آن لائن دوبارہ کوشش کریں۔");}});const msg=node("p","","royal-muted");body.append(b,msg);return;}
+ for(const [from,to] of [["wd","gs"],["gs","rr"]]){
+ const line=node("div",undefined,"royal-tile");line.append(node("strong",from.toUpperCase()+" → "+to.toUpperCase()));
+ const input=node("input");input.type="number";input.min="1";input.step="1";input.value="1";input.max=String(Math.floor(data[from]/api.RATE));input.style.cssText="max-width:100%;width:100%;color:#fff;background:#09271c;border:1px solid #bda15c;border-radius:6px;padding:6px";input.setAttribute("aria-label",T("Quantity to receive","حاصل ہونے والی تعداد"));
+ const msg=node("p","","royal-muted");const b=button(T("Exchange","تبادلہ کریں"),async()=>{const n=Number(input.value);if(!Number.isSafeInteger(n)||n<1||n>Math.floor(data[from]/api.RATE))return; b.disabled=true;try{data=await api.exchange(uid,from,n);draw();}catch(e){msg.textContent=T("Exchange failed. Reload wallet and try again.","تبادلہ ناکام۔ والٹ دوبارہ کھول کر کوشش کریں۔");b.disabled=false;}});
+ function preview(){const n=Number(input.value);const ok=Number.isSafeInteger(n)&&n>0&&n<=Math.floor(data[from]/api.RATE);b.disabled=!ok;msg.textContent=Number.isSafeInteger(n)&&n>0&&n<=90000000000?((n*api.RATE).toLocaleString("en-US")+" "+from.toUpperCase()):"—";}
+ input.addEventListener("input",preview);line.append(input,msg,b);body.append(line);preview();
+ }
+ body.append(node("small",T("Private balance. Achievement reward issuance and shop purchases are not enabled yet.","نجی بیلنس۔ اچیومنٹ انعامات اور شاپ کی خریداری ابھی فعال نہیں ہیں۔"),"royal-muted"));
+ }
+ draw();
+ }catch(e){if(active())status.textContent=T("Wallet unavailable. Connect to the internet and try again.","والٹ دستیاب نہیں۔ انٹرنیٹ سے منسلک ہو کر دوبارہ کوشش کریں۔");}
 }
 function close(){if(dialog){dialog.close();dialog.remove();dialog=null;}selectedUid=null;viewerUid=null;}
 function open(uid){
