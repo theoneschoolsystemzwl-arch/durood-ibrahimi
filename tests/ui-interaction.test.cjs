@@ -111,6 +111,7 @@ function nav(app,section){
    assert.notEqual(app.document.querySelector("#qaza-start").value,"2010-05-15");
    enter(app,"test-female",3,"member","female");
    achievementEntry(app);
+   await new Promise(resolve=>setTimeout(resolve,0));
    assert.equal(app.errors.length,0,app.errors.map(String).join("\n"));
    // Re-create the app from the original locally saved browser state.
    const state=Object.fromEntries(Object.keys(app.window.localStorage).map(key=>
@@ -127,7 +128,7 @@ function nav(app,section){
      assert.equal(restored.document.documentElement.dataset.theme,"blue",
        "Owner theme was lost after reload");
      assert.equal(restored.errors.length,0,restored.errors.map(String).join("\n"));
-   }finally{restored.dom.window.close();}
-   console.log("UI smoke test passed: 9 dashboard tabs, 3 prayer views, Qaza forms/paid taps, member isolation and owner theme reload.");
- }finally{app.dom.window.close();}
+   }finally{await new Promise(resolve=>setTimeout(resolve,0));restored.dom.window.close();}
+   console.log("UI smoke test passed: owner/male/female achievement entry, 9 dashboard tabs, 3 prayer views, Qaza forms/paid taps, member isolation and owner theme reload.");
+ }finally{await new Promise(resolve=>setTimeout(resolve,0));app.dom.window.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
