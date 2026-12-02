@@ -2617,10 +2617,12 @@ function combinedDashboardTargets(){
  if(currentUser()?.isOwner&&dashboardGroupSettings){
   for(const g of ["male","female"])if(Array.isArray(combinedGoalRows?.[g]))result[g]=combinedSideTargets(combinedGoalRows[g],day);
  }
- // The already verified same-side goal directory remains usable even when
- // the new shared document or opposite-side permissions have not synced.
- if(["male","female"].includes(side)&&!result[side]&&Array.isArray(ownerGoalRows)){
-   result[side]=combinedSideTargets(ownerGoalRows,day);
+ // Prefer the confirmed live same-side directory over the owner's older
+ // published snapshot, including newly registered members' saved goals.
+ // Keep opposite-side summaries private and preserve annual data until settings load.
+ if(["male","female"].includes(side)&&Array.isArray(ownerGoalRows)){
+   const local=combinedSideTargets(ownerGoalRows,day);
+   result[side]=dashboardGroupSettings?local:{...(result[side]||{}),dailyGoal:local.dailyGoal,today:local.today};
  }else if(["male","female"].includes(side)&&!result[side]&&Array.isArray(dashboardPartialGoalRows)&&dashboardPartialGoalRows.length){
    const known=knownDashboardTargets(dashboardPartialGoalRows,day,dashboardGroupSettings);
    result[side]={dailyGoal:null,yearlyGoal:null,...known};
