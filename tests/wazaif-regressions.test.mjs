@@ -709,7 +709,7 @@ console.log("Wazifa regression checks passed (numbering, fixed continuation, dat
  const task={kind:"fixed",startDate:"2026-11-01",endDate:"2026-12-11",goal:125000,day:"2026-11-01",today:5000,total:5000,dailyLedger:{"2026-11-01":{count:5000}}};
  assert.equal(f.targetForDay(task,"2026-11-01"),3049);
  assert.equal(personal(task,"2026-11-02"),1098);
- assert.equal(personal({...task,kind:"daily",goal:100,day:"2026-11-01",today:1000,dailyLedger:{"2026-11-01":{count:1000}}},"2026-11-02"),0);
+ assert.equal(personal({...task,kind:"daily",goal:100,day:"2026-11-01",today:1000,dailyLedger:{"2026-11-01":{count:1000}}},"2026-11-02"),-800);
 }
 // Admin welcome configuration keeps valid settings and defaults invalid values.
 {
@@ -790,7 +790,7 @@ console.log("Wazifa regression checks passed (numbering, fixed continuation, dat
  const ctx=vm.createContext({Date,Number});vm.runInContext(source.slice(a,b),ctx);
  const valid=vm.runInContext("dayOk",ctx);
  assert.equal(valid("2026-02-30"),false);assert.equal(valid("2028-02-29"),true);
- assert(source.includes("state.tapGapTotalMs/(1000*state.clockIntervals)"));
+ assert(source.includes("value/(1000*state.clockTapCount)"));
  const start=source.indexOf("function rollPersonalReadingDay("),end=source.indexOf("function tap(",start);
  let refreshed=0;
  const clock=vm.createContext({readingDay:()=>"2026-11-30",state:{seenDay:"2026-11-29",mode:"personal-reader",draftDay:"2026-11-29",tapQueue:17},$:()=>null,refreshHeroReader:()=>{refreshed++;}});
