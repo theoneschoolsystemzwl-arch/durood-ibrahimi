@@ -38,14 +38,21 @@ function click(app,selector){
  return el;
 }
 function achievementEntry(app){
- assert.equal(app.document.querySelectorAll(".profile-card [data-royal-entry]").length,1,"Expected a single visible profile achievement tab");
- click(app,".profile-card [data-royal-entry]");
+ nav(app,"overview");
+ assert.equal(app.document.querySelectorAll("[data-royal-entry]").length,0,"Achievement button must not appear on the dashboard");
+ nav(app,"settings");
+ assert(app.document.querySelector("#profile-form"),"Profile settings did not open");
+ assert.equal(app.document.querySelectorAll("#main-content [data-royal-entry]").length,1,"Expected a single achievement tab inside profile settings");
+ assert.equal(app.document.querySelectorAll(".profile-card [data-royal-entry]").length,0,"Achievement button must not appear in the main header");
+ click(app,"#main-content [data-royal-entry]");
  const dialog=app.document.querySelector("dialog.royal-showcase[open]");
  assert(dialog,"Profile achievement tab did not open");
  const active=dialog.querySelector('.royal-nav button[aria-pressed="true"]');
  assert(active && /Achievements|کامیابیاں/.test(active.textContent),"Achievement tab did not open the achievements view");
  click(app,".royal-close");
  assert(!app.document.querySelector("dialog.royal-showcase"));
+ nav(app,"overview");
+ assert(!app.document.querySelector("[data-royal-entry]"),"Achievement button must disappear when leaving Profile settings");
 }
 function submit(app,selector){
  const form=app.document.querySelector(selector);

@@ -1,4 +1,4 @@
-const RELEASE="royal-profile-tab-20261203-v2";
+const RELEASE="royal-profile-settings-20261203-v3";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}

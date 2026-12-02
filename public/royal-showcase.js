@@ -231,7 +231,7 @@ const css=node("style",`
 .royal-tile{display:grid;justify-items:center;gap:4px;text-align:center;border:1px solid #53695c;border-radius:10px;padding:10px;background:#14382a}
 .royal-icon{font-size:22px}
 .royal-tile small{color:#c0d2c8}
-.profile-card-foot [data-royal-entry]{flex:1 1 100%;min-height:34px;font-size:13px;font-weight:800;padding:5px 10px;background:#173e2d;color:#fff3d0;border:1px solid #d7b75e;border-radius:9px;box-sizing:border-box;cursor:pointer}
+#main-content .royal-profile-entry{display:block;width:100%;margin:0 0 12px;min-height:38px;font-size:13px;font-weight:800;padding:5px 10px;background:#173e2d;color:#fff3d0;border:1px solid #d7b75e;border-radius:9px;box-sizing:border-box;cursor:pointer}
 `);
 document.head.append(css);
 function handle(e){const entry=e.target.closest?.("#app [data-royal-entry]");if(entry&&e.type==="click"){const me=currentUser();if(!me?.uid||!allowed(me.uid))return;e.preventDefault();e.stopImmediatePropagation();open(me.uid);return;}const a=e.target.closest?.("#app [data-avatar-uid]");if(!a||!allowed(a.dataset.avatarUid))return;if(e.type==="keydown"&&(e.key!=="Enter"&&e.key!==" "||a.tabIndex!==0))return;e.preventDefault();e.stopImmediatePropagation();open(a.dataset.avatarUid);}
