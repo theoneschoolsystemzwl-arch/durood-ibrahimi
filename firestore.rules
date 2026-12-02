@@ -1426,6 +1426,18 @@ service cloud.firestore {
         (after.size()==before.size()+1 ? validWzPeriodAppend(d,changed) :
           validWzPeriodRevision(d,changed));
     }
+    // A legacy continuation's goal-only revision preserves all other fields.
+    function validWzFastLegacyGoal(uid) {
+      let d=request.resource.data;
+      let changed=d.diff(resource.data).affectedKeys();
+      return changed.hasAny(['continueDailyGoal','continueGoalHistory']) &&
+        changed.hasOnly(['continueDailyGoal','continueGoalHistory','updatedAt']) &&
+        self(uid) && currentMember() && d.uid==uid &&
+        d.updatedAt==request.time &&
+        resource.data.keys().hasAll(['continueStartDate','continueDailyGoal','continueBaseTotal']) &&
+        d.continueDailyGoal is int && d.continueDailyGoal>=1 && d.continueDailyGoal<=1000000000 &&
+        validWzContinuingEdit(d,changed);
+    }
     // Every allocation increments the event counter. The displayed W number
     // may reuse the lowest vacant slot; concurrent writes still serialize.
     function wzSequencePath(uid) {
@@ -1561,7 +1573,7 @@ service cloud.firestore {
         wzAllocated(uid,wazifaId,request.resource.data.wNumber) &&
         request.resource.data.total == 0 && request.resource.data.today == 0 &&
         request.resource.data.createdAt == request.time;
-      allow update: if validWzFastCount(uid) || validWzFastPeriod(uid) ||
+      allow update: if validWzFastCount(uid) || validWzFastPeriod(uid) || validWzFastLegacyGoal(uid) ||
         (validWzPrivate(uid) &&
          (validWzPrivateChange() || wzLegacySerialAssignment(uid,wazifaId)));
       allow delete: if self(uid) && currentMember();

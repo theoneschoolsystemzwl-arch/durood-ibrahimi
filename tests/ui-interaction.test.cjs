@@ -5,7 +5,7 @@ const fs=require("node:fs");
 const {JSDOM,VirtualConsole}=require("jsdom");
 // jsdom does not fetch external scripts by default. Inline only the local
 // UI helpers that the browser loads before the classic script; never use network.
-const html=fs.readFileSync("public/classic-app.html","utf8").replace(/<script src="\.\/(hijri-session|ui-locale|static-locale)\.js\?[^"]*"><\/script>/g,(_,name)=>"<script>"+fs.readFileSync("public/"+name+".js","utf8").replace(/<\/script/gi,"<\\/script")+"</script>");
+const html=fs.readFileSync("public/classic-app.html","utf8").replace(/<script src="\.\/(hijri-session|ui-locale|static-locale|app-theme)\.js\?[^"]*"><\/script>/g,(_,name)=>"<script>"+fs.readFileSync("public/"+name+".js","utf8").replace(/<\/script/gi,"<\\/script")+"</script>");
 
 function build(storage={}){
  const errors=[],virtualConsole=new VirtualConsole();
