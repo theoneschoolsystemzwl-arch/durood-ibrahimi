@@ -5,7 +5,7 @@ const fs=require("node:fs");
 const {JSDOM,VirtualConsole}=require("jsdom");
 // jsdom does not fetch external scripts by default. Inline only the local
 // UI helpers that the browser loads before the classic script; never use network.
-const html=fs.readFileSync("public/classic-app.html","utf8").replace(/<script src="\.\/(hijri-session|ui-locale|static-locale|app-theme)\.js\?[^"]*"><\/script>/g,(_,name)=>"<script>"+fs.readFileSync("public/"+name+".js","utf8").replace(/<\/script/gi,"<\\/script")+"</script>");
+const html=fs.readFileSync("public/classic-app.html","utf8").replace(/<script src="\.\/(hijri-session|ui-locale|static-locale|app-theme|royal-showcase)\.js\?[^"]*"><\/script>/g,(_,name)=>"<script>"+fs.readFileSync("public/"+name+".js","utf8").replace(/<\/script/gi,"<\\/script")+"</script>");
 
 function build(storage={}){
  const errors=[],virtualConsole=new VirtualConsole();
@@ -17,16 +17,18 @@ function build(storage={}){
      window.scrollTo=()=>{};
      window.alert=()=>{};
      window.structuredClone=global.structuredClone;
+     window.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
+     window.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');};
      for(const [key,value] of Object.entries(storage))window.localStorage.setItem(key,value);
    }
  });
  dom.window.addEventListener("error",event=>errors.push(event.error||event.message));
  return {dom,errors,window:dom.window,document:dom.window.document};
 }
-function enter(app,uid="test-owner",num=1,role="owner"){
+function enter(app,uid="test-owner",num=1,role="owner",gender="male"){
  const name=role==="owner"?"Test Owner":"Test Member";
- const profile={uid,memberNumber:num,role,name,username:"test",gender:"male"};
- const rows=[{uid,memberNumber:num,role,name,username:"test",gender:"male",joined:new Date("2026-01-01"),disabled:false}];
+ const profile={uid,memberNumber:num,role,name,username:"test",gender};
+ const rows=[{uid,memberNumber:num,role,name,username:"test",gender,joined:new Date("2026-01-01"),disabled:false}];
  app.window.duroodClassicBridge.enter(profile,rows,{memberCounts:{}});
 }
 function click(app,selector){
@@ -34,6 +36,16 @@ function click(app,selector){
  assert(el,`Button not found: ${selector}`);
  el.dispatchEvent(new app.window.MouseEvent("click",{bubbles:true,cancelable:true}));
  return el;
+}
+function achievementEntry(app){
+ assert.equal(app.document.querySelectorAll(".profile-card [data-royal-entry]").length,1,"Expected a single visible profile achievement tab");
+ click(app,".profile-card [data-royal-entry]");
+ const dialog=app.document.querySelector("dialog.royal-showcase[open]");
+ assert(dialog,"Profile achievement tab did not open");
+ const active=dialog.querySelector('.royal-nav button[aria-pressed="true"]');
+ assert(active && /Achievements|کامیابیاں/.test(active.textContent),"Achievement tab did not open the achievements view");
+ click(app,".royal-close");
+ assert(!app.document.querySelector("dialog.royal-showcase"));
 }
 function submit(app,selector){
  const form=app.document.querySelector(selector);
@@ -49,6 +61,7 @@ function nav(app,section){
  const app=build();
  try {
    enter(app);
+   achievementEntry(app);
    for(const tab of ["overview","tasbih","namaz","tree","settings","ranking","messages","directory","groups"]){
      nav(app,tab);
    }
@@ -92,9 +105,12 @@ function nav(app,section){
 
    // Same browser, different member: no Owner date should leak.
    enter(app,"test-member",2,"member");
+   achievementEntry(app);
    nav(app,"namaz");
    click(app,'button[data-action="prayer-view"][data-value="qaza"]');
    assert.notEqual(app.document.querySelector("#qaza-start").value,"2010-05-15");
+   enter(app,"test-female",3,"member","female");
+   achievementEntry(app);
    assert.equal(app.errors.length,0,app.errors.map(String).join("\n"));
    // Re-create the app from the original locally saved browser state.
    const state=Object.fromEntries(Object.keys(app.window.localStorage).map(key=>
