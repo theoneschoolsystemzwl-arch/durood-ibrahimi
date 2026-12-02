@@ -1,7 +1,7 @@
 // Firebase Firestore emulator security tests: no cloud credentials or billing.
 const fs=require("node:fs");
 const {initializeTestEnvironment,assertSucceeds,assertFails}=require("@firebase/rules-unit-testing");
-const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,runTransaction,serverTimestamp,increment}=require("firebase/firestore");
+const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,runTransaction,serverTimestamp,increment,writeBatch}=require("firebase/firestore");
 (async()=>{
  const env=await initializeTestEnvironment({
    projectId:"demo-durood",
@@ -82,12 +82,57 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,runTrans
   await assertFails(updateDoc(w,{wd:1}));
   await assertFails(getDoc(doc(ownerDb,"royalWallets",newId)));
   await assertFails(getDoc(doc(guestDb,"royalWallets",newId)));
-  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"royalWallets",newId),{wd:100000,gs:99999,rr:0});});
-  await assertFails(updateDoc(w,{wd:1,gs:100000}));
-  await assertSucceeds(updateDoc(w,{wd:0,gs:100000}));
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"royalWallets",newId),{wd:250000,gs:1,rr:0});});
+  await assertFails(updateDoc(w,{wd:1,gs:2}));
+  await assertSucceeds(updateDoc(w,{wd:0,gs:2}));
   await assertFails(updateDoc(w,{gs:1,rr:1}));
   await assertSucceeds(updateDoc(w,{gs:0,rr:1}));
   await assertFails(updateDoc(w,{rr:2}));
+  // Rewards must use only the next unclaimed milestone and saved group Wazaif contribution.
+  await assertFails(updateDoc(w,{wd:100,claimed:1}));
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"memberCounts",newId),{total:1000});});
+  await assertFails(updateDoc(w,{wd:100,claimed:1})); // private/member count is not eligible
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"wazaifGroupStats","main","members",newId),{uid:newId,total:1000});});
+  await assertFails(updateDoc(w,{wd:500,claimed:2}));
+  await assertFails(updateDoc(w,{wd:101,claimed:1}));
+  await assertSucceeds(updateDoc(w,{wd:100,claimed:1}));
+  await assertFails(updateDoc(w,{wd:200,claimed:1}));
+  await assertSucceeds(updateDoc(w,{wd:600,claimed:2}));
+  await assertFails(updateDoc(w,{wd:1600,claimed:3}));
+  await assertFails(updateDoc(w,{wd:0,claimed:0}));
+  // Official shop and profile: atomic payment, exact refund, no forged ownership.
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"royalWallets",newId),{wd:2000,gs:0,rr:0,claimed:2});});
+  const item=doc(newDb,"royalInventory",newId,"items","1"),dress=doc(newDb,"royalProfiles",newId);
+  await assertFails(setDoc(item,{owned:true,at:serverTimestamp()}));
+  await assertFails(setDoc(dress,{equipped:"1"}));
+  const purchase=(price)=>runTransaction(newDb,async tx=>{tx.update(w,{wd:price,shopItem:"1",shopAction:"buy",shopAt:serverTimestamp()});tx.set(item,{owned:true,at:serverTimestamp()});});
+  await assertFails(purchase(1999));
+  await assertSucceeds(purchase(1000));
+  await assertFails(purchase(0));
+  await assertSucceeds(setDoc(dress,{equipped:"1"}));
+  const sell=(balance)=>runTransaction(newDb,async tx=>{tx.update(w,{wd:balance,shopItem:"1",shopAction:"sell",shopAt:serverTimestamp()});tx.set(item,{owned:false,at:serverTimestamp()});});
+  await assertFails(sell(1500));
+  await assertSucceeds(setDoc(dress,{equipped:""}));
+  await assertFails(sell(2000));
+  await assertSucceeds(sell(1500));
+  await assertFails(sell(2000));
+  await assertFails(setDoc(dress,{equipped:"1"}));
+  const ow=doc(ownerDb,"royalWallets",ownerId);
+  await assertSucceeds(setDoc(ow,{wd:0,gs:0,rr:0}));
+  const gift=(db,from,to,mode,amount,delta,tag)=>{const id="giftTest"+tag.padStart(12,"0"),batch=writeBatch(db);const p={giftId:id,giftAt:serverTimestamp()};batch.set(doc(db,"royalGifts",id),{from,to,mode,unit:"wd",amount,at:serverTimestamp()});if(mode==="transfer")batch.update(doc(db,"royalWallets",from),{...p,wd:increment(-amount)});batch.update(doc(db,"royalWallets",to),{...p,wd:increment(delta)});return batch.commit();};
+  await assertFails(gift(newDb,newId,ownerId,"grant",100,100,"1"));
+  await assertFails(gift(newDb,newId,ownerId,"transfer",100,101,"2"));
+  await assertFails(gift(newDb,newId,ownerId,"transfer",1501,1501,"3"));
+  await assertSucceeds(gift(newDb,newId,ownerId,"transfer",100,100,"4"));
+  await assertFails(gift(newDb,newId,ownerId,"transfer",100,100,"4"));
+  await assertSucceeds(gift(ownerDb,ownerId,newId,"grant",10,10,"5"));
+  await assertSucceeds(setDoc(doc(ownerDb,"royalSettings","gifts"),{ownerEnabled:true,memberEnabled:false,crossGender:false}));
+  await assertFails(gift(newDb,newId,ownerId,"transfer",100,100,"6"));
+  await assertFails(setDoc(doc(newDb,"royalSettings","gifts"),{ownerEnabled:true,memberEnabled:true,crossGender:true}));
+
+
+  await env.withSecurityRulesDisabled(async ctx=>{const {deleteDoc}=require("firebase/firestore");await deleteDoc(doc(ctx.firestore(),"memberCounts",newId));});
+
   const requestDb=db=>doc(db,"memberRecoveryRequests","member2");
   const pending={status:"pending",requestedAt:serverTimestamp()};
   await assertFails(setDoc(doc(guestDb,"memberRecoveryRequests","owner"),pending));
@@ -249,6 +294,31 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,runTrans
   await assertFails(getDoc(doc(newDb,"members","woman-uid")));
   await assertFails(getDoc(doc(femaleDb,"memberCounts",newId)));
   await assertFails(getDoc(doc(femaleDb,"genderStats","male")));
+  // Same achievement milestones for women; no cross-gender reading of group member totals, photos or wallets.
+  const fw=doc(femaleDb,"royalWallets","woman-uid");
+  await assertSucceeds(setDoc(fw,{wd:0,gs:0,rr:0,claimed:0}));
+  await assertFails(updateDoc(fw,{wd:100,claimed:1}));
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const db=ctx.firestore();
+    await setDoc(doc(db,"wazaifGroupStats","main","members","woman-uid"),{uid:"woman-uid",total:100});
+    await setDoc(doc(db,"royalProfiles",newId),{equipped:"1"});
+    await setDoc(doc(db,"royalProfiles","woman-uid"),{equipped:"2"});
+  });
+  await assertSucceeds(updateDoc(fw,{wd:100,claimed:1}));
+  await assertFails(getDoc(doc(femaleDb,"wazaifGroupStats","main","members",newId)));
+  await assertFails(getDoc(doc(newDb,"wazaifGroupStats","main","members","woman-uid")));
+  await assertFails(getDoc(doc(femaleDb,"memberPhotos",ownerId)));
+  await assertFails(getDoc(doc(femaleDb,"royalWallets",newId)));
+  await assertFails(getDocs(query(collection(femaleDb,"royalInventory",newId,"items"),limit(100))));
+  await assertFails(getDoc(doc(femaleDb,"royalProfiles",newId)));
+  const avatarQuery=db=>query(collection(db,"royalProfiles"),where("equipped",">",""),limit(100));
+  for(const db of [femaleDb,newDb]){
+    const avatars=await assertSucceeds(getDocs(avatarQuery(db)));
+    if(avatars.size!==2||avatars.docs.some(d=>Object.keys(d.data()).join()!=="equipped"))throw Error("Avatar gallery leaked data or omitted a gender");
+  }
+  await assertFails(getDocs(avatarQuery(guestDb)));
+  await assertFails(getDocs(collection(femaleDb,"royalProfiles")));
+  await assertFails(setDoc(doc(femaleDb,"royalProfiles","woman-uid"),{equipped:"",name:"Private"}));
   await assertFails(getDoc(doc(femaleDb,"genderMembers","male")));
   console.log("GENDER_TEST_STEP_1");
   await assertSucceeds(getDoc(doc(newDb,"genderStats","male")));

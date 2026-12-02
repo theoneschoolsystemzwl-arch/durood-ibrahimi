@@ -2,26 +2,145 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // Authenticated server-time calibration, isolated per member.
-    // Private currency wallet. Clients may initialize zero and exchange existing balances only.
-    // Minting, purchases and transfers require separate audited reward rules.
+    // Private wallet. Milestone claims are sequential and use group-only wazaif totals,
+    // not a client-supplied count. Recorded recitations are not proof of physical activity.
+    // Fixed catalog economics: unit, purchase price, exact half-price refund (WD, GS, RR).
+    function royalPrice(item) {
+      return item is string && item.matches('^([1-9][0-9]?|100)$') ? royalPriceNumber(int(item)) : [];
+    }
+    function royalPriceNumber(i) {
+      let k=(i-1)%10;
+      return i==12?['wd',50000,25000,0,0]:
+        i>=21&&i<=30&&i!=26?(i<=22?['rr',1,0,1,0]:i==30?['rr',5,0,1,2]:['rr',2,0,0,1]):
+        [['wd',1000,500,0,0],['wd',5000,2500,0,0],['wd',10000,5000,0,0],
+         ['wd',25000,12500,0,0],['wd',50000,25000,0,0],['gs',1,125000,0,0],
+         ['gs',5,125000,2,0],['gs',25,125000,12,0],['gs',100,0,50,0],['rr',1,0,1,0]][k];
+    }
+    function royalWalletPath(uid) {return /databases/$(database)/documents/royalWallets/$(uid);}
+    function royalItemPath(uid,item) {return /databases/$(database)/documents/royalInventory/$(uid)/items/$(item);}
+    function royalProfilePath(uid) {return /databases/$(database)/documents/royalProfiles/$(uid);}
+    function royalOwned(uid,item) {return exists(royalItemPath(uid,item)) && get(royalItemPath(uid,item)).data.owned == true;}
+    function royalVisible(uid) {return currentMember() && (self(uid) || owner() || (active(uid) && matchingGender(get(memberPath(uid)).data)));}
+    match /royalInventory/{uid}/items/{item} {
+      allow get: if royalVisible(uid);
+      allow list: if royalVisible(uid) && request.query.limit != null && request.query.limit <= 100;
+      allow create, update: if self(uid) && currentMember() &&
+        royalPrice(item).size() == 5 &&
+        request.resource.data.keys().hasOnly(['owned','at']) &&
+        request.resource.data.owned is bool && request.resource.data.at == request.time &&
+        getAfter(royalWalletPath(uid)).data.get('shopAt',null) == request.time &&
+        get(royalWalletPath(uid)).data.get('shopAt',null) != request.time &&
+        getAfter(royalWalletPath(uid)).data.shopItem == item &&
+        ((request.resource.data.owned == true && !royalOwned(uid,item) &&
+          getAfter(royalWalletPath(uid)).data.shopAction == 'buy') ||
+         (request.resource.data.owned == false && royalOwned(uid,item) &&
+          getAfter(royalWalletPath(uid)).data.shopAction == 'sell'));
+      allow delete: if false;
+    }
+    match /royalProfiles/{uid} {
+      // This projection contains only a catalog decoration, never a photo/name/count.
+      allow get: if royalVisible(uid);
+      allow create, update: if self(uid) && currentMember() &&
+        request.resource.data.keys().hasOnly(['equipped']) &&
+        request.resource.data.equipped is string &&
+        (request.resource.data.equipped == '' ||
+         (royalPrice(request.resource.data.equipped).size() == 5 &&
+          existsAfter(royalItemPath(uid,request.resource.data.equipped)) &&
+          getAfter(royalItemPath(uid,request.resource.data.equipped)).data.owned == true));
+      allow list: if currentMember() && request.query.limit != null && request.query.limit <= 100;
+      allow delete: if false;
+    }
+    function royalGiftPath(id) {return /databases/$(database)/documents/royalGifts/$(id);}
+    function royalGiftSettingsPath() {return /databases/$(database)/documents/royalSettings/gifts;}
+    function royalGiftEnabled(g) {
+      let s=exists(royalGiftSettingsPath())?get(royalGiftSettingsPath()).data:{};
+      return g.mode=='grant' ? owner() && s.get('ownerEnabled',true) :
+        s.get('memberEnabled',true) && (owner() || s.get('crossGender',false) || genderOf(get(memberPath(g.to)).data)==myGender());
+    }
+    match /royalSettings/gifts {
+      allow get: if currentMember();
+      allow create, update: if owner() && request.resource.data.keys().hasAll(['ownerEnabled','memberEnabled','crossGender']) &&
+        request.resource.data.keys().hasOnly(['ownerEnabled','memberEnabled','crossGender']) &&
+        request.resource.data.ownerEnabled is bool && request.resource.data.memberEnabled is bool && request.resource.data.crossGender is bool;
+      allow list, delete: if false;
+    }
+    match /royalGifts/{id} {
+      allow get, list: if currentMember() && (resource.data.from==request.auth.uid || resource.data.to==request.auth.uid);
+      allow create: if currentMember() && id.matches('^[A-Za-z0-9]{20}$') &&
+        request.resource.data.keys().hasAll(['from','to','unit','amount','mode','at']) &&
+        request.resource.data.keys().hasOnly(['from','to','unit','amount','mode','at']) &&
+        request.resource.data.from==request.auth.uid &&
+        request.resource.data.to is string && request.resource.data.to!=request.auth.uid &&
+        request.resource.data.unit in ['wd','gs','rr'] &&
+        request.resource.data.amount is int && request.resource.data.amount>0 && request.resource.data.amount<=1000000000 &&
+        request.resource.data.mode in ['transfer','grant'] && request.resource.data.at==request.time &&
+        active(request.resource.data.to) && royalGiftEnabled(request.resource.data) &&
+        getAfter(royalWalletPath(request.resource.data.to)).data.get('giftId','')==id &&
+        getAfter(royalWalletPath(request.resource.data.to)).data.get('giftAt',null)==request.time &&
+        (request.resource.data.mode=='grant' ||
+          (getAfter(royalWalletPath(request.auth.uid)).data.get('giftId','')==id &&
+           getAfter(royalWalletPath(request.auth.uid)).data.get('giftAt',null)==request.time));
+      allow update, delete: if false;
+    }
     match /royalWallets/{uid} {
       function validWallet(d) {
-        return d.keys().hasAll(['wd','gs','rr']) && d.keys().hasOnly(['wd','gs','rr']) &&
+        return d.keys().hasAll(['wd','gs','rr']) && d.keys().hasOnly(['wd','gs','rr','claimed','shopItem','shopAction','shopAt','giftId','giftAt']) &&
           d.wd is int && d.gs is int && d.rr is int &&
           d.wd >= 0 && d.gs >= 0 && d.rr >= 0 &&
-          d.wd <= 9000000000000000 && d.gs <= 9000000000000000 && d.rr <= 9000000000000000;
+          d.wd <= 9000000000000000 && d.gs <= 9000000000000000 && d.rr <= 9000000000000000 &&
+          d.get('claimed',0) is int && d.get('claimed',0) >= 0 && d.get('claimed',0) <= 6;
       }
       function exchange(a,b) {
-        return (b.rr == a.rr && b.gs > a.gs && b.gs-a.gs <= 90000000000 &&
-          a.wd-b.wd == (b.gs-a.gs)*100000) ||
+        return b.diff(a).affectedKeys().hasOnly(['wd','gs','rr','claimed']) && b.get('claimed',0) == a.get('claimed',0) &&
+          ((b.rr == a.rr && b.gs > a.gs && b.gs-a.gs <= 90000000000 &&
+          a.wd-b.wd == (b.gs-a.gs)*250000) ||
           (b.wd == a.wd && b.rr > a.rr && b.rr-a.rr <= 90000000000 &&
-          a.gs-b.gs == (b.rr-a.rr)*100000);
+          a.gs-b.gs == (b.rr-a.rr)*2));
+      }
+      function claim(a,b) {
+        let i=a.get('claimed',0);
+        let thresholds=[100,1000,10000,100000,1000000,10000000];
+        let rewards=[100,500,1000,5000,25000,100000];
+        return b.diff(a).affectedKeys().hasOnly(['wd','claimed']) && i < 6 && b.get('claimed',0) == i+1 &&
+          b.gs == a.gs && b.rr == a.rr && b.wd == a.wd + rewards[i] &&
+          exists(wzMemberPath(uid)) && get(wzMemberPath(uid)).data.total >= thresholds[i];
+      }
+      function shop(a,b) {
+        let item=b.get('shopItem','');
+        let p=royalPrice(item);
+        let action=b.get('shopAction','');
+        return p.size()==5 && b.get('shopAt',null)==request.time &&
+          b.diff(a).affectedKeys().hasOnly(['wd','gs','rr','claimed','shopItem','shopAction','shopAt']) &&
+          b.get('claimed',0)==a.get('claimed',0) &&
+          getAfter(royalItemPath(uid,item)).data.at==request.time &&
+          ((action=='buy' && !royalOwned(uid,item) && getAfter(royalItemPath(uid,item)).data.owned==true &&
+            b.wd==a.wd-(p[0]=='wd'?p[1]:0) && b.gs==a.gs-(p[0]=='gs'?p[1]:0) && b.rr==a.rr-(p[0]=='rr'?p[1]:0)) ||
+           (action=='sell' && royalOwned(uid,item) && getAfter(royalItemPath(uid,item)).data.owned==false &&
+            (!existsAfter(royalProfilePath(uid)) || getAfter(royalProfilePath(uid)).data.equipped!=item) &&
+            b.wd==a.wd+p[2] && b.gs==a.gs+p[3] && b.rr==a.rr+p[4]));
       }
       allow get: if self(uid) && currentMember();
       allow create: if self(uid) && currentMember() && validWallet(request.resource.data) &&
-        request.resource.data.wd == 0 && request.resource.data.gs == 0 && request.resource.data.rr == 0;
-      allow update: if self(uid) && currentMember() && validWallet(request.resource.data) &&
-        validWallet(resource.data) && exchange(resource.data,request.resource.data);
+        request.resource.data.wd == 0 && request.resource.data.gs == 0 && request.resource.data.rr == 0 &&
+        request.resource.data.get('claimed',0) == 0 && request.resource.data.keys().hasOnly(['wd','gs','rr','claimed']);
+      function giftDelta(a,b,g,sign) {
+        return b.diff(a).affectedKeys().hasOnly(['wd','gs','rr','giftId','giftAt']) &&
+          b.wd==a.wd+(g.unit=='wd'?sign*g.amount:0) &&
+          b.gs==a.gs+(g.unit=='gs'?sign*g.amount:0) &&
+          b.rr==a.rr+(g.unit=='rr'?sign*g.amount:0);
+      }
+      function gifting(a,b) {
+        let id=b.get('giftId','');
+        let g=getAfter(royalGiftPath(id)).data;
+        return id is string && id.matches('^[A-Za-z0-9]{20}$') &&
+          !exists(royalGiftPath(id)) && b.get('giftAt',null)==request.time &&
+          g.at==request.time && g.from==request.auth.uid &&
+          ((uid==g.to && giftDelta(a,b,g,1)) ||
+           (uid==g.from && g.mode=='transfer' && giftDelta(a,b,g,-1)));
+      }
+      allow update: if currentMember() && validWallet(request.resource.data) && validWallet(resource.data) &&
+        (request.resource.data.get('giftId','')!=resource.data.get('giftId','') ? gifting(resource.data,request.resource.data) :
+          self(uid) && (exchange(resource.data,request.resource.data) || claim(resource.data,request.resource.data) || shop(resource.data,request.resource.data)));
       allow list, delete: if false;
     }
     match /globalClock/{uid} {
@@ -927,7 +1046,8 @@ service cloud.firestore {
         getAfter(wzStatsPath()).data.updatedAt == request.time;
     }
     match /wazaifGroupStats/main/members/{uid} {
-      allow get: if owner() || (self(uid) && currentMember());
+      // Only shared group contributions, never personal Wazaif or memberCounts.
+      allow get: if royalVisible(uid);
       allow list, delete: if false;
       allow create: if validWzMember(uid,0,'',0);
       allow update: if validWzMember(uid,resource.data.total,resource.data.day,resource.data.today);
@@ -1290,6 +1410,34 @@ service cloud.firestore {
            validWzDatedCount(d,changes,amount) :
            validWzOldCount(d,changes,amount));
     }
+    // A continuation-only patch leaves all previously validated private data
+    // intact. Validate the changed list directly rather than rechecking the
+    // entire plan and ledger, which exceeds the rules expression budget.
+    function validWzFastPeriod(uid) {
+      let d=request.resource.data;
+      let changed=d.diff(resource.data).affectedKeys();
+      let before=resource.data.get('continuePeriods',[]);
+      let after=d.get('continuePeriods',[]);
+      return changed.hasAny(['continuePeriods']) &&
+        changed.hasOnly(['continuePeriods','updatedAt']) &&
+        self(uid) && currentMember() && d.uid==uid &&
+        d.updatedAt==request.time &&
+        before is list && after is list &&
+        (after.size()==before.size()+1 ? validWzPeriodAppend(d,changed) :
+          validWzPeriodRevision(d,changed));
+    }
+    // A legacy continuation's goal-only revision preserves all other fields.
+    function validWzFastLegacyGoal(uid) {
+      let d=request.resource.data;
+      let changed=d.diff(resource.data).affectedKeys();
+      return changed.hasAny(['continueDailyGoal','continueGoalHistory']) &&
+        changed.hasOnly(['continueDailyGoal','continueGoalHistory','updatedAt']) &&
+        self(uid) && currentMember() && d.uid==uid &&
+        d.updatedAt==request.time &&
+        resource.data.keys().hasAll(['continueStartDate','continueDailyGoal','continueBaseTotal']) &&
+        d.continueDailyGoal is int && d.continueDailyGoal>=1 && d.continueDailyGoal<=1000000000 &&
+        validWzContinuingEdit(d,changed);
+    }
     // Every allocation increments the event counter. The displayed W number
     // may reuse the lowest vacant slot; concurrent writes still serialize.
     function wzSequencePath(uid) {
@@ -1425,7 +1573,7 @@ service cloud.firestore {
         wzAllocated(uid,wazifaId,request.resource.data.wNumber) &&
         request.resource.data.total == 0 && request.resource.data.today == 0 &&
         request.resource.data.createdAt == request.time;
-      allow update: if validWzFastCount(uid) ||
+      allow update: if validWzFastCount(uid) || validWzFastPeriod(uid) || validWzFastLegacyGoal(uid) ||
         (validWzPrivate(uid) &&
          (validWzPrivateChange() || wzLegacySerialAssignment(uid,wazifaId)));
       allow delete: if self(uid) && currentMember();
