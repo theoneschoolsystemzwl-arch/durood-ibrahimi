@@ -33,11 +33,13 @@ function render(){
  if(level>=0)hero.append(node("span","✦ "+T(...names[level]),"royal-grade"));
  dialog.append(hero);
  const nav=node("div",undefined,"royal-nav"); nav.style.flexWrap="wrap";
- for(const [key,en,ur] of [["showcase","Showcase","نمائش"],["records","Achievements","کامیابیاں"],["collection","Collection","کلیکشن"],...(p.uid===currentUser()?.uid?[["wallet","Wallet","والٹ"]]:[])]){
+ for(const [key,en,ur] of [["showcase","Showcase","نمائش"],["records","Achievements","کامیابیاں"],["collection","Collection","کلیکشن"],...(p.uid===currentUser()?.uid?[["wallet","Wallet","والٹ"],["shop","Shop","شاپ"],["selling","Selling","فروخت"],["dressing","Profile Settings","پروفائل سیٹنگ"],["ranking","Ranking","رینکنگ"],["history","History","ہسٹری"]]:[])]){
  const b=button(T(en,ur),()=>{tab=key;render();});b.setAttribute("aria-pressed",String(tab===key));nav.append(b);}
  dialog.append(nav);
  const body=node("section",undefined,"royal-body");dialog.append(body);
  if(tab==="wallet"){void showWallet(body,p.uid);return;}
+ if(tab==="records"&&p.uid===currentUser()?.uid){void showMissions(body,p);return;}
+ if(["shop","selling","dressing","ranking","history"].includes(tab)){void showHub(body,p);return;}
  if(tab==="collection"){
  body.append(node("h3",T("Purchased & unlocked items","خریدے اور حاصل کیے گئے آئٹمز")),node("p",T("The secure item inventory and shop are not connected yet. No purchased items can be displayed.","محفوظ آئٹم کلیکشن اور شاپ ابھی منسلک نہیں ہیں۔ خریدے گئے آئٹمز ابھی نہیں دکھائے جا سکتے۔"),"royal-muted"));
  }else if(n===null){body.append(node("p",T("Member total is not available.","ممبر کا مجموعی شمار دستیاب نہیں۔")));}
@@ -50,6 +52,30 @@ function render(){
  body.append(grid);
  body.append(node("small",T("App milestones only; not a measure of spiritual reward. Claim eligible milestone rewards in your own wallet.","یہ صرف ایپ کے سنگ میل ہیں، روحانی اجر کی پیمائش نہیں۔ اہل سنگ میل کا انعام اپنے والٹ میں وصول کریں۔"),"royal-muted"));
  }
+}
+async function showMissions(body,p){
+ const cat=await import("./royal-catalog.js?v=1");if(!body.isConnected)return;
+ body.append(node("h3",T("Achievement Missions","اچیومنٹ مشنز")),node("small",T("100 initial missions · 10,000,000 reserved numbered instances","100 ابتدائی مشنز · ایک کروڑ نمبر شدہ مشنز کی گنجائش"),"royal-muted"));
+ const sel=node("select");sel.className="royal-button";const all=[...new Set(cat.MISSIONS.map(m=>m.category))];for(const k of all){const opt=node("option",k);opt.value=k;sel.append(opt);}sel.value="Daily";body.append(sel);
+ const list=node("div",undefined,"royal-missions");body.append(list);
+ function draw(){list.replaceChildren();for(const m of cat.MISSIONS.filter(x=>x.category===sel.value)){
+ const card=node("article",undefined,"royal-mission");const h=node("div",undefined,"royal-mission-head");h.append(node("strong","#"+String(m.id).padStart(3,"0")+"  "+m.title),node("strong","💎 "+m.reward.toLocaleString("en-US")));card.append(h);
+ let n=null;if(m.category==="Lifetime"&&m.id<=56)n=total(p);
+ if(m.category==="Daily"&&m.id>=11&&m.id<=14)n=dayCount(p,globalDateKey());
+ if(!Number.isSafeInteger(n)||n<0)n=null;
+ const progress=node("progress");progress.max=m.target;progress.value=n===null?0:Math.min(n,m.target);card.append(progress,node("small",n===null?T("Tracking not connected","ریکارڈ ابھی منسلک نہیں"):(Math.min(n,m.target).toLocaleString("en-US")+" / "+m.target.toLocaleString("en-US")),"royal-muted"));
+ const b=button(n!==null&&n>=m.target?T("Completed · View wallet","مکمل · والٹ دیکھیں"):T("Locked","بند"),()=>{tab="wallet";render();});b.disabled=!(m.category==="Lifetime"&&m.id<=56&&n!==null&&n>=m.target);card.append(b);list.append(card);
+ }}sel.addEventListener("change",draw);draw();
+ body.append(node("small",T("Only six lifetime rewards have claim rules. Other rewards are proposed, not yet payable.","صرف چھ مجموعی انعامات کے کلیم قواعد بنے ہیں۔ دیگر انعامات مجوزہ ہیں، ابھی قابل وصول نہیں۔"),"royal-muted"));
+}
+async function showHub(body,p){
+ const cat=await import("./royal-catalog.js?v=1");if(!body.isConnected)return;
+ if(tab==="shop"){body.append(node("h3",T("Official Shop · Catalog preview","آفیشل شاپ · نمونہ کلیکشن")));const sel=node("select");sel.className="royal-button";for(const k of [...new Set(cat.SHOP.map(x=>x.category))]){const o=node("option",k);o.value=k;sel.append(o);}const list=node("div",undefined,"royal-grid");body.append(sel,list);
+ function draw(){list.replaceChildren();for(const x of cat.SHOP.filter(x=>x.category===sel.value)){const a=node("div",undefined,"royal-tile");a.append(node("span",x.icon,"royal-icon"),node("strong",x.name),node("small",x.price.toLocaleString("en-US")+" "+x.unit));const b=button(T("Purchase not enabled","خریداری ابھی بند"),()=>{});b.disabled=true;a.append(b);list.append(a);}}sel.addEventListener("change",draw);draw();return;}
+ if(tab==="selling"){body.append(node("h3",T("Selling Shop","سیلنگ شاپ")),node("p",T("App buyback: 50% of original purchase price. Member listing: your own price, e.g. 70%.","ایپ کو واپسی اصل قیمت کا 50%۔ ممبر مارکیٹ اپنی قیمت، مثلاً 70%۔")),node("small",T("Trading is disabled until inventory and transaction rules are tested.","آئٹمز اور لین دین کے محفوظ قواعد مکمل ہونے تک فروخت بند ہے۔"),"royal-muted"));return;}
+ if(tab==="dressing"){body.append(node("h3",T("Profile Dressing Room · Preview only","پروفائل سیٹنگ · صرف نمونہ")));const portrait=node("div",undefined,"royal-portrait");portrait.append(node("span",memberName(p).slice(0,2)));const sel=node("select");sel.className="royal-button";for(const [n,c] of [["Golden","#e3be58"],["Diamond","#bdeaff"],["Emerald","#57ce91"],["Ruby","#e15779"]]){const o=node("option",n);o.value=c;sel.append(o);}function draw(){portrait.style.borderColor=sel.value;portrait.style.boxShadow="0 0 16px "+sel.value;}sel.addEventListener("change",draw);body.append(portrait,sel,node("small",T("Preview only. Equipped items require verified ownership.","صرف نمونہ؛ آئٹم لگانے کے لیے تصدیق شدہ ملکیت ضروری ہے۔"),"royal-muted"));draw();return;}
+ if(tab==="ranking"){body.append(node("h3",T("Ranking","رینکنگ")),node("p",T("Hourly, daily, weekly, monthly and annual ranking rewards require verified period snapshots.","گھنٹہ وار، روزانہ، ہفتہ وار، ماہانہ اور سالانہ رینکنگ انعامات کے لیے تصدیق شدہ مدت کا ریکارڈ ضروری ہے۔")));return;}
+ body.append(node("h3",T("Reward History","انعامات کی ہسٹری")),node("p",T("Full transaction history is not connected yet.","مکمل لین دین کی ہسٹری ابھی منسلک نہیں ہے۔")));
 }
 async function showWallet(body,uid){
  const active=()=>body.isConnected&&currentUser()?.uid===uid&&selectedUid===uid&&tab==="wallet";
@@ -89,7 +115,7 @@ async function showWallet(body,uid){
 function close(){if(dialog){dialog.close();dialog.remove();dialog=null;}selectedUid=null;viewerUid=null;}
 function open(uid){
  if(!allowed(uid))return;
- close();selectedUid=uid;viewerUid=currentUser().uid;tab="showcase";
+ close();selectedUid=uid;viewerUid=currentUser().uid;tab=uid===currentUser()?.uid?"records":"showcase";
  dialog=node("dialog",undefined,"royal-showcase");dialog.setAttribute("aria-label",T("Achievement Profile","اچیومنٹ پروفائل"));
  dialog.addEventListener("cancel",e=>{e.preventDefault();close();});
  document.body.append(dialog);render();if(dialog)dialog.showModal();
@@ -103,13 +129,13 @@ function decorate(){
  if(!a.closest("button,a,[role=button]")){a.tabIndex=0;a.setAttribute("role","button");}
  const i=badgeIndex(total(p));if(i>=0){a.style.outline="2px solid "+colors[i];a.style.outlineOffset="2px";}
  }
- const foot=document.querySelector("#app .profile-card-foot");
- if(me&&foot&&!foot.querySelector("[data-royal-entry]")){
- const b=button("🏆 "+T("Achievements","کامیابیاں"),()=>open(me.uid));b.dataset.royalEntry="1";foot.append(b);}
+ 
 }
 const css=node("style",`
 .royal-avatar{cursor:pointer}
-.royal-showcase{box-sizing:border-box;width:min(94vw,480px);max-height:85dvh;margin:auto;padding:16px;border:1px solid #bda15c;border-radius:18px;background:#09271c;color:#fff3d0;overflow:auto;box-shadow:0 12px 60px #0009}
+.royal-missions{display:grid;gap:9px}.royal-mission{display:grid;gap:8px;border:1px solid #957a43;border-radius:10px;padding:12px;background:linear-gradient(130deg,#1a4531,#102b24)}
+.royal-mission-head{display:flex;justify-content:space-between;gap:8px}.royal-mission-head strong:last-child{color:#bdeaff;white-space:nowrap}.royal-mission progress{width:100%;height:10px;accent-color:#e6be58}.royal-mission button:disabled,.royal-tile button:disabled{opacity:.55;cursor:default}
+.royal-showcase{box-sizing:border-box;width:min(98vw,760px);max-height:94dvh;margin:auto;padding:16px;border:1px solid #bda15c;border-radius:18px;background:#09271c;color:#fff3d0;overflow:auto;box-shadow:0 12px 60px #0009}
 .royal-showcase::backdrop{background:#000a}
 .royal-header,.royal-nav{display:flex;align-items:center;gap:7px;justify-content:space-between}
 .royal-header h2{font-size:18px;margin:0}
