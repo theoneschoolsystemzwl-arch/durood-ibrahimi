@@ -9,6 +9,7 @@ const state={draftDay:day,tapQueue:0,clockIntervals:0,tapGapTotalMs:0};
 const sandbox={
  state,wzSync:{pending:()=>0},Number,Math,Object,esc:x=>String(x),
  fmt:x=>Math.max(0,Number(x)||0).toLocaleString("en"),
+ fmtSigned:x=>(Number(x)||0).toLocaleString("en"),
  readingDay:()=>day,datedProgress:()=>[],
  targetForDay:()=>4000,elapsedTime:()=>0,
  durationText:ms=>String(Math.floor(ms/1000))
@@ -27,17 +28,17 @@ assert.equal(sandbox.compactTasbihClock(6259),"6.2");
 const record={day,today:3000,dailyLedger:{
  [day]:{count:3000,tasbihCount:2000,manualCount:1000,durationMs:100000,intervals:10}
 }};
-sandbox.datedProgress=()=>[{day,count:3000,previousDue:0,previousCredit:0}];
+sandbox.datedProgress=()=>[{day,count:3000,previousDue:0,previousCredit:0,netGoal:4000}];
 let d=sandbox.dailyFigures(false,{kind:"daily",goal:4000,startDate:day},record);
 assert.equal(d.goal,4000);assert.equal(d.tasbih,2000);
 assert.equal(d.manual,1000);assert.equal(d.read,3000);assert.equal(d.pending,1000);
 assert.equal((sandbox.fiveFigureMarkup(false,{goal:4000},record).match(/class="wz-five-cell /g)||[]).length,0);
 assert(!sandbox.fiveFigureMarkup(false,{goal:4000},record).includes("آج کا باقی ہدف پورا کریں"),"redundant today summary prompt is gone");
-sandbox.datedProgress=()=>[{day,count:4000,previousDue:0,previousCredit:0}];
+sandbox.datedProgress=()=>[{day,count:4000,previousDue:0,previousCredit:0,netGoal:4000}];
 record.today=4000;record.dailyLedger[day].count=4000;record.dailyLedger[day].tasbihCount=3000;
 d=sandbox.dailyFigures(false,{goal:4000},record);
 assert.equal(d.pending,0);
-sandbox.datedProgress=()=>[{day,count:3000,previousDue:2000,previousCredit:0}];
+sandbox.datedProgress=()=>[{day,count:3000,previousDue:2000,previousCredit:0,netGoal:6000}];
 record.today=3000;record.dailyLedger[day].count=3000;record.dailyLedger[day].tasbihCount=2000;
 d=sandbox.dailyFigures(false,{goal:4000},record);
 assert.equal(d.previous,2000);assert.equal(d.pending,3000);
@@ -55,7 +56,7 @@ assert(src.includes('wzSync.enqueue({taskId:state.mode'),"tap is queued in durab
 
 const todayEntry={count:587,tasbihCount:15,manualCount:572,durationMs:150000,intervals:14};
 const dayRecord={day,today:587,dailyLedger:{[day]:todayEntry}};
-sandbox.datedProgress=()=>[{day,count:587,previousDue:0,previousCredit:0}];
+sandbox.datedProgress=()=>[{day,count:587,previousDue:0,previousCredit:0,netGoal:4000}];
 const figures=sandbox.dailyFigures(false,{kind:"daily",goal:4000,startDate:day},dayRecord);
 assert.equal(figures.tasbih,15,"Tasbih for 23 November must stay distinct and green");
 assert.equal(figures.manual,572,"572 manually entered recitations should appear in yellow");
@@ -73,7 +74,7 @@ assert.equal(legacyFigures.read,587);
 assert.equal(sandbox.readingPace(dayRecord),10000,"15 recitations in 150 seconds = 10 sec/zikr");
 assert.equal(sandbox.readingTimes(dayRecord).manual,5720000);
 assert.equal(sandbox.readingPace({dailyLedger:{[day]:{count:1,tasbihCount:1,intervals:1,durationMs:10000}}}),10000);
-sandbox.datedProgress=()=>[{day,count:4000,previousDue:0,previousCredit:0}];
+sandbox.datedProgress=()=>[{day,count:4000,previousDue:0,previousCredit:0,netGoal:4000}];
 dayRecord.today=4000;
 dayRecord.dailyLedger[day].count=4000;dayRecord.dailyLedger[day].manualCount=3985;
 const complete=sandbox.fiveFigureMarkup(false,{kind:"daily",goal:4000,startDate:day},dayRecord);
@@ -83,7 +84,7 @@ assert(!complete.includes('id="wz-five-alert"'),"no redundant reminder for compl
 assert(!src.includes('id="wz-live-speed"'),"remove per-Zikr subtitle inside circular dial");
 assert(!src.includes('["#wz-live-speed",'));
 assert(src.includes("<small>SEC</small>")&&!src.includes("<small>SEC سیکنڈ</small>"),"Rate label uses SEC alone without the Urdu seconds suffix");
-assert(src.includes("state.tapGapTotalMs/(1000*state.clockIntervals)"),"speed uses completed intervals independent of pending sync counts");
+assert(src.includes("value/(1000*state.clockTapCount)"),"speed uses the elapsed session and tap count independent of pending sync counts");
 assert(src.includes('durationMs,intervals:isToday?1:0'),"each tap records an interval and sync metadata");
 assert(src.includes('syncId:op.id'),"remote retries must use idempotent receipt");
 assert(src.includes('Date.now()-state.lastTapAt>=300000'),"five-minute inactivity pauses the clock");
@@ -112,8 +113,8 @@ assert(src.includes('wz-today-due'),"green today summary is visible under lifeti
 assert(css.includes('background:linear-gradient(125deg,#075943,#004b38)!important'),"all five dated cells use green background, not black/red/yellow");
 assert(css.includes('.wz-due-number.is-pending')&&css.includes('animation:wz-due-flash'),"only overdue number flashes red");
 assert(src.includes('durood-wz-sound-level')&&!src.includes('durood-wz-vibration-level'),"sound level persists; vibration level removed");
-assert(src.includes('gain.gain.setValueAtTime(0.01+state.soundLevel*0.014'),"sound gain responds to selected level");
-assert(src.includes('durood-tap-motor-v5-strength')&&src.includes('api.pulseTasbihMotor(state.motorStrength)'),"fresh native motor and settings");
+assert(src.includes('gain.gain.linearRampToValueAtTime(0.30*state.soundLevel/20'),"sound gain responds to selected level");
+assert(src.includes('durood-tap-motor-v6-strength20')&&src.includes('api.pulseTasbihMotor(Math.ceil(state.motorStrength/2))'),"fresh native motor and settings");
 assert(!src.includes('bridge.vibrateTap')&&!src.includes('bridge.hapticClick'),"do not restore the previous motor engine");
 {
  const a=src.indexOf("function normalizeMotorStrength("),b=src.indexOf("function showTapMotorDiagnostic(",a);
@@ -122,12 +123,12 @@ assert(!src.includes('bridge.vibrateTap')&&!src.includes('bridge.hapticClick'),"
  const win={DuroodAndroid:{pulseTasbihMotor:n=>{levels.push(n);return true;}},navigator:{vibrate:()=>{fallbacks++;return true;}}};win.parent=win;
  const c={window:win,state:{motorEnabled:true,motorStrength:10}};
  vm.createContext(c);vm.runInContext(src.slice(a,b),c);
- assert.equal(c.normalizeMotorStrength(50),10);
+ assert.equal(c.normalizeMotorStrength(50),20);
  assert.equal(c.normalizeMotorStrength(-1),0);
- assert.equal(c.requestTapMotor(),"native");assert.deepEqual(levels,[10]);assert.equal(fallbacks,0);
- c.state.motorEnabled=false;assert.equal(c.requestTapMotor(),"off");assert.deepEqual(levels,[10]);
+ assert.equal(c.requestTapMotor(),"native");assert.deepEqual(levels,[5]);assert.equal(fallbacks,0);
+ c.state.motorEnabled=false;assert.equal(c.requestTapMotor(),"off");assert.deepEqual(levels,[5]);
  c.state.motorEnabled=true;c.state.motorStrength=0;assert.equal(c.requestTapMotor(),"off");
- c.state.motorStrength=4;assert.equal(c.requestTapMotor(),"native");assert.deepEqual(levels,[10,4]);
+ c.state.motorStrength=4;assert.equal(c.requestTapMotor(),"native");assert.deepEqual(levels,[5,2]);
  delete win.DuroodAndroid;assert.equal(c.requestTapMotor(),"web");assert.equal(fallbacks,1);
 }
 for(const file of ["android-online/src/app/duroodibrahimi/online/MainActivity.java","android-live/app/src/main/java/com/theoneschoolsystemzw/duroodlive/MainActivity.java"]){
@@ -174,7 +175,7 @@ const histStart=src.indexOf("function wazifaHistoryMarkup(record){"),histEnd=src
 const historySource=src.slice(histStart,histEnd);
 assert(histStart>0&&histEnd>histStart);
 assert(historySource.indexOf("wz-clear-heading")<historySource.indexOf('wz-history-row wz-history-clear'),"date heading sits outside and above the five boxes");
-assert(historySource.includes("const netGoal=Math.max(0,goal+previousDue-previousCredit)"),"daily displayed goal includes carried debts and credits");
+assert(src.includes("const netGoal=goal+previousDue-previousCredit")&&historySource.includes("netGoal"),"daily displayed goal includes carried debts and credits");
 assert(!historySource.includes('item("بقایا"'),"daily due box replaced by edit button");
 assert(historySource.includes('class="wz-ledger-slot wz-ledger-edit-slot"'),"edit occupies the fifth box");
 assert(historySource.includes("wz-ledger-label"),"all number captions sit outside their boxes");
@@ -183,6 +184,10 @@ const pstart=src.indexOf("const dayOk="),pend=src.indexOf("function fixedPlanMar
 assert(pstart>=0&&pend>pstart,"W1 date helpers should be available");
 const plans={readingDay:()=>day,fmt:x=>String(x)};vm.createContext(plans);
 vm.runInContext(src.slice(pstart,pend),plans);
+// Exercise the actual signed carry-over helper as well as the dated-row fixtures.
+const carriedTask={kind:"daily",goal:4000,startDate:"2026-11-22",dailyLedger:{"2026-11-22":{count:2000}}};
+assert.equal(plans.personalEffectiveTarget(carriedTask,day),6000);
+assert.equal(plans.personalEffectiveTarget({...carriedTask,dailyLedger:{"2026-11-22":{count:10000}}},day),-2000);
 const plan=plans.fixedPlan({kind:"fixed",goal:125000,startDate:"2026-10-01",endDate:"2026-11-10",
  continueStartDate:"2026-11-11",continueDailyGoal:500,continueBaseTotal:120000,
  total:124000,day,today:150});
@@ -194,8 +199,8 @@ assert.equal(plan.goal,131500,"13 continued daily targets are added to original 
 assert(reader.includes('s.continuing?s.plan.currentDay:elapsed'),"W1 main card shows elapsed days past the original 41");
 
 // Functional regression for carried totals, standalone headings, signed input, and triple-tap edit gate.
-const historyContext={state:{historyLimit:60},Number,Math,Object,fmt:sandbox.fmt,esc:x=>String(x),
- datedProgress:()=>[{day,entry:todayEntry,count:587,goal:4000,remaining:4413,previousDue:1000,previousCredit:0}],
+const historyContext={state:{historyLimit:60},Number,Math,Object,fmt:sandbox.fmt,fmtSigned:sandbox.fmtSigned,esc:x=>String(x),
+ datedProgress:()=>[{day,entry:todayEntry,count:587,goal:4000,remaining:4413,previousDue:1000,previousCredit:0,netGoal:5000}],
  readingPace:()=>10000,readingSources:entry=>({tasbih:entry.tasbihCount,manual:entry.manualCount}),
  durationText:()=> "00:00:00.0",hasContinuation:()=>false,displayRecordDate:()=>day,heroIcon:()=>""};
 vm.createContext(historyContext);
@@ -208,7 +213,7 @@ assert.equal((hMarkup.match(/class="wz-ledger-item /g)||[]).length,4,"four value
 assert.equal((hMarkup.match(/class="wz-ledger-edit-button"/g)||[]).length,0,"edit button has compound class, not a duplicate"); 
 assert.equal((hMarkup.match(/data-wazifa-action="history-day"/g)||[]).length,1,"only change button is editable");
 assert(!hMarkup.includes('role="button"'),"tapping the row cannot open correction");
-historyContext.datedProgress=()=>[{day,entry:todayEntry,count:587,goal:4000,remaining:1913,previousDue:0,previousCredit:1500}];
+historyContext.datedProgress=()=>[{day,entry:todayEntry,count:587,goal:4000,remaining:1913,previousDue:0,previousCredit:1500,netGoal:2500}];
 hMarkup=historyContext.wazifaHistoryMarkup(hRecord);
 assert(hMarkup.includes(">2,500</strong>"),"4000 today - 1500 previous excess = goal 2500");
 
@@ -223,7 +228,7 @@ assert(!mMarkup.includes('wz-edit-signs')&&!mMarkup.includes('name="operation"')
 assert(mMarkup.includes('name="amount"')&&mMarkup.includes('pattern="[+-]?[0-9]+"'),"one field accepts +/- input");
 assert(src.includes('raw.startsWith("-")?"remove":"add"'),"unsuffixed positive numbers add by default");
 
-const tapStart=src.indexOf("function advanceHistoryEditTap(tracker,day,now){"),tapEnd=src.indexOf("const historyEditTap=",tapStart);
+const tapStart=src.indexOf("function advanceHistoryEditTap(tracker,day,now){"),tapEnd=src.indexOf("\n}",tapStart)+2;
 const tapContext={};vm.createContext(tapContext);vm.runInContext(src.slice(tapStart,tapEnd),tapContext);
 const tracker={day:"",count:0,last:0};
 assert.equal(tapContext.advanceHistoryEditTap(tracker,day,1000),false);
@@ -246,9 +251,9 @@ assert(reader.includes('data-wazifa-action="toggle-fullscreen"'));
 assert(reader.includes('id="wz-daily-progress-bar"')&&reader.includes('id="wz-daily-progress-label"'));
 assert(!reader.includes(">روزانہ کی پیش رفت<"),"the daily progress bar must not have a visible Urdu heading");
 assert(reader.includes('progress.toFixed(2)')&&reader.includes('id="wz-hero-progress-label"'),"total percentage has two decimals");
-assert(src.includes("Math.min(10,Math.max(0,state[key]"),"sound scales to 10");
+assert(src.includes("Math.min(20,Math.max(0,state[key]"),"sound and motor levels scale to 20");
 assert(css.includes("wz-daily-progress progress")&&css.includes("flex:1"),"unlabelled daily bar stretches to fill available space");
-const dayFiguresContext={...sandbox,datedProgress:()=>[{day,goal:4000,count:3000,previousDue:2000,previousCredit:0}]};
+const dayFiguresContext={...sandbox,datedProgress:()=>[{day,goal:4000,count:3000,previousDue:2000,previousCredit:0,netGoal:6000}]};
 vm.createContext(dayFiguresContext);
 vm.runInContext(selectedMetrics,dayFiguresContext);
 const selectedFigures=dayFiguresContext.selectedDayFigures(false,{kind:"daily",goal:4000},record,day);
@@ -256,9 +261,9 @@ assert.equal(selectedFigures.goal,6000,"selected date target includes carried de
 assert.equal(selectedFigures.read,3000);
 assert.equal(selectedFigures.pending,3000);
 assert.equal(dayFiguresContext.fiveTargetProgress({goal:100,read:0}),0,"new day starts red");
-assert.equal(dayFiguresContext.fiveTargetProgress({goal:100,read:25},25),50,"local taps advance the line immediately");
-assert.equal(dayFiguresContext.fiveTargetProgress({goal:100,read:90},20),100,"completed target fills green");
-assert.equal(dayFiguresContext.fiveTargetProgress({goal:0,read:0}),0,"zero target avoids invalid division");
+assert.equal(dayFiguresContext.fiveTargetProgress({goal:100,read:50}),50,"local taps advance the line immediately");
+assert.equal(dayFiguresContext.fiveTargetProgress({goal:100,read:110}),100,"completed target fills green");
+assert.equal(dayFiguresContext.fiveTargetProgress({goal:0,read:0}),100,"zero remaining goal is complete and avoids division");
 assert(reader.includes('(group?"":fiveTargetLine(w,record))'),"line only in personal reader");
 assert(reader.indexOf('fiveTargetLine(w,record)')<reader.indexOf('fiveFigureMarkup(group,w,record)'),"line immediately above the five boxes");
 // Unified neon counting card and 100-tap ring cycle (UI only).
@@ -296,10 +301,10 @@ assert.equal((reader.match(/id="wz-daily-progress-bar"/g)||[]).length,1,
 assert(reader.indexOf('class="wz-progress-trio"')<reader.indexOf('class="wz-daily-toolbar"'),
   "all three bars stay next to one another above the controls");
 assert(reader.includes('(100-progress).toFixed(2)'),"remaining fraction complements completion");
-assert(src.includes("const dailyTarget=Math.max(0,Number(group?memberGroupDailyGoal(w,selectedDay):targetForDay(w,selectedDay))||0)"),
+assert(src.includes("const dailyTarget=group?d.goal:targetForDay(w,readingDay())"),
   "daily bar uses the date-specific target, not carried backlog");
-assert(src.includes('d.read*100/dailyTarget'),"daily percent uses actual day readings");
-assert(src.includes('set("wz-daily-progress-detail",fmt(d.read)+" / "+fmt(dailyTarget))'),
+assert(src.includes('dailyRead*100/dailyTarget'),"daily percent uses actual day readings");
+assert(src.includes('set("wz-daily-progress-detail",fmt(dailyRead)+" / "+fmtSigned(dailyTarget))'),
   "daily bar shows both the day's recitations and target");
 assert(reader.includes('class="wz-dial-ring-svg"')&&reader.includes('class="wz-dial-ring-fill"'),
   "show a browser-independent SVG progress ring on the dial");

@@ -1410,6 +1410,22 @@ service cloud.firestore {
            validWzDatedCount(d,changes,amount) :
            validWzOldCount(d,changes,amount));
     }
+    // A continuation-only patch leaves all previously validated private data
+    // intact. Validate the changed list directly rather than rechecking the
+    // entire plan and ledger, which exceeds the rules expression budget.
+    function validWzFastPeriod(uid) {
+      let d=request.resource.data;
+      let changed=d.diff(resource.data).affectedKeys();
+      let before=resource.data.get('continuePeriods',[]);
+      let after=d.get('continuePeriods',[]);
+      return changed.hasAny(['continuePeriods']) &&
+        changed.hasOnly(['continuePeriods','updatedAt']) &&
+        self(uid) && currentMember() && d.uid==uid &&
+        d.updatedAt==request.time &&
+        before is list && after is list &&
+        (after.size()==before.size()+1 ? validWzPeriodAppend(d,changed) :
+          validWzPeriodRevision(d,changed));
+    }
     // Every allocation increments the event counter. The displayed W number
     // may reuse the lowest vacant slot; concurrent writes still serialize.
     function wzSequencePath(uid) {
@@ -1545,7 +1561,7 @@ service cloud.firestore {
         wzAllocated(uid,wazifaId,request.resource.data.wNumber) &&
         request.resource.data.total == 0 && request.resource.data.today == 0 &&
         request.resource.data.createdAt == request.time;
-      allow update: if validWzFastCount(uid) ||
+      allow update: if validWzFastCount(uid) || validWzFastPeriod(uid) ||
         (validWzPrivate(uid) &&
          (validWzPrivateChange() || wzLegacySerialAssignment(uid,wazifaId)));
       allow delete: if self(uid) && currentMember();
