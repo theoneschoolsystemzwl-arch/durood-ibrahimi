@@ -88,9 +88,11 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,runTrans
   await assertFails(updateDoc(w,{gs:1,rr:1}));
   await assertSucceeds(updateDoc(w,{gs:0,rr:1}));
   await assertFails(updateDoc(w,{rr:2}));
-  // Rewards must match the next unclaimed milestone and saved member count.
+  // Rewards must use only the next unclaimed milestone and saved group Wazaif contribution.
   await assertFails(updateDoc(w,{wd:100,claimed:1}));
   await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"memberCounts",newId),{total:1000});});
+  await assertFails(updateDoc(w,{wd:100,claimed:1})); // private/member count is not eligible
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"wazaifGroupStats","main","members",newId),{uid:newId,total:1000});});
   await assertFails(updateDoc(w,{wd:500,claimed:2}));
   await assertFails(updateDoc(w,{wd:101,claimed:1}));
   await assertSucceeds(updateDoc(w,{wd:100,claimed:1}));
@@ -292,6 +294,31 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,runTrans
   await assertFails(getDoc(doc(newDb,"members","woman-uid")));
   await assertFails(getDoc(doc(femaleDb,"memberCounts",newId)));
   await assertFails(getDoc(doc(femaleDb,"genderStats","male")));
+  // Same achievement milestones for women; no cross-gender reading of group member totals, photos or wallets.
+  const fw=doc(femaleDb,"royalWallets","woman-uid");
+  await assertSucceeds(setDoc(fw,{wd:0,gs:0,rr:0,claimed:0}));
+  await assertFails(updateDoc(fw,{wd:100,claimed:1}));
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const db=ctx.firestore();
+    await setDoc(doc(db,"wazaifGroupStats","main","members","woman-uid"),{uid:"woman-uid",total:100});
+    await setDoc(doc(db,"royalProfiles",newId),{equipped:"1"});
+    await setDoc(doc(db,"royalProfiles","woman-uid"),{equipped:"2"});
+  });
+  await assertSucceeds(updateDoc(fw,{wd:100,claimed:1}));
+  await assertFails(getDoc(doc(femaleDb,"wazaifGroupStats","main","members",newId)));
+  await assertFails(getDoc(doc(newDb,"wazaifGroupStats","main","members","woman-uid")));
+  await assertFails(getDoc(doc(femaleDb,"memberPhotos",ownerId)));
+  await assertFails(getDoc(doc(femaleDb,"royalWallets",newId)));
+  await assertFails(getDocs(query(collection(femaleDb,"royalInventory",newId,"items"),limit(100))));
+  await assertFails(getDoc(doc(femaleDb,"royalProfiles",newId)));
+  const avatarQuery=db=>query(collection(db,"royalProfiles"),where("equipped",">",""),limit(100));
+  for(const db of [femaleDb,newDb]){
+    const avatars=await assertSucceeds(getDocs(avatarQuery(db)));
+    if(avatars.size!==2||avatars.docs.some(d=>Object.keys(d.data()).join()!=="equipped"))throw Error("Avatar gallery leaked data or omitted a gender");
+  }
+  await assertFails(getDocs(avatarQuery(guestDb)));
+  await assertFails(getDocs(collection(femaleDb,"royalProfiles")));
+  await assertFails(setDoc(doc(femaleDb,"royalProfiles","woman-uid"),{equipped:"",name:"Private"}));
   await assertFails(getDoc(doc(femaleDb,"genderMembers","male")));
   console.log("GENDER_TEST_STEP_1");
   await assertSucceeds(getDoc(doc(newDb,"genderStats","male")));

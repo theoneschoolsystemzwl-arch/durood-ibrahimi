@@ -1,6 +1,6 @@
 import {auth,db} from "./firebase-client.js";
-import {doc,collection,query,limit,getDocsFromServer,getDocFromServer,runTransaction,serverTimestamp,setDoc,writeBatch,increment,where} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-import {SHOP} from "./royal-catalog.js?v=2";
+import {doc,collection,query,limit,getDocsFromServer,getDocFromServer,runTransaction,serverTimestamp,setDoc,writeBatch,increment,where,startAfter} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+import {SHOP} from "./royal-catalog.js?v=3";
 export const WD_PER_GS=250000, GS_PER_RR=2;
 export const exchangeRate=from=>from==='wd'?WD_PER_GS:GS_PER_RR;
 export const MILESTONES=Object.freeze([100,1000,10000,100000,1000000,10000000].map((target,i)=>Object.freeze({target,reward:[100,500,1000,5000,25000,100000][i]})));
@@ -12,12 +12,14 @@ export async function initializeWallet(uid){const r=ref(uid);return runTransacti
 export async function exchange(uid,from,amount){if(!["wd","gs"].includes(from)||!Number.isSafeInteger(amount)||amount<=0||amount>90000000000)throw Error("Invalid amount");const to=from==="wd"?"gs":"rr",cost=amount*exchangeRate(from),r=ref(uid);
 return runTransaction(db,async tx=>{const s=await tx.get(r);if(!s.exists())throw Error("Initialize wallet first");const d=verified(s.data());if(d[from]<cost)throw Error("Insufficient balance");const next=verified({...d,[from]:d[from]-cost,[to]:d[to]+amount});tx.set(r,next);return next;});}
 
-export async function readRecordedTotal(uid){ref(uid);const s=await getDocFromServer(doc(db,"memberCounts",uid));const n=s.exists()?s.data().total:0;if(!Number.isSafeInteger(n)||n<0)throw Error("Invalid recorded total");return n;}
-export async function claimNext(uid){const r=ref(uid),count=doc(db,"memberCounts",uid);
+export async function readRecordedTotal(uid){if(!auth.currentUser||!uid)throw Error("Sign in");const s=await getDocFromServer(doc(db,"wazaifGroupStats","main","members",uid));const n=s.exists()?s.data().total:0;if(!Number.isSafeInteger(n)||n<0)throw Error("Invalid group total");return n;}
+export async function claimNext(uid){const r=ref(uid),count=doc(db,"wazaifGroupStats","main","members",uid);
 return runTransaction(db,async tx=>{const [s,c]=await Promise.all([tx.get(r),tx.get(count)]);if(!s.exists())throw Error("Initialize wallet first");const d=verified(s.data()),m=MILESTONES[d.claimed];if(!m||!c.exists()||!Number.isSafeInteger(c.data().total)||c.data().total<m.target)throw Error("Milestone not reached");const next=verified({...d,wd:d.wd+m.reward,claimed:d.claimed+1});tx.set(r,next);return next;});}
 
 function itemFor(id){const item=SHOP.find(x=>String(x.id)===String(id));if(!item)throw Error("Unknown item");return item;}
 export function refund(item){const u=item.unit.toLowerCase(),out={wd:0,gs:0,rr:0};out[u]=Math.floor(item.price/2);if(item.price%2){if(u==="rr")out.gs=1;else if(u==="gs")out.wd=125000;else throw Error("Invalid price");}return out;}
+// The selling gallery receives only catalog decorations, without identity or photo fields.
+export async function readShopAvatars(cursor=null){if(!auth.currentUser)throw Error("Sign in");const clauses=[where("equipped",">",""),...(cursor?[startAfter(cursor)]:[]),limit(100)];const snap=await getDocsFromServer(query(collection(db,"royalProfiles"),...clauses));return {items:snap.docs.filter(s=>s.id!==auth.currentUser.uid).map(s=>SHOP.find(x=>String(x.id)===s.data().equipped)).filter(Boolean),cursor:snap.docs.at(-1)||null,more:snap.size===100};}
 export async function readCollection(uid){if(!auth.currentUser)throw Error("Sign in");const snap=await getDocsFromServer(query(collection(db,"royalInventory",uid,"items"),limit(100)));return snap.docs.filter(s=>s.data().owned===true).map(s=>SHOP.find(x=>String(x.id)===s.id)).filter(Boolean);}
 export async function readEquipped(uid){if(!auth.currentUser)throw Error("Sign in");const s=await getDocFromServer(doc(db,"royalProfiles",uid));return s.exists()?SHOP.find(x=>String(x.id)===s.data().equipped)||null:null;}
 export async function equip(uid,id){ref(uid);const key=id===""?"":String(itemFor(id).id);await setDoc(doc(db,"royalProfiles",uid),{equipped:key});}
