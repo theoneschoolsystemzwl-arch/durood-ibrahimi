@@ -100,7 +100,7 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,runTrans
   await assertFails(updateDoc(w,{wd:0,claimed:0}));
   // Official shop and profile: atomic payment, exact refund, no forged ownership.
   await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"royalWallets",newId),{wd:2000,gs:0,rr:0,claimed:2});});
-  const item=doc(newDb,"royalInventory",newId,"1"),dress=doc(newDb,"royalProfiles",newId);
+  const item=doc(newDb,"royalInventory",newId,"items","1"),dress=doc(newDb,"royalProfiles",newId);
   await assertFails(setDoc(item,{owned:true,at:serverTimestamp()}));
   await assertFails(setDoc(dress,{equipped:"1"}));
   const purchase=(price)=>runTransaction(newDb,async tx=>{tx.update(w,{wd:price,shopItem:"1",shopAction:"buy",shopAt:serverTimestamp()});tx.set(item,{owned:true,at:serverTimestamp()});});
