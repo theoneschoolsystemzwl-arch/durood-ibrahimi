@@ -1,4 +1,4 @@
-const RELEASE="royal-achievement-history-20261203-v21";
+const RELEASE="royal-tax-free-market-20261203-v22";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}

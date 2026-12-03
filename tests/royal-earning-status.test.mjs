@@ -75,5 +75,10 @@ await assert.rejects(api.saveAchievementEditor("owner",[{...custom[0],rows:[{...
 records.set("royalWallets/owner",{wd:0,gs:2,rr:3,claimed:0});
 records.set("wazaifGroupStats/main/members/owner",{total:1000});
 const skipped=await api.claimNext("owner");assert.equal(skipped.claimed,2);assert.equal(skipped.wd,45);
+assert.deepEqual(api.refund({paidWd:125}),{wd:125,gs:0,rr:0});
+assert.deepEqual(api.refund({paidPrice:3,paidUnit:"gs"}),{wd:0,gs:3,rr:0});
+assert.deepEqual(api.refund({paidPrice:1,paidUnit:"rr"}),{wd:0,gs:0,rr:1});
+assert.deepEqual(api.refund({paidPrice:7,paidUnit:"rs"}),{wd:0,gs:0,rr:0,rs:7});
+assert.deepEqual(api.refund({unit:"WD",price:1000}),{wd:1000,gs:0,rr:0});
 delete globalThis.__royalStatusTest;
 console.log("Royal earning statuses: defaults, confirmed saves, inactive, unsupported and rejected writes passed.");
