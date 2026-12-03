@@ -31,7 +31,7 @@ service cloud.firestore {
     function royalRefund(uid,item) {
       let d=get(royalItemPath(uid,item)).data;
       let p=d.get('paidWd',0);
-      return p>0?['wd',p,int(p/2),0,0]:royalPrice(item);
+      return p>0?['wd',p,int(p / 2),0,0]:royalPrice(item);
     }
     match /royalPrices/{item} {
       allow get: if currentMember();
