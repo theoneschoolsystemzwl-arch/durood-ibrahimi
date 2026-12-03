@@ -11,7 +11,7 @@ export async function readExchangeRates(){return exchangeRatesFrom(await getDocF
 export async function saveExchangeRates(uid,wdPerYd,ydPerRr){ref(uid);const rates={wdPerYd:checkedExchangeRate(wdPerYd),ydPerRr:checkedExchangeRate(ydPerRr)};await setDoc(exchangeRef(),rates);const result=await readExchangeRates();if(result.wdPerYd!==wdPerYd||result.ydPerRr!==ydPerRr)throw Error("Exchange rates not confirmed");return result;}
 export const MILESTONES=Object.freeze([100,1000,10000,100000,1000000,10000000].map(target=>Object.freeze({target})));
 export const RS_TICKS_PER_RUPEE=10;
-export const CURRENCIES=Object.freeze([{code:"wd",name:"White Diamond",symbol:"💎",color:"#cceaff"},{code:"gs",name:"Yellow Diamond",symbol:"◆",color:"#f0c43e"},{code:"rr",name:"Red Ruby",symbol:"♦",color:"#f47b9a"}]);
+export const CURRENCIES=Object.freeze([{code:"wd",name:"White Diamond",symbol:"💎",color:"#cceaff"},{code:"gs",name:"Kaaba Sharif",symbol:"🕋",color:"#f0c43e"},{code:"rr",name:"Roza-e-Rasool ﷺ",symbol:"🕌",color:"#87e9ad"}]);
 function ref(uid){if(!uid||auth.currentUser?.uid!==uid)throw Error("Sign in again");return doc(db,"royalWallets",uid);}
 function verified(d){if(!d||!["wd","gs","rr"].every(k=>Number.isSafeInteger(d[k])&&d[k]>=0&&d[k]<=9000000000000000))throw Error("Invalid wallet");const claimed=d.claimed??0;if(!Number.isInteger(claimed)||claimed<0||claimed>MILESTONES.length)throw Error("Invalid claim index");const spent=d.rsSpent??0;if(!Number.isSafeInteger(spent)||spent<0||spent>9000000000000000)throw Error("Invalid RS spending");const bonus=d.rsBonusCents??0;if(!Number.isSafeInteger(bonus)||bonus<0||bonus>9000000000000000)throw Error('Invalid generation earnings');const milli=d.rsBonusMilli??0;if(!Number.isSafeInteger(milli)||milli<0||milli>9000000000000000)throw Error('Invalid generation earnings');return {...d,claimed};}
 export async function readWallet(uid){const r=ref(uid),s=await getDocFromServer(r);return s.exists()?verified(s.data()):null;}
@@ -263,10 +263,25 @@ export function refund(item){
 export async function readShopAvatars(cursor=null){if(!auth.currentUser)throw Error("Sign in");const clauses=[where("equipped",">",""),...(cursor?[startAfter(cursor)]:[]),limit(100)];const snap=await getDocsFromServer(query(collection(db,"royalProfiles"),...clauses));return {items:snap.docs.filter(s=>s.id!==auth.currentUser.uid).map(s=>SHOP.find(x=>String(x.id)===s.data().equipped)).filter(Boolean),cursor:snap.docs.at(-1)||null,more:snap.size===100};}
 export async function readCollection(uid){if(!auth.currentUser)throw Error("Sign in");const snap=await getDocsFromServer(query(collection(db,"royalInventory",uid,"items"),limit(100)));return snap.docs.filter(s=>s.data().owned===true).map(s=>{const item=SHOP.find(x=>String(x.id)===s.id);return item?{...item,...(s.data().paidWd?{paidWd:s.data().paidWd}:{}),...(s.data().paidPrice?{paidPrice:s.data().paidPrice,paidUnit:s.data().paidUnit}:{})}:null;}).filter(Boolean);}
 export async function readEquipped(uid){if(!auth.currentUser)throw Error("Sign in");const s=await getDocFromServer(doc(db,"royalProfiles",uid));return s.exists()?SHOP.find(x=>String(x.id)===s.data().equipped)||null:null;}
+// The old gs/rr ledger keys represent the new Kaaba/Roza collectibles.
+export async function readProfileDecorations(uid){
+ if(!auth.currentUser)throw Error("Sign in");
+ const snap=await getDocFromServer(doc(db,"royalProfiles",uid)),data=snap.exists()?snap.data():{};
+ const valid=u=>["gs","rr"].includes(u)?u:"";
+ return {item:SHOP.find(x=>String(x.id)===data.equipped)||null,left:valid(data.sacredLeft),right:valid(data.sacredRight)};
+}
+export async function equipSacred(uid,side,unit){
+ ref(uid);if(!["left","right"].includes(side)||!["","gs","rr"].includes(unit))throw Error("Invalid decoration");
+ const profile=doc(db,"royalProfiles",uid),key=side==="left"?"sacredLeft":"sacredRight";
+ await runTransaction(db,async tx=>{
+  const snap=await tx.get(profile),data=snap.exists()?snap.data():{equipped:""};
+  tx.set(profile,{...data,[key]:unit});
+ });
+}
 export async function equip(uid,id){
  ref(uid);const key=id===""?"":String(itemFor(id).id),profile=doc(db,"royalProfiles",uid);
- if(!key){await setDoc(profile,{equipped:""});return;}
- await runTransaction(db,async tx=>{const listing=marketRef(marketId(uid,key)),s=await tx.get(listing);tx.set(profile,{equipped:key});if(s.exists()&&s.data().active)tx.update(listing,{active:false,updatedAt:serverTimestamp()});});
+ if(!key){await setDoc(profile,{equipped:""},{merge:true});return;}
+ await runTransaction(db,async tx=>{const listing=marketRef(marketId(uid,key)),s=await tx.get(listing);tx.set(profile,{equipped:key},{merge:true});if(s.exists()&&s.data().active)tx.update(listing,{active:false,updatedAt:serverTimestamp()});});
 }
 export async function tradeItem(uid,id,action,expectedPrice,expectedCurrency="wd"){const item=itemFor(id),key=String(item.id),r=ref(uid),i=doc(db,"royalInventory",uid,"items",key),p=doc(db,"royalProfiles",uid),pr=doc(db,"royalPrices",key),count=doc(db,"wazaifGroupStats","main","members",uid);
 if(!["buy","sell"].includes(action))throw Error("Invalid action");
@@ -284,9 +299,6 @@ function marketBasis(d){return {...(d.paidWd?{paidWd:d.paidWd}:{}),...(d.paidPri
 const marketQuantity=d=>d.quantity??(d.active?1:0);
 function marketRows(rows){return rows.map(x=>({id:x.id,...x.data(),quantity:marketQuantity(x.data())})).filter(x=>listingKey(x.item)&&SHOP_CURRENCIES.includes(x.currency)&&Number.isSafeInteger(x.price)&&x.price>0&&x.price<=1000000000&&Number.isSafeInteger(x.quantity)&&x.quantity>=0&&x.quantity<=1000000000&&(!x.active||x.quantity>0));}
 function availableMarket(rows,uid){return marketRows(rows).filter(x=>x.seller!==uid&&x.active).sort((a,b)=>(b.updatedAt?.toMillis?.()??0)-(a.updatedAt?.toMillis?.()??0));}
-export async function readOwnMemberListings(uid){
- ref(uid);return marketRows(await allRewardDocs(collection(db,"royalMarketListings"),[where("seller","==",uid)]));
-}
 export async function readMemberMarket(uid){
  ref(uid);const path=collection(db,"royalMarketListings");
  const [own,available]=await Promise.all([allRewardDocs(path,[where("seller","==",uid)]),allRewardDocs(path,[where("active","==",true)])]);

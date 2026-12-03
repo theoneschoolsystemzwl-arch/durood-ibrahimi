@@ -89,10 +89,29 @@ service cloud.firestore {
     function marketSameBasis(a,b) {
       return a.get('paidWd',0)==b.get('paidWd',0) && a.get('paidUnit','')==b.get('paidUnit','') && a.get('paidPrice',0)==b.get('paidPrice',0);
     }
+    function sacredReserved(d,unit) {
+      return (d.get('sacredLeft','')==unit?1:0)+(d.get('sacredRight','')==unit?1:0);
+    }
+    function sacredReserveAfter(uid,unit) {
+      return existsAfter(royalProfilePath(uid))?sacredReserved(getAfter(royalProfilePath(uid)).data,unit):0;
+    }
+    function sacredWalletSafe(uid,a,b) {
+      return (b.gs>=a.gs || b.gs>=sacredReserveAfter(uid,'gs')) &&
+        (b.rr>=a.rr || b.rr>=sacredReserveAfter(uid,'rr'));
+    }
+    function sacredListingStock(uid,unit) {
+      let path=marketListingPath(uid+'~gem-'+unit);
+      return existsAfter(path) && getAfter(path).data.active==true?marketQuantity(getAfter(path).data):0;
+    }
+    function sacredProfileSafe(uid,d,unit) {
+      let count=sacredReserved(d,unit);
+      return count==0 || (existsAfter(royalWalletPath(uid)) &&
+        getAfter(royalWalletPath(uid)).data.get(unit,0)>=count+sacredListingStock(uid,unit));
+    }
     function marketQuantity(d) {return d.get('quantity',d.active?1:0);}
     function marketOwns(uid,item,quantity) {
       let gem=marketGem(item);
-      return gem!=''?exists(royalWalletPath(uid)) && get(royalWalletPath(uid)).data.get(gem,0)>=quantity:
+      return gem!=''?exists(royalWalletPath(uid)) && get(royalWalletPath(uid)).data.get(gem,0)>=quantity+(gem=='wd'?0:sacredReserveAfter(uid,gem)):
         royalOwned(uid,item) && (!exists(royalProfilePath(uid)) || get(royalProfilePath(uid)).data.equipped!=item);
     }
     // Public to active signed-in members only: listed assets, not the seller's private profile.
@@ -193,7 +212,10 @@ service cloud.firestore {
       // This projection contains only a catalog decoration, never a photo/name/count.
       allow get: if royalVisible(uid);
       allow create, update: if self(uid) && currentMember() &&
-        request.resource.data.keys().hasOnly(['equipped']) &&
+        request.resource.data.keys().hasOnly(['equipped','sacredLeft','sacredRight']) &&
+        request.resource.data.get('sacredLeft','') in ['', 'gs','rr'] &&
+        request.resource.data.get('sacredRight','') in ['', 'gs','rr'] &&
+        sacredProfileSafe(uid,request.resource.data,'gs') && sacredProfileSafe(uid,request.resource.data,'rr') &&
         request.resource.data.equipped is string &&
         (request.resource.data.equipped == '' ||
          (royalValidItem(request.resource.data.equipped) &&
@@ -552,6 +574,7 @@ service cloud.firestore {
            (uid==g.from && g.mode=='transfer' && giftDelta(a,b,g,-1)));
       }
       allow update: if currentMember() && validWallet(request.resource.data) && validWallet(resource.data) &&
+        sacredWalletSafe(uid,resource.data,request.resource.data) &&
         (request.resource.data.get('giftId','')!=resource.data.get('giftId','') ? (request.resource.data.get('giftId','').matches('^market:[A-Za-z0-9]{20}$')?marketWallet(resource.data,request.resource.data):gifting(resource.data,request.resource.data)) :
           self(uid) && ((request.resource.data.get('shopAt',null)!=resource.data.get('shopAt',null)) ? shop(resource.data,request.resource.data) :
           ((request.resource.data.get('rsBonusMilli',0)!=resource.data.get('rsBonusMilli',0) || request.resource.data.get('rsCreditAt',null)!=resource.data.get('rsCreditAt',null)) ? generationCredit(resource.data,request.resource.data) :

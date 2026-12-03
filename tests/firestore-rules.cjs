@@ -338,6 +338,20 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,deleteDo
   if(bought[0]===bought[1])throw Error("duplicate sale receipt");
   if((await getDoc(rubies)).data().active||(await getDoc(rubies)).data().quantity!==0||(await getDoc(w)).data().rr!==3||(await getDoc(ow)).data().wd!==30)throw Error("sold-out quantity or tax incorrect");
   await assertFails(marketBuy(newDb,newId,ownerId,"gem-rr",10,"wd","26",{listingPatch:{quantity:0}}));
+  // Sacred decorations retain legacy balances and cannot reserve or sell unowned stock.
+  await assertFails(setDoc(doc(ownerDb,"royalProfiles",ownerId),{equipped:"",sacredLeft:"rr"}));
+  const sacred=doc(newDb,"royalProfiles",newId);
+  await assertSucceeds(setDoc(sacred,{equipped:"",sacredLeft:"rr",sacredRight:"rr"}));
+  await assertFails(setDoc(mp(newDb,newId,"gem-rr"),{...marketListing(newId,"gem-rr",10,"wd"),quantity:2}));
+  await assertSucceeds(setDoc(mp(newDb,newId,"gem-rr"),{...marketListing(newId,"gem-rr",10,"wd"),quantity:1}));
+  await assertSucceeds(marketBuy(ownerDb,ownerId,newId,"gem-rr",10,"wd","27",{listingPatch:{quantity:0}}));
+  if((await getDoc(w)).data().rr!==2||(await getDoc(ow)).data().rr!==1)throw Error("Reserved decorations affected market sale");
+  await assertFails(setDoc(mp(newDb,newId,"gem-rr"),{...marketListing(newId,"gem-rr",10,"wd"),quantity:1}));
+  await assertSucceeds(setDoc(sacred,{equipped:"",sacredLeft:"rr",sacredRight:""}));
+  await assertFails(setDoc(sacred,{equipped:"",sacredLeft:"gs"}));
+  await assertSucceeds(setDoc(mp(newDb,newId,"gem-rr"),{...marketListing(newId,"gem-rr",10,"wd",false),quantity:1}));
+  await assertSucceeds(setDoc(sacred,{equipped:""}));
+
   await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();await setDoc(doc(db,"royalWallets",ownerId),{wd:0,gs:0,rr:0});await setDoc(doc(db,"royalWallets",newId),{wd:1500,gs:0,rr:0,claimed:2});});
   // Cross-gender public market: active listings and only explicitly listed items
   // are readable. Private inventory, inactive listings and wallets remain private.
