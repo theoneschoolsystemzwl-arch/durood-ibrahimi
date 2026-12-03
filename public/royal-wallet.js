@@ -177,6 +177,39 @@ export async function claimInvitedMember(uid,source){
   return true;
  });
 }
+const historyRef=(uid,id)=>doc(db,"royalAchievementEntitlements",uid,"items",id);
+const historyClaimRef=(uid,id)=>doc(db,"royalAchievementClaims",uid,"items",id);
+const historyKey=id=>typeof id==="string"&&/^mission:([1-9][0-9]{0,2}|row-[a-z0-9-]{1,75}):(all|[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?)$/.test(id);
+function checkedHistory(id,d){
+ if(!historyKey(id)||!d||!Number.isSafeInteger(d.amount)||d.amount<=0||d.amount>1000000000||!Number.isSafeInteger(d.count)||!Number.isSafeInteger(d.target)||d.target<1||d.count<d.target)throw Error("Invalid achievement evidence");
+ return {id,...d};
+}
+export async function readHistoricalAchievements(uid){
+ ref(uid);
+ const [items,receipts,summary,days]=await Promise.all([allRewardDocs(collection(db,"royalAchievementEntitlements",uid,"items")),allRewardDocs(collection(db,"royalAchievementClaims",uid,"items")),getDocFromServer(doc(db,"wazaifGroupStats","main","members",uid)),allRewardDocs(collection(db,"wazaifGroupStats","main","members",uid,"days"))]);
+ const d=summary.exists()?summary.data():{},total=d.total??0;
+ if(!Number.isSafeInteger(total)||total<0)throw Error("Invalid group total");
+ const dated=new Map(days.map(x=>[x.id,x.data().count]));if(d.day&&!dated.has(d.day))dated.set(d.day,d.today);
+ const periods={Daily:{},Weekly:{},Monthly:{},Annual:{}};
+ for(const [day,count] of dated){if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isSafeInteger(count)||count<0)continue;const date=new Date(day+"T00:00:00Z");if(!Number.isFinite(date.getTime()))continue;date.setUTCDate(date.getUTCDate()-(date.getUTCDay()+6)%7);for(const [kind,key] of [["Daily",day],["Weekly",date.toISOString().slice(0,10)],["Monthly",day.slice(0,7)],["Annual",day.slice(0,4)]])periods[kind][key]=(periods[kind][key]??0)+count;}
+ if([...dated.values()].filter(Number.isSafeInteger).reduce((a,b)=>a+b,0)>total)for(const k of Object.keys(periods))periods[k]={};
+ const claimed=new Set(receipts.map(x=>x.id));
+ const history=items.map(x=>({...checkedHistory(x.id,x.data()),collected:claimed.has(x.id)}));
+ return {total,periods,history,pending:history.filter(x=>!x.collected)};
+}
+export async function claimHistoricalAchievement(uid,id){
+ const wallet=ref(uid);if(!historyKey(id))throw Error("Invalid achievement");
+ await initializeWallet(uid);
+ return runTransaction(db,async tx=>{
+  const receipt=historyClaimRef(uid,id);
+  const [w,e,c]=await Promise.all([tx.get(wallet),tx.get(historyRef(uid,id)),tx.get(receipt)]);
+  if(c.exists())return false;
+  if(!e.exists())throw Error("Achievement proof missing");
+  const d=verified(w.data()),{amount}=checkedHistory(id,e.data());
+  tx.set(wallet,verified({...d,wd:d.wd+amount,memberRewardSource:id,memberRewardAt:serverTimestamp()}));
+  tx.set(receipt,{amount,at:serverTimestamp()});return true;
+ });
+}
 export function nextConfiguredMilestone(rewards,claimed){
  for(let i=claimed;i<MILESTONES.length;i++)if(rewards[50+i]>0)return i;
  return -1;
@@ -187,6 +220,7 @@ export async function reverseLegacyFirstReward(uid){
  return runTransaction(db,async tx=>{const snap=await tx.get(r),d=verified(snap.data());if(!legacyRewardReversible(d))throw Error("No eligible original 100 WD reward");const next=verified({...d,wd:d.wd-100,claimed:0,firstRewardReversed:true});tx.set(r,next);return next;});
 }
 export async function claimNext(uid){const r=ref(uid),count=doc(db,"wazaifGroupStats","main","members",uid);
+await initializeWallet(uid);
 return runTransaction(db,async tx=>{const [s,c,config]=await Promise.all([tx.get(r),tx.get(count),tx.get(achievementRef())]);if(!s.exists())throw Error("Initialize wallet first");const d=verified(s.data()),rewards=verifiedRewards(config),i=nextConfiguredMilestone(rewards,d.claimed),m=MILESTONES[i],reward=rewards[50+i];if(!m||!reward||!c.exists()||!Number.isSafeInteger(c.data().total)||c.data().total<m.target)throw Error("Milestone not reached or reward not configured");const next=verified({...d,wd:d.wd+reward,claimed:i+1,achievementConfigured:true});tx.set(r,next);return next;});}
 
 
