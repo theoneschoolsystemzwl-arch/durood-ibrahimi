@@ -281,7 +281,8 @@ const marketRef=id=>doc(db,"royalMarketListings",id);
 const marketId=(uid,item)=>uid+"~"+item;
 const marketGem=item=>item.startsWith("gem-")?item.slice(4):"";
 function marketBasis(d){return {...(d.paidWd?{paidWd:d.paidWd}:{}),...(d.paidPrice?{paidPrice:d.paidPrice,paidUnit:d.paidUnit}:{})};}
-function marketRows(rows){return rows.map(x=>({id:x.id,...x.data()})).filter(x=>listingKey(x.item)&&SHOP_CURRENCIES.includes(x.currency)&&Number.isSafeInteger(x.price)&&x.price>0&&x.price<=1000000000);}
+const marketQuantity=d=>d.quantity??(d.active?1:0);
+function marketRows(rows){return rows.map(x=>({id:x.id,...x.data(),quantity:marketQuantity(x.data())})).filter(x=>listingKey(x.item)&&SHOP_CURRENCIES.includes(x.currency)&&Number.isSafeInteger(x.price)&&x.price>0&&x.price<=1000000000&&Number.isSafeInteger(x.quantity)&&x.quantity>=0&&x.quantity<=1000000000&&(!x.active||x.quantity>0));}
 function availableMarket(rows,uid){return marketRows(rows).filter(x=>x.seller!==uid&&x.active).sort((a,b)=>(b.updatedAt?.toMillis?.()??0)-(a.updatedAt?.toMillis?.()??0));}
 export async function readMemberMarket(uid){
  ref(uid);const path=collection(db,"royalMarketListings");
@@ -308,13 +309,13 @@ function watchRewardPages(path,clauses,callback,onError){
 }
 export function watchMemberMarket(uid,callback,onError){ref(uid);return watchRewardPages(collection(db,"royalMarketListings"),[where("active","==",true)],rows=>callback(availableMarket(rows,uid)),onError);}
 export function watchMemberSales(uid,callback,onError){ref(uid);return watchRewardPages(collection(db,"royalMarketSales"),[where("seller","==",uid)],rows=>callback(rows.map(x=>({id:x.id,...x.data()})).filter(x=>x.seller===uid&&listingKey(x.item)&&Number.isSafeInteger(x.price)&&SHOP_CURRENCIES.includes(x.currency))),onError);}
-export async function saveMemberListing(uid,item,price,currency,active){
+export async function saveMemberListing(uid,item,price,currency,active,quantity=1){
  ref(uid);item=String(item);
- if(!listingKey(item)||!SHOP_CURRENCIES.includes(currency)||!Number.isSafeInteger(price)||price<1||price>1000000000||typeof active!=="boolean")throw Error("Invalid listing");
+ if(!listingKey(item)||!SHOP_CURRENCIES.includes(currency)||!Number.isSafeInteger(price)||price<1||price>1000000000||typeof active!=="boolean"||!Number.isSafeInteger(quantity)||quantity<0||quantity>1000000000||(active&&quantity<1)||(!marketGem(item)&&quantity>1))throw Error("Invalid listing");
  const me=await getDocFromServer(doc(db,"members",uid));if(!me.exists())throw Error("Member unavailable");
  if(active)await initializeWallet(uid);
- const r=marketRef(marketId(uid,item));await setDoc(r,{seller:uid,item,gender:me.data().gender??"male",price,currency,active,updatedAt:serverTimestamp()});
- const s=await getDocFromServer(r);if(!s.exists()||s.data().price!==price||s.data().currency!==currency||s.data().active!==active)throw Error("Listing not confirmed");
+ const r=marketRef(marketId(uid,item));await setDoc(r,{seller:uid,item,gender:me.data().gender??"male",price,currency,active,quantity,updatedAt:serverTimestamp()});
+ const s=await getDocFromServer(r);if(!s.exists()||s.data().price!==price||s.data().currency!==currency||s.data().active!==active||s.data().quantity!==quantity)throw Error("Listing not confirmed");
  return {id:s.id,...s.data()};
 }
 export async function buyMemberListing(uid,listing){
@@ -322,18 +323,21 @@ export async function buyMemberListing(uid,listing){
  if(!seller||seller===uid||id!==marketId(seller,item)||!listingKey(item)||!SHOP_CURRENCIES.includes(currency)||!Number.isSafeInteger(price)||price<1||price>1000000000)throw Error("Invalid sale");
  await initializeWallet(uid);
  const gem=marketGem(item),sellerItem=doc(db,"royalInventory",seller,"items",item),buyerItem=doc(db,"royalInventory",uid,"items",item);
- const [listed,owned]=await Promise.all([getDocFromServer(marketRef(id)),gem?Promise.resolve(null):getDocFromServer(sellerItem)]);
- if(!listed.exists()||!listed.data().active||listed.data().price!==price||listed.data().currency!==currency)throw Error("Listing changed");
- if(!gem&&(!owned.exists()||!owned.data().owned))throw Error("Item no longer available");
- const receipt=doc(collection(db,"royalMarketSales")),marker="market:"+receipt.id,batch=writeBatch(db),meta={giftId:marker,giftAt:serverTimestamp()};
- const buyerDelta={...meta},sellerDelta={...meta};
- for(const unit of ["wd","gs","rr"]){const d=(gem===unit?1:0)-(currency===unit?price:0);if(d){buyerDelta[unit]=increment(d);sellerDelta[unit]=increment(-d);}}
- if(currency==="rs"){buyerDelta.rsSpent=increment(price*10);sellerDelta.rsBonusMilli=increment(price*1000);}
- batch.update(buyer,buyerDelta);batch.update(doc(db,"royalWallets",seller),sellerDelta);
- if(!gem){const basis=marketBasis(owned.data());batch.set(sellerItem,{owned:false,at:serverTimestamp(),...basis});batch.set(buyerItem,{owned:true,at:serverTimestamp(),...basis});}
- batch.set(receipt,{seller,buyer:uid,item,listing:id,price,currency,at:serverTimestamp()});
- batch.update(marketRef(id),{active:false,saleId:receipt.id,updatedAt:serverTimestamp()});
- await batch.commit();return receipt.id;
+ const receipt=doc(collection(db,"royalMarketSales")),marker="market:"+receipt.id;
+ return runTransaction(db,async tx=>{
+  const [listed,owned]=await Promise.all([tx.get(marketRef(id)),gem?Promise.resolve(null):tx.get(sellerItem)]);
+  if(!listed.exists()||!listed.data().active||listed.data().price!==price||listed.data().currency!==currency)throw Error("Listing changed");
+  const quantity=marketQuantity(listed.data());if(!Number.isSafeInteger(quantity)||quantity<1||quantity>1000000000)throw Error("Sold out");
+  if(!gem&&(!owned.exists()||!owned.data().owned))throw Error("Item no longer available");
+  const meta={giftId:marker,giftAt:serverTimestamp()},buyerDelta={...meta},sellerDelta={...meta};
+  for(const unit of ["wd","gs","rr"]){const d=(gem===unit?1:0)-(currency===unit?price:0);if(d){buyerDelta[unit]=increment(d);sellerDelta[unit]=increment(-d);}}
+  if(currency==="rs"){buyerDelta.rsSpent=increment(price*10);sellerDelta.rsBonusMilli=increment(price*1000);}
+  tx.update(buyer,buyerDelta);tx.update(doc(db,"royalWallets",seller),sellerDelta);
+  if(!gem){const basis=marketBasis(owned.data());tx.set(sellerItem,{owned:false,at:serverTimestamp(),...basis});tx.set(buyerItem,{owned:true,at:serverTimestamp(),...basis});}
+  tx.set(receipt,{seller,buyer:uid,item,listing:id,price,currency,at:serverTimestamp()});
+  tx.update(marketRef(id),{quantity:quantity-1,active:quantity>1,saleId:receipt.id,updatedAt:serverTimestamp()});
+  return receipt.id;
+ });
 }
 
 export async function giftSettings(){const s=await getDocFromServer(doc(db,"royalSettings","gifts"));return {ownerEnabled:true,memberEnabled:true,crossGender:false,...(s.exists()?s.data():{})};}

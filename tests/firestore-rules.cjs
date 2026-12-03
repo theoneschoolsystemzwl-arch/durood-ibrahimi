@@ -294,7 +294,7 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,deleteDo
     Object.assign(sp,opts.sellerPatch??{});b.update(doc(db,"royalWallets",buyer),bp);if(!opts.noSeller)b.update(doc(db,"royalWallets",seller),sp);
     if(!gem&&!opts.noInventory){b.set(doc(db,"royalInventory",seller,"items",key),{owned:false,paidWd:700,at:serverTimestamp()});b.set(doc(db,"royalInventory",buyer,"items",key),{owned:true,paidWd:opts.basis??700,at:serverTimestamp()});}
     b.set(marketReceipt(db,id),{seller,buyer,item:key,listing:seller+"~"+key,price,currency,at:serverTimestamp()});
-    b.update(mp(db,seller,key),{active:false,saleId:id,updatedAt:serverTimestamp()});return b.commit();
+    b.update(mp(db,seller,key),{active:false,saleId:id,updatedAt:serverTimestamp(),...(opts.listingPatch??{})});return b.commit();
   };
   await assertFails(marketBuy(newDb,newId,ownerId,"1",301,"wd","1"));
   await assertFails(marketBuy(newDb,newId,ownerId,"1",300,"wd","2",{sellerPatch:{wd:increment(299)}}));
@@ -316,6 +316,29 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,deleteDo
   await assertSucceeds(marketBuy(ownerDb,ownerId,newId,"gem-gs",1,"rr","11"));
   if((await getDoc(w)).data().rr!==1||(await getDoc(ow)).data().gs!==2)throw Error("gem-for-gem sale lost value");
   await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();await setDoc(doc(db,"royalWallets",ownerId),{wd:0,gs:0,rr:0});await setDoc(doc(db,"royalWallets",newId),{wd:1500,gs:0,rr:0,claimed:2});await deleteDoc(doc(db,"royalInventory",ownerId,"items","1"));await deleteDoc(doc(db,"royalInventory",newId,"items","1"));});
+  // Multiple gems in one listing. Each atomic purchase decrements exactly one,
+  // with legacy single-unit listings still supported.
+  await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();await setDoc(doc(db,"royalWallets",ownerId),{wd:0,gs:0,rr:3});await setDoc(doc(db,"royalWallets",newId),{wd:1500,gs:0,rr:0,claimed:2});});
+  const rubies=mp(ownerDb,ownerId,"gem-rr");
+  await assertFails(setDoc(rubies,{...marketListing(ownerId,"gem-rr",10,"wd"),quantity:4}));
+  await assertFails(setDoc(rubies,{...marketListing(ownerId,"gem-rr",10,"wd"),quantity:0}));
+  await assertFails(setDoc(rubies,{...marketListing(ownerId,"gem-rr",10,"wd"),quantity:1.5}));
+  await assertSucceeds(setDoc(rubies,{...marketListing(ownerId,"gem-rr",10,"wd"),quantity:3}));
+  await assertFails(marketBuy(newDb,newId,ownerId,"gem-rr",10,"wd","21",{listingPatch:{quantity:1,active:true}}));
+  await assertFails(marketBuy(newDb,newId,ownerId,"gem-rr",10,"wd","22")); // old client must not close multi-stock listing
+  await assertSucceeds(marketBuy(newDb,newId,ownerId,"gem-rr",10,"wd","23",{listingPatch:{quantity:2,active:true}}));
+  if((await getDoc(rubies)).data().quantity!==2||(await getDoc(w)).data().rr!==1||(await getDoc(ow)).data().wd!==10)throw Error("first sale incorrect");
+  // Exercise the actual client transaction with two simultaneous buyers' clicks
+  // on the same stock. Firestore retries against the newest listing quantity.
+  globalThis.__marketQuantityTest={...require("firebase/firestore"),auth:{currentUser:{uid:newId}},db:newDb};
+  const walletSource=fs.readFileSync("public/royal-wallet.js","utf8").replace(/^import .*;$/gm,"");
+  const walletApi=await import("data:text/javascript;base64,"+Buffer.from("const {auth,db,doc,collection,query,limit,getDocsFromServer,getDocFromServer,runTransaction,serverTimestamp,setDoc,writeBatch,increment,where,startAfter,onSnapshot}=globalThis.__marketQuantityTest;\n"+walletSource).toString("base64"));
+  const buyListing={id:ownerId+"~gem-rr",seller:ownerId,item:"gem-rr",price:10,currency:"wd",quantity:2,active:true};
+  const bought=await Promise.all([walletApi.buyMemberListing(newId,buyListing),walletApi.buyMemberListing(newId,buyListing)]);
+  if(bought[0]===bought[1])throw Error("duplicate sale receipt");
+  if((await getDoc(rubies)).data().active||(await getDoc(rubies)).data().quantity!==0||(await getDoc(w)).data().rr!==3||(await getDoc(ow)).data().wd!==30)throw Error("sold-out quantity or tax incorrect");
+  await assertFails(marketBuy(newDb,newId,ownerId,"gem-rr",10,"wd","26",{listingPatch:{quantity:0}}));
+  await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();await setDoc(doc(db,"royalWallets",ownerId),{wd:0,gs:0,rr:0});await setDoc(doc(db,"royalWallets",newId),{wd:1500,gs:0,rr:0,claimed:2});});
   // Cross-gender public market: active listings and only explicitly listed items
   // are readable. Private inventory, inactive listings and wallets remain private.
   const marketWoman="market-woman",womanMarketDb=env.authenticatedContext(marketWoman,{auth_time:1700000000}).firestore();

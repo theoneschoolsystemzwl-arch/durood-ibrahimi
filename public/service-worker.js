@@ -1,6 +1,6 @@
 // Network-first app shell. Never caches personal member records, Firebase API responses,
 // OAuth credentials, or dynamic third-party requests. Only versioned Firebase SDK JS is cached. Online launches fetch latest deploy.
-const SHELL_CACHE="durood-global-shell-v128"; // retain existing offline assets across releases
+const SHELL_CACHE="durood-global-shell-v129"; // retain existing offline assets across releases
 const ALLOWED=new Set([
   "/","/index.html","/classic-app","/classic-app.html","/pull-refresh.js","/pwa.js","/arabic-fonts.css","/styles.css","/app.js","/community-pages.js",
   "/royal-showcase.js","/royal-wallet.js","/royal-catalog.js","/member-recovery.js","/owner-recovery.js","/password-change.js","/member-auth.js","/firebase-client.js","/ui-locale.js","/static-locale.js","/app-theme.js","/theme-contrast.css","/emerald.css","/prayer-calendar-fix.css",
