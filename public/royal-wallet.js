@@ -279,15 +279,83 @@ export async function syncHistoricalAchievementsAsOwner(uid){
  }
  return result;
 }
+// Every member can match their own saved history. No owner session is needed.
+const ownManualRepairs=new Map();
+async function restoreOwnManualCredits(uid,profile){
+ const cfg=(await getDocFromServer(legacyGroupSettingsRef())).data();
+ if(cfg?.countAsDurood!==true)return;
+ const gender=profile.gender??"male";
+ const dates=await allRewardDocs(collection(db,"genderStats",gender,"days"));
+ const existing=await allRewardDocs(collection(manualCreditRef(uid),"days"));
+ const known=new Set(existing.map(x=>x.id));
+ for(const day of dates.filter(x=>legacyWindow(cfg,x.id)&&!known.has(x.id))){
+  const reader=await getDocFromServer(doc(day.ref,"readers",uid));
+  if(reader.data()?.manualTotal>0)await restoreManualCredit(uid,gender,day.id);
+ }
+}
+function periodKey(category,day){
+ if(category==="Monthly")return day.slice(0,7);
+ if(category==="Annual")return day.slice(0,4);
+ const d=new Date(day+"T00:00:00Z");d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10);
+}
+async function confirmAchievementPeriod(uid,category,period,rows,target){
+ const root=doc(db,"royalAchievementPeriods",uid,"periods",category+":"+period);
+ const existing=await getDocFromServer(root);
+ if((existing.data()?.total??0)>=target)return;
+ for(const row of rows.filter(r=>r.count>0&&periodKey(category,r.id)===period)){
+  await runTransaction(db,async tx=>{
+   const part=doc(root,"days",row.id),group=groupSummaryRef(uid);
+   const [sum,prior,g,d,c]=await Promise.all([tx.get(root),tx.get(part),tx.get(group),tx.get(doc(group,"days",row.id)),tx.get(manualDayRef(uid,row.id))]);
+   const count=(d.exists()?d.data().count:g.data()?.day===row.id?g.data().today:0)+(c.data()?.count??0);
+   const previous=prior.data()?.count??0;if(count<=previous)return;
+   tx.set(part,{count,at:serverTimestamp()});
+   tx.set(root,{category,period,total:(sum.data()?.total??0)+count-previous,lastDay:row.id,at:serverTimestamp()});
+  });
+ }
+}
+function missionLocation(settings,id){
+ const builtinIndex=/^[0-9]+$/.test(id)?Number(id):0;
+ if(!settings.layout)return {builtinIndex,categoryIndex:0,rowIndex:0};
+ for(const [categoryIndex,c] of settings.layout.entries()){
+  const rowIndex=c.rows.findIndex(m=>String(m.id)===id);if(rowIndex>=0)return {categoryIndex,rowIndex,builtinIndex};
+ }
+ throw Error("Mission removed");
+}
+async function ensureOwnAchievements(uid,evidence,existing,profile,settings){
+ const joined=profile.createdAt?.toDate?.();
+ const certs=historicalCertificates({...evidence,joined:joined?dateKey(joined):null,today:dateKey(new Date()),missions:configuredMissions(settings)});
+ const known=new Map(existing.map(x=>[x.id,x.data()]));
+ const due=certs.filter(x=>!known.has(x.id));
+ const periods=new Map();
+ for(const x of due)if(["Weekly","Monthly","Annual"].includes(x.category)){
+  const k=x.category+":"+x.period;const old=periods.get(k);if(!old||old.count<x.count)periods.set(k,x);
+ }
+ const failedPeriods=new Set();
+ for(const x of periods.values())try{await confirmAchievementPeriod(uid,x.category,x.period,evidence.rows,x.count);}catch(e){failedPeriods.add(x.category+":"+x.period);console.warn("Period evidence retry needed",e);}
+ for(const {id,...d} of due){
+  if(failedPeriods.has(d.category+":"+d.period))continue;
+  try{const cert=await runTransaction(db,async tx=>{
+   const r=historyRef(uid,id),prior=await tx.get(r);if(prior.exists())return prior.data();
+   const v={...d,...missionLocation(settings,d.rowId)};tx.set(r,v);return v;
+  });
+  known.set(id,cert);}catch(e){console.warn("Achievement verification retry needed",e);}
+ }
+ return [...known].map(([id,data])=>({id,data}));
+}
 export async function readHistoricalAchievements(uid){
  ref(uid);
+ const [profileSnap,settingsSnap]=await Promise.all([getDocFromServer(doc(db,"members",uid)),getDocFromServer(achievementRef())]);
+ const profile=profileSnap.data(),settings=settingsSnap.data();
+ if(!ownManualRepairs.has(uid))ownManualRepairs.set(uid,restoreOwnManualCredits(uid,profile).catch(e=>{ownManualRepairs.delete(uid);console.warn("Manual history retry needed",e);}));
+ await ownManualRepairs.get(uid);
  const [items,receipts,evidence]=await Promise.all([allRewardDocs(collection(db,"royalAchievementEntitlements",uid,"items")),allRewardDocs(collection(db,"royalAchievementClaims",uid,"items")),groupEvidence(uid)]);
+ const verifiedItems=settings?await ensureOwnAchievements(uid,evidence,items,profile,settings):items.map(x=>({id:x.id,data:x.data()}));
  const total=evidence.summary.total,dated=new Map(evidence.rows.map(x=>[x.id,x.count]));
  const periods={Daily:{},Weekly:{},Monthly:{},Annual:{}};
  for(const [day,count] of dated){if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isSafeInteger(count)||count<0)continue;const date=new Date(day+"T00:00:00Z");if(!Number.isFinite(date.getTime()))continue;date.setUTCDate(date.getUTCDate()-(date.getUTCDay()+6)%7);for(const [kind,key] of [["Daily",day],["Weekly",date.toISOString().slice(0,10)],["Monthly",day.slice(0,7)],["Annual",day.slice(0,4)]])periods[kind][key]=(periods[kind][key]??0)+count;}
  if([...dated.values()].filter(Number.isSafeInteger).reduce((a,b)=>a+b,0)>total)for(const k of Object.keys(periods))periods[k]={};
  const claimed=new Set(receipts.map(x=>x.id));
- const history=items.map(x=>({...checkedHistory(x.id,x.data()),collected:claimed.has(x.id)}));
+ const history=verifiedItems.map(x=>({...checkedHistory(x.id,x.data),collected:claimed.has(x.id)}));
  return {total,periods,history,pending:history.filter(x=>!x.collected)};
 }
 export async function claimHistoricalAchievement(uid,id){

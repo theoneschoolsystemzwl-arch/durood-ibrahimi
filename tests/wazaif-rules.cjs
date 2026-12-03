@@ -246,9 +246,9 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
    tx.set(root,{total:(prev.data()?.total??0)+amount,lastDay:oldDay,lastAmount:amount,at:serverTimestamp()});
    tx.set(dayRef,{count:amount,at:serverTimestamp()});
   });
-  await assertFails(restore(member,200));
+  await assertFails(restore(member,201));
   await assertFails(restore(owner,201));
-  await assertSucceeds(restore(owner,200));
+  await assertSucceeds(restore(member,200));
   await assertFails(restore(owner,200));
   await assertSucceeds(getDoc(doc(member,"royalManualGroupCredits",memberUid)));
   await assertFails(getDoc(doc(other,"royalManualGroupCredits",memberUid)));
@@ -256,6 +256,44 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
   const rewardCert=doc(owner,"royalAchievementEntitlements",memberUid,"items","mission:row-manual:all");
   await assertSucceeds(setDoc(rewardCert,{rowId:"row-manual",category:"Group",period:"all",count:306,target:300,amount:10}));
   await assertFails(setDoc(doc(owner,"royalAchievementEntitlements",memberUid,"items","mission:row-invented:all"),{rowId:"row-invented",category:"Group",period:"all",count:307,target:300,amount:10}));
+  // A female or male member may certify a completed reward from saved
+  // evidence without an owner login, never from another member's record.
+  const dailyCert={rowId:"11",category:"Daily",period:oldDay,count:200,target:100,amount:10,categoryIndex:0,rowIndex:0,builtinIndex:11};
+  await env.withSecurityRulesDisabled(async ctx=>{
+   const admin=ctx.firestore(),rewards=Array(102).fill(0);rewards[10]=10;rewards[20]=20;
+   await setDoc(doc(admin,"royalSettings","achievementRewards"),{rewards,layout:[{id:"Daily",name:"Daily",nameUr:"Daily",rows:[{id:11,title:"Daily",target:100,reward:10}]},{id:"Weekly",name:"Weekly",nameUr:"Weekly",rows:[{id:21,title:"Weekly",target:200,reward:20}]}],revision:1,memberRate:0});
+   await setDoc(doc(admin,"wazaifGroupStats","main","members",otherUid),{uid:otherUid,total:200,day:oldDay,today:200});
+  });
+  const femaleCert=doc(other,"royalAchievementEntitlements",otherUid,"items","mission:11:"+oldDay);
+  await assertFails(setDoc(femaleCert,{...dailyCert,amount:11}));
+  await assertFails(setDoc(femaleCert,{...dailyCert,count:201}));
+  await assertFails(setDoc(doc(member,"royalAchievementEntitlements",otherUid,"items","mission:11:"+oldDay),dailyCert));
+  await assertSucceeds(setDoc(femaleCert,dailyCert));
+  await assertFails(setDoc(femaleCert,dailyCert));
+  await assertSucceeds(setDoc(doc(member,"royalAchievementEntitlements",memberUid,"items","mission:11:"+oldDay),dailyCert));
+  const week="2026-11-23";
+  const roll=(db,uid,period,day,count)=>runTransaction(db,async tx=>{
+    const root=doc(db,"royalAchievementPeriods",uid,"periods","Weekly:"+period),part=doc(root,"days",day);
+    const old=await tx.get(root),prior=await tx.get(part);
+    tx.set(root,{category:"Weekly",period,total:(old.data()?.total??0)+count-(prior.data()?.count??0),lastDay:day,at:serverTimestamp()});
+    tx.set(part,{count,at:serverTimestamp()});
+  });
+  await assertFails(roll(other,otherUid,week,oldDay,201));
+  await assertFails(roll(other,otherUid,"2026-11-22",oldDay,200));
+  await assertSucceeds(roll(other,otherUid,week,oldDay,200));
+  await assertFails(roll(other,otherUid,week,oldDay,200));
+  const weeklyCert={rowId:"21",category:"Weekly",period:week,count:200,target:200,amount:20,categoryIndex:1,rowIndex:0,builtinIndex:21};
+  await assertSucceeds(setDoc(doc(other,"royalAchievementEntitlements",otherUid,"items","mission:21:"+week),weeklyCert));
+  await assertFails(setDoc(doc(other,"royalAchievementEntitlements",otherUid,"items","mission:21:2026-11-22"),{...weeklyCert,period:"2026-11-22"}));
+  const wallet=doc(other,"royalWallets",otherUid);
+  await assertSucceeds(setDoc(wallet,{wd:0,gs:0,rr:0,claimed:0}));
+  const claim=()=>runTransaction(other,async tx=>{
+    const w=await tx.get(wallet),id="mission:11:"+oldDay,receipt=doc(other,"royalAchievementClaims",otherUid,"items",id);
+    tx.update(wallet,{wd:w.data().wd+10,memberRewardSource:id,memberRewardAt:serverTimestamp()});
+    tx.set(receipt,{amount:10,at:serverTimestamp()});
+  });
+  await assertSucceeds(claim());await assertFails(claim());
+  if((await getDoc(wallet)).data().wd!==10)throw Error("Female member self-service reward missing or repeated");
   // Qaza dates and paid records: signed-in owner and members may write ONLY
   // their own private document. No member, including Owner, reads someone
   // else's date; this is separate from gender grouping and shared Wazaif.

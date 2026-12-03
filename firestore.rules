@@ -420,7 +420,7 @@ service cloud.firestore {
       function validCreditSummary(previous) {
         let d=request.resource.data;
         let day=manualCreditDayPath(uid,d.lastDay);
-        return owner() && d.keys().hasOnly(['total','lastDay','lastAmount','at']) &&
+        return (owner() || (self(uid) && currentMember())) && d.keys().hasOnly(['total','lastDay','lastAmount','at']) &&
           d.total is int && d.lastAmount is int && d.lastAmount>0 && d.total==previous+d.lastAmount &&
           d.at==request.time && !exists(day) && getAfter(day).data.count==d.lastAmount &&
           getAfter(day).data.at==request.time;
@@ -429,7 +429,7 @@ service cloud.firestore {
       allow update: if validCreditSummary(resource.data.total);
       match /days/{day} {
         allow get, list: if owner() || (self(uid) && currentMember());
-        allow create: if owner() && request.resource.data.keys().hasOnly(['count','at']) &&
+        allow create: if (owner() || (self(uid) && currentMember())) && request.resource.data.keys().hasOnly(['count','at']) &&
           request.resource.data.count is int && request.resource.data.at==request.time &&
           verifiedManualGap(uid,day,request.resource.data.count) &&
           getAfter(manualCreditPath(uid)).data.lastDay==day &&
@@ -437,6 +437,86 @@ service cloud.firestore {
           getAfter(manualCreditPath(uid)).data.at==request.time;
         allow update, delete: if false;
       }
+    }
+    // Self-service achievement evidence: only saved dated group contributions,
+    // including immutable historical manual credits, may enter a period rollup.
+    function effectiveAchievementDay(uid,day) {
+      let path=/databases/$(database)/documents/wazaifGroupStats/main/members/$(uid)/days/$(day);
+      let credit=manualCreditDayPath(uid,day);
+      return (exists(path)?get(path).data.count:wzLegacyDayCount(uid,day))+
+        (exists(credit)?get(credit).data.count:0);
+    }
+    function achievementDate(day) {
+      let parts=day.split('-');
+      return timestamp.date(int(parts[0]),int(parts[1]),int(parts[2]));
+    }
+    function achievementDayMatches(category,period,day) {
+      return wzDate(day) && (category=='Weekly' ?
+        wzDate(period) && achievementDate(period).dayOfWeek()==1 &&
+        achievementDate(day)>=achievementDate(period) &&
+        achievementDate(day)<achievementDate(period)+duration.value(7,'d') :
+        category=='Monthly' ? period.matches('^[0-9]{4}-[0-9]{2}$') && day.matches(period+'-[0-9]{2}') :
+        category=='Annual' && period.matches('^[0-9]{4}$') && day.matches(period+'-[0-9]{2}-[0-9]{2}'));
+    }
+    function achievementPeriodPath(uid,category,period) {
+      return /databases/$(database)/documents/royalAchievementPeriods/$(uid)/periods/$(category+':'+period);
+    }
+    match /royalAchievementPeriods/{uid}/periods/{key} {
+      allow get: if self(uid) && currentMember();
+      allow list, delete: if false;
+      function validPeriod(previous) {
+        let d=request.resource.data;
+        let path=/databases/$(database)/documents/royalAchievementPeriods/$(uid)/periods/$(key)/days/$(d.lastDay);
+        let last=exists(path)?get(path).data.count:0;
+        return self(uid) && currentMember() &&
+          d.keys().hasOnly(['category','period','total','lastDay','at']) &&
+          key==d.category+':'+d.period && achievementDayMatches(d.category,d.period,d.lastDay) &&
+          d.total is int && d.total>previous && d.at==request.time &&
+          getAfter(path).data.at==request.time && d.total==previous+getAfter(path).data.count-last;
+      }
+      allow create: if validPeriod(0);
+      allow update: if validPeriod(resource.data.total);
+      match /days/{day} {
+        allow get: if self(uid) && currentMember();
+        allow list, delete: if false;
+        function validContribution(previous) {
+          let d=request.resource.data;
+          let period=getAfter(/databases/$(database)/documents/royalAchievementPeriods/$(uid)/periods/$(key)).data;
+          return self(uid) && currentMember() && d.keys().hasOnly(['count','at']) &&
+            d.count is int && d.count>previous && d.at==request.time &&
+            period.at==request.time && period.lastDay==day &&
+            key==period.category+':'+period.period && achievementDayMatches(period.category,period.period,day) &&
+            d.count==effectiveAchievementDay(uid,day);
+        }
+        allow create: if validContribution(0);
+        allow update: if validContribution(resource.data.count);
+      }
+    }
+    function verifiedAchievementPeriod(uid,d) {
+      return d.category in ['Lifetime','Group'] ? d.period=='all' && d.count<=royalAchievementCount(uid) :
+        d.category=='Daily' ? wzDate(d.period) && d.count<=effectiveAchievementDay(uid,d.period) :
+        d.category in ['Weekly','Monthly','Annual'] && d.count<=get(achievementPeriodPath(uid,d.category,d.period)).data.total;
+    }
+    function defaultAchievementTarget(i) {
+      let targets=[100,300,500,1000,1500,2000,3000,5000,7500,10000,700,2100,3500,7000,10000,15000,20000,30000,40000,50000,3000,10000,15000,30000,50000,75000,100000,150000,200000,300000,36500,100000,200000,365000,500000,750000,1000000,1500000,2000000,3000000];
+      return i>=11 && i<=50 ? targets[i-11] : i>=57 && i<=60 ? [20000000,30000000,50000000,100000000][i-57] : (i-60)*25000;
+    }
+    function verifiedDefaultMission(d,s) {
+      let i=d.builtinIndex;
+      let category=i<=20?'Daily':i<=30?'Weekly':i<=40?'Monthly':i<=50?'Annual':i<=60?'Lifetime':'Group';
+      return i is int && i>=11 && i<=100 && !(i>=51 && i<=56) && int(d.rowId)==i &&
+        category==d.category && d.target==defaultAchievementTarget(i) && d.amount==s.rewards[i-1];
+    }
+    function verifiedLayoutMission(d,s) {
+      let c=s.layout[d.categoryIndex];
+      let row=c.rows[d.rowIndex];
+      return c.id==d.category && d.target==row.target &&
+        (row.id is int ? d.builtinIndex==row.id && row.id>=1 && row.id<=102 && int(d.rowId)==row.id && d.amount==s.rewards[row.id-1] :
+        row.id==d.rowId && d.builtinIndex==0 && d.amount==row.reward);
+    }
+    function verifiedSelfMission(d) {
+      let s=get(achievementRewardsPath()).data;
+      return 'layout' in s ? verifiedLayoutMission(d,s) : verifiedDefaultMission(d,s);
     }
     match /royalAchievementEntitlements/{uid}/items/{id} {
       allow get: if owner() || (self(uid) && currentMember());
@@ -453,7 +533,17 @@ service cloud.firestore {
           d.count<=royalAchievementCount(uid) &&
           d.amount is int && d.amount>0 && d.amount<=1000000000;
       }
-      allow create: if owner() && validCertifiedHistory(request.resource.data);
+      function validSelfCertificate(d) {
+        return self(uid) && currentMember() && historyKey(id) &&
+          d.keys().hasOnly(['rowId','category','period','count','target','amount','categoryIndex','rowIndex','builtinIndex']) &&
+          d.rowId is string && id=='mission:'+d.rowId+':'+d.period &&
+          !(d.rowId in ['51','52','53','54','55','56','101','102']) &&
+          d.target is int && d.target>0 && d.count is int && d.count>=d.target &&
+          d.amount is int && d.amount>0 && d.amount<=1000000000 &&
+          d.categoryIndex is int && d.categoryIndex>=0 && d.rowIndex is int && d.rowIndex>=0 &&
+          verifiedSelfMission(d) && verifiedAchievementPeriod(uid,d);
+      }
+      allow create: if (owner() && validCertifiedHistory(request.resource.data)) || validSelfCertificate(request.resource.data);
       allow update, delete: if false;
     }
     match /royalAchievementClaims/{uid}/items/{id} {
