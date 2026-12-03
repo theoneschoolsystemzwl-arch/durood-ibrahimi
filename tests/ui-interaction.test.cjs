@@ -127,7 +127,7 @@ async function achievementEntry(app,owner=false){
    click(app,'[data-royal-manage-item="1"]');
    const price=board.querySelector("[data-royal-listing-price]"),discount=board.querySelector("[data-royal-listing-discount]");
    price.value="1000";discount.value="20";discount.dispatchEvent(new app.window.Event("input",{bubbles:true}));
-   assert(board.querySelector(".royal-manager-editor").textContent.includes("800 WD"));
+   assert(board.querySelector(".royal-manager-editor").textContent.includes("800 TS"));
    click(app,"[data-royal-listing-publish]");await new Promise(resolve=>setTimeout(resolve,0));
    assert.deepEqual((await app.window.__testRoyal.wallet.readShopListings())["1"],{listPrice:1000,discount:20,active:true,price:800,currency:"wd",publishedAt:1});
    assert.equal(board.querySelectorAll("[data-royal-listing-currency]").length,4);
@@ -170,6 +170,8 @@ async function achievementEntry(app,owner=false){
 
  await new Promise(resolve=>setTimeout(resolve,0));
  assert.equal(board.querySelector('[data-royal-balance="wd"]').textContent,"123");
+ const golden=board.querySelector(".royal-wallet-unit.wd");assert(golden.textContent.includes("TS"));assert(/Golden Tasbeeh|سنہری تسبیح/.test(golden.title));for(const k of ["wd","gs","rr"]){const art=board.querySelector('.royal-wallet-unit.'+k+' svg[data-sacred-art="'+k+'"]');assert(art);assert(art.querySelectorAll(".royal-sacred-firework").length>=5);assert(art.querySelectorAll(".royal-sacred-spark").length>=12);}
+
  // The wallet contains two compact exchanges and three RS sale forms for every role.
  click(app,'.royal-dock [data-royal-tab="wallet"]');await new Promise(resolve=>setTimeout(resolve,0));
  assert.equal(board.querySelectorAll("[data-royal-wallet-exchange]").length,2);
@@ -202,7 +204,7 @@ async function achievementEntry(app,owner=false){
  await new Promise(resolve=>setTimeout(resolve,0));
  assert.equal(board.querySelectorAll(".royal-shop-grid .royal-tile").length,101);
  assert(board.querySelector('[data-royal-member-market="shop"]'));
- assert(board.querySelector("[data-royal-market-buy]"));app.window.__marketUpdate([]);assert(!board.querySelector("[data-royal-market-buy]"));app.window.__marketUpdate([{id:"other~gem-rr",seller:"other",item:"gem-rr",price:1,currency:"wd",active:true,quantity:100}]);assert(board.querySelector('[data-royal-market-buy="other~gem-rr"]').textContent.includes("100"));app.window.__saleUpdate([{id:"sale-"+app.document.querySelector(".app-head [data-avatar-uid]").dataset.avatarUid,price:100,currency:"wd",at:{toMillis:()=>Date.now()}}]);assert(app.document.querySelector(".royal-sale-toast").textContent.includes("100 WD"));
+ assert(board.querySelector("[data-royal-market-buy]"));app.window.__marketUpdate([]);assert(!board.querySelector("[data-royal-market-buy]"));app.window.__marketUpdate([{id:"other~gem-rr",seller:"other",item:"gem-rr",price:1,currency:"wd",active:true,quantity:100}]);assert(board.querySelector('[data-royal-market-buy="other~gem-rr"]').textContent.includes("100"));app.window.__saleUpdate([{id:"sale-"+app.document.querySelector(".app-head [data-avatar-uid]").dataset.avatarUid,price:100,currency:"wd",at:{toMillis:()=>Date.now()}}]);assert(app.document.querySelector(".royal-sale-toast").textContent.includes("100 TS"));
  click(app,'.royal-dock [data-royal-tab="dressing"]');await new Promise(resolve=>setTimeout(resolve,0));
  assert(board.querySelector('[data-sacred-equip="left-gs"] svg[data-sacred-art="gs"]'));assert(board.querySelector('[data-sacred-equip="right-rr"] svg[data-sacred-art="rr"]'));
  click(app,'[data-sacred-equip="left-gs"]');await new Promise(resolve=>setTimeout(resolve,0));assert(board.querySelector('.royal-portrait [data-royal-sacred-slot="left"] svg[data-sacred-art="gs"]'));

@@ -11,7 +11,7 @@ export async function readExchangeRates(){return exchangeRatesFrom(await getDocF
 export async function saveExchangeRates(uid,wdPerYd,ydPerRr){ref(uid);const rates={wdPerYd:checkedExchangeRate(wdPerYd),ydPerRr:checkedExchangeRate(ydPerRr)};await setDoc(exchangeRef(),rates);const result=await readExchangeRates();if(result.wdPerYd!==wdPerYd||result.ydPerRr!==ydPerRr)throw Error("Exchange rates not confirmed");return result;}
 export const MILESTONES=Object.freeze([100,1000,10000,100000,1000000,10000000].map(target=>Object.freeze({target})));
 export const RS_TICKS_PER_RUPEE=10;
-export const CURRENCIES=Object.freeze([{code:"wd",name:"White Diamond",symbol:"💎",color:"#cceaff"},{code:"gs",name:"Kaaba Sharif",symbol:"🕋",color:"#f0c43e"},{code:"rr",name:"Roza-e-Rasool ﷺ",symbol:"🕌",color:"#87e9ad"}]);
+export const CURRENCIES=Object.freeze([{code:"wd",name:"Golden Tasbeeh",symbol:"📿",color:"#ffdf72"},{code:"gs",name:"Kaaba Sharif",symbol:"🕋",color:"#f0c43e"},{code:"rr",name:"Roza-e-Rasool ﷺ",symbol:"🕌",color:"#87e9ad"}]);
 function ref(uid){if(!uid||auth.currentUser?.uid!==uid)throw Error("Sign in again");return doc(db,"royalWallets",uid);}
 function verified(d){if(!d||!["wd","gs","rr"].every(k=>Number.isSafeInteger(d[k])&&d[k]>=0&&d[k]<=9000000000000000))throw Error("Invalid wallet");const claimed=d.claimed??0;if(!Number.isInteger(claimed)||claimed<0||claimed>MILESTONES.length)throw Error("Invalid claim index");const spent=d.rsSpent??0;if(!Number.isSafeInteger(spent)||spent<0||spent>9000000000000000)throw Error("Invalid RS spending");const bonus=d.rsBonusCents??0;if(!Number.isSafeInteger(bonus)||bonus<0||bonus>9000000000000000)throw Error('Invalid generation earnings');const milli=d.rsBonusMilli??0;if(!Number.isSafeInteger(milli)||milli<0||milli>9000000000000000)throw Error('Invalid generation earnings');return {...d,claimed};}
 export async function readWallet(uid){const r=ref(uid),s=await getDocFromServer(r);return s.exists()?verified(s.data()):null;}
@@ -245,7 +245,7 @@ export function nextConfiguredMilestone(rewards,claimed){
 export const legacyRewardReversible=d=>!!d&&d.claimed===1&&d.wd>=100&&!d.firstRewardReversed&&!d.achievementConfigured;
 export async function reverseLegacyFirstReward(uid){
  const r=ref(uid);
- return runTransaction(db,async tx=>{const snap=await tx.get(r),d=verified(snap.data());if(!legacyRewardReversible(d))throw Error("No eligible original 100 WD reward");const next=verified({...d,wd:d.wd-100,claimed:0,firstRewardReversed:true});tx.set(r,next);return next;});
+ return runTransaction(db,async tx=>{const snap=await tx.get(r),d=verified(snap.data());if(!legacyRewardReversible(d))throw Error("No eligible original 100 TS reward");const next=verified({...d,wd:d.wd-100,claimed:0,firstRewardReversed:true});tx.set(r,next);return next;});
 }
 export async function claimNext(uid){const r=ref(uid),count=doc(db,"wazaifGroupStats","main","members",uid);
 await initializeWallet(uid);
