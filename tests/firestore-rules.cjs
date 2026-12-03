@@ -136,6 +136,28 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,runTrans
   await assertSucceeds(sell(1500));
   await assertFails(sell(2000));
   await assertFails(setDoc(dress,{equipped:"1"}));
+  // Published listings apply the exact discount at payment time; withdrawn items cannot be bought.
+  const listing=doc(ownerDb,"royalPrices","1");
+  const offer=(active)=>({price:1200,listPrice:1500,discount:20,active});
+  await assertFails(setDoc(doc(newDb,"royalPrices","1"),offer(true)));
+  await assertFails(setDoc(listing,{...offer(true),price:1199}));
+  await assertFails(setDoc(listing,{...offer(true),discount:100}));
+  await assertSucceeds(setDoc(listing,offer(false)));
+  const buyOffer=(paid,remaining)=>runTransaction(newDb,async tx=>{tx.update(w,{wd:remaining,shopItem:"1",shopAction:"buy",shopAt:serverTimestamp()});tx.set(item,{owned:true,at:serverTimestamp(),paidWd:paid});});
+  await assertFails(buyOffer(1200,300));await assertFails(buyOffer(0,1500));
+  await assertSucceeds(setDoc(listing,offer(true)));
+  await assertFails(buyOffer(1000,500));await assertFails(buyOffer(1500,0));
+  await assertSucceeds(buyOffer(1200,300));
+  await assertSucceeds(setDoc(listing,{price:2000,listPrice:2500,discount:20,active:false}));
+  const refundOffer=(balance)=>runTransaction(newDb,async tx=>{tx.update(w,{wd:balance,shopItem:"1",shopAction:"sell",shopAt:serverTimestamp()});tx.set(item,{owned:false,at:serverTimestamp(),paidWd:1200});});
+  await assertFails(refundOffer(1300));await assertSucceeds(refundOffer(900));
+  await assertSucceeds(setDoc(whitePrice,{price:5,listPrice:10,discount:50,active:false}));
+  await assertFails(updateDoc(w,{rsSpent:50,wd:901}));
+  await assertSucceeds(setDoc(whitePrice,{price:5,listPrice:10,discount:50,active:true}));
+  await assertFails(updateDoc(w,{rsSpent:100,wd:901}));await assertSucceeds(updateDoc(w,{rsSpent:50,wd:901}));
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"royalWallets",newId),{wd:1500,gs:0,rr:0,claimed:2});});
+  await assertSucceeds(setDoc(whitePrice,{price:10}));
+  await assertSucceeds(setDoc(listing,{price:2000}));
   const ow=doc(ownerDb,"royalWallets",ownerId);
   await assertSucceeds(setDoc(ow,{wd:0,gs:0,rr:0}));
   // Verified generation credit: a direct inviter proof and each subsequent

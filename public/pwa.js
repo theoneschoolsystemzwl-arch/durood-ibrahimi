@@ -1,4 +1,4 @@
-const RELEASE="royal-group-wazifa-rates-20261203-v11";
+const RELEASE="royal-shop-manager-20261203-v12";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}

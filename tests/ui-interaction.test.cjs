@@ -23,7 +23,7 @@ function build(storage={}){
      window.scrollTo=()=>{};
      window.alert=()=>{};
      window.structuredClone=global.structuredClone;
-     let firstRate=50,groupRate={count:1000,rupees:100};window.__testRoyal={catalog,wallet:{readGenerationRate:async()=>firstRate,saveGenerationRate:async(uid,n)=>{firstRate=n;},generationRate:(depth,first=50)=>Math.max(10,first-10*(depth-1)),giftSettings:async()=>({ownerEnabled:true,memberEnabled:true,crossGender:false}),readWallet:async()=>({wd:123,gs:2,rr:1,claimed:0}),watchWallet:(uid,cb)=>{cb({wd:123,gs:2,rr:1,claimed:0,rsSpent:3,rsBonusCents:525});return ()=>{};},watchGenerationEarnings:()=>()=>{},readRecordedTotal:async()=>100,readRecordedEarnings:async()=>10000,readGroupRate:async()=>groupRate,readGroupRateSettings:async()=>[{id:"G1",title:"Durood",...groupRate},{id:"G2",title:"Second group",count:500,rupees:25}],saveGroupRate:async(uid,id,count,rupees)=>{if(id==="G1")groupRate={count,rupees};},readEquipped:async()=>null,readCollection:async()=>[],readPrices:async()=>({}),itemPrice:x=>x.price*({WD:1,GS:250000,RR:500000}[x.unit]),gemPrice:u=>u==="rr"?1000000:0}};
+     let firstRate=50,groupRate={count:1000,rupees:100},listings={};const effective=(p,d)=>Math.max(1,Math.floor(p*(100-d)/100)),baseItem=x=>x.price*({WD:1,GS:250000,RR:500000}[x.unit]),baseGem=u=>u==="rr"?1000000:0;window.__testRoyal={catalog,wallet:{readGenerationRate:async()=>firstRate,saveGenerationRate:async(uid,n)=>{firstRate=n;},generationRate:(depth,first=50)=>Math.max(10,first-10*(depth-1)),giftSettings:async()=>({ownerEnabled:true,memberEnabled:true,crossGender:false}),readWallet:async()=>({wd:123,gs:2,rr:1,claimed:0}),watchWallet:(uid,cb)=>{cb({wd:123,gs:2,rr:1,claimed:0,rsSpent:3,rsBonusCents:525});return ()=>{};},watchGenerationEarnings:()=>()=>{},readRecordedTotal:async()=>100,readRecordedEarnings:async()=>10000,readGroupRate:async()=>groupRate,readGroupRateSettings:async()=>[{id:"G1",title:"Durood",...groupRate},{id:"G2",title:"Second group",count:500,rupees:25}],saveGroupRate:async(uid,id,count,rupees)=>{if(id==="G1")groupRate={count,rupees};},readEquipped:async()=>null,readCollection:async()=>[],readPrices:async()=>({}),readShopListings:async()=>({...listings}),defaultItemPrice:baseItem,defaultGemPrice:baseGem,discountedPrice:effective,saveShopListing:async(uid,id,listPrice,discount,active)=>(listings[id]={listPrice,discount,active,price:effective(listPrice,discount)}),itemPrice:(x,p={})=>p[x.id]?.active===false?0:p[x.id]?.price??baseItem(x),gemPrice:(u,p={})=>p["gem-"+u]?.active===false?0:p["gem-"+u]?.price??baseGem(u)}};
      window.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
      window.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');};
      for(const [key,value] of Object.entries(storage))window.localStorage.setItem(key,value);
@@ -87,6 +87,21 @@ async function achievementEntry(app,owner=false){
    click(app,'[data-royal-group-rate="G1"] [data-royal-group-save]');await new Promise(resolve=>setTimeout(resolve,0));
    assert.deepEqual(await app.window.__testRoyal.wallet.readGroupRate(),{count:1000,rupees:200});assert(rs.readOnly);
    click(app,'[data-royal-group-rate="G1"] [data-royal-group-save]');assert(!rs.readOnly);
+   click(app,"[data-royal-shop-manager]");await new Promise(resolve=>setTimeout(resolve,0));
+   assert.equal(board.querySelectorAll("[data-royal-manage-item]").length,103);
+   click(app,'[data-royal-manage-item="1"]');
+   const price=board.querySelector("[data-royal-listing-price]"),discount=board.querySelector("[data-royal-listing-discount]");
+   price.value="1000";discount.value="20";discount.dispatchEvent(new app.window.Event("input",{bubbles:true}));
+   assert(board.querySelector(".royal-manager-editor").textContent.includes("800 WD"));
+   click(app,"[data-royal-listing-publish]");await new Promise(resolve=>setTimeout(resolve,0));
+   assert.deepEqual((await app.window.__testRoyal.wallet.readShopListings())["1"],{listPrice:1000,discount:20,active:true,price:800});
+   click(app,"[data-royal-listing-withdraw]");await new Promise(resolve=>setTimeout(resolve,0));
+   assert.equal((await app.window.__testRoyal.wallet.readShopListings())["1"].active,false);
+   click(app,'.royal-dock [data-royal-tab="shop"]');await new Promise(resolve=>setTimeout(resolve,0));
+   assert.equal(board.querySelectorAll(".royal-shop-grid .royal-tile").length,100);
+   click(app,'.royal-dock [data-royal-tab="settings"]');await new Promise(resolve=>setTimeout(resolve,0));
+   click(app,"[data-royal-shop-manager]");await new Promise(resolve=>setTimeout(resolve,0));click(app,'[data-royal-manage-item="1"]');
+   click(app,"[data-royal-listing-publish]");await new Promise(resolve=>setTimeout(resolve,0));
    click(app,'.royal-dock [data-royal-tab="records"]');
  }
 
@@ -95,8 +110,8 @@ async function achievementEntry(app,owner=false){
  assert(board.querySelector(".royal-compact-mission progress"));
  click(app,'.royal-dock [data-royal-tab="shop"]');
  await new Promise(resolve=>setTimeout(resolve,0));
- assert.equal(board.querySelectorAll(".royal-shop-grid .royal-tile").length,103);
- assert.equal(board.querySelectorAll(".royal-shop-grid svg").length,103);
+ assert.equal(board.querySelectorAll(".royal-shop-grid .royal-tile").length,101);
+ assert.equal(board.querySelectorAll(".royal-shop-grid svg").length,101);
  assert(board.querySelector(".royal-shop-grid .royal-tile:nth-child(3)").textContent.includes("1,000,000 RS"));
  assert.equal(board.querySelector("[data-royal-rs]").textContent,"14.95");
  assert.equal(profile.querySelector(".royal-rs-label").textContent,"My Earning: 14.95 RS");

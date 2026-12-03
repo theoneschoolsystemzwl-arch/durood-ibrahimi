@@ -12,10 +12,22 @@ export async function readWallet(uid){const r=ref(uid),s=await getDocFromServer(
 export function watchWallet(uid,callback,onError){const r=ref(uid);return onSnapshot(r,{includeMetadataChanges:true},s=>{if(!s.metadata.fromCache&&!s.metadata.hasPendingWrites)callback(s.exists()?verified(s.data()):null);},onError);}
 export const defaultGemPrice=unit=>unit==="rr"?1000000:0;
 export const defaultItemPrice=item=>item.price*({WD:1,GS:250000,RR:500000}[item.unit]);
-export const itemPrice=(item,prices={})=>prices[String(item.id)]??defaultItemPrice(item);
-export const gemPrice=(unit,prices={})=>prices["gem-"+unit]??defaultGemPrice(unit);
-export async function readPrices(){const snap=await getDocsFromServer(query(collection(db,"royalPrices"),limit(110)));return Object.fromEntries(snap.docs.map(x=>[x.id,x.data().price]).filter(([,n])=>Number.isSafeInteger(n)&&n>0&&n<=1000000000));}
-export async function savePrice(uid,key,price){ref(uid);if(!/^(?:[1-9][0-9]?|100|gem-(?:wd|gs|rr))$/.test(key)||!Number.isSafeInteger(price)||price<1||price>1000000000)throw Error("Invalid price");await setDoc(doc(db,"royalPrices",key),{price});}
+export const discountedPrice=(listPrice,discount)=>Math.max(1,Math.floor(listPrice*(100-discount)/100));
+function listingPrice(entry,fallback){if(typeof entry==="number")return entry;return entry?.active===false?0:entry?.price??fallback;}
+export const itemPrice=(item,prices={})=>listingPrice(prices[String(item.id)],defaultItemPrice(item));
+export const gemPrice=(unit,prices={})=>listingPrice(prices["gem-"+unit],defaultGemPrice(unit));
+function listingKey(key){return /^(?:[1-9][0-9]?|100|gem-(?:wd|gs|rr))$/.test(key);}
+function normalizeListings(snap){return Object.fromEntries(snap.docs.filter(x=>listingKey(x.id)&&Number.isSafeInteger(x.data().price)&&x.data().price>0&&x.data().price<=1000000000).map(x=>{const d=x.data();return [x.id,{price:d.price,listPrice:d.listPrice??d.price,discount:d.discount??0,active:d.active!==false}];}));}
+const shopQuery=()=>query(collection(db,"royalPrices"),limit(110));
+export async function readShopListings(){return normalizeListings(await getDocsFromServer(shopQuery()));}
+export function watchShopListings(callback,onError){return onSnapshot(shopQuery(),{includeMetadataChanges:true},s=>{if(!s.metadata.fromCache&&!s.metadata.hasPendingWrites)callback(normalizeListings(s));},onError);}
+export async function readPrices(){return Object.fromEntries(Object.entries(await readShopListings()).map(([id,d])=>[id,d.active?d.price:0]));}
+export async function savePrice(uid,key,price){ref(uid);if(!listingKey(key)||!Number.isSafeInteger(price)||price<1||price>1000000000)throw Error("Invalid price");await setDoc(doc(db,"royalPrices",key),{price});}
+export async function saveShopListing(uid,key,listPrice,discount,active){
+ ref(uid);if(!listingKey(key)||!Number.isSafeInteger(listPrice)||listPrice<1||listPrice>1000000000||!Number.isInteger(discount)||discount<0||discount>99||typeof active!=="boolean")throw Error("Invalid shop listing");
+ const d={listPrice,discount,active,price:discountedPrice(listPrice,discount)};
+ await setDoc(doc(db,"royalPrices",key),d);return d;
+}
 export const defaultGroupRate=()=>({count:1000,rupees:100});
 function checkedGroupRate(count,rupees){if(!Number.isSafeInteger(count)||count<1||count>1000000000||!Number.isSafeInteger(rupees)||rupees<0||rupees>1000000)throw Error("Invalid group earning rate");return {count,rupees};}
 function groupRateRef(id){if(!/^G[1-9][0-9]{0,5}$/.test(id))throw Error("Invalid group ID");return doc(db,"royalGroupRates",id);}
@@ -34,7 +46,7 @@ export async function buyGem(uid,unit,expectedPrice){
  if(!["wd","gs","rr"].includes(unit))throw Error("Unknown gem");
  const r=ref(uid),count=doc(db,"wazaifGroupStats","main","members",uid),pr=doc(db,"royalPrices","gem-"+unit);
  await initializeWallet(uid);
- return runTransaction(db,async tx=>{const [s,c,p]=await Promise.all([tx.get(r),tx.get(count),tx.get(pr)]);const d=verified(s.data()),price=p.exists()?p.data().price:defaultGemPrice(unit),spent=(d.rsSpent??0)+price*10;
+ return runTransaction(db,async tx=>{const [s,c,p]=await Promise.all([tx.get(r),tx.get(count),tx.get(pr)]);const d=verified(s.data()),price=listingPrice(p.exists()?p.data():null,defaultGemPrice(unit)),spent=(d.rsSpent??0)+price*10;
  if(price!==expectedPrice||!Number.isSafeInteger(price)||price<1||!Number.isSafeInteger(spent)||!Number.isSafeInteger(c.exists()?c.data().total:0)||groupEarnedMilli(c.exists()?c.data():null)+(d.rsBonusCents??0)*10+(d.rsBonusMilli??0)<spent*100)throw Error("Price not set or insufficient RS");
  const next=verified({...d,[unit]:d[unit]+1,rsSpent:spent});tx.set(r,next);return next;});
 }
@@ -56,7 +68,7 @@ export async function equip(uid,id){ref(uid);const key=id===""?"":String(itemFor
 export async function tradeItem(uid,id,action,expectedPrice){const item=itemFor(id),key=String(item.id),r=ref(uid),i=doc(db,"royalInventory",uid,"items",key),p=doc(db,"royalProfiles",uid),pr=doc(db,"royalPrices",key);
 if(!["buy","sell"].includes(action))throw Error("Invalid action");
 return runTransaction(db,async tx=>{const [s,owned,profile,priceDoc]=await Promise.all([tx.get(r),tx.get(i),tx.get(p),tx.get(pr)]);if(!s.exists())throw Error("Activate wallet");const d=verified(s.data()),has=owned.exists()&&owned.data().owned===true;let next,paidWd;
-if(action==="buy"){paidWd=priceDoc.exists()?priceDoc.data().price:defaultItemPrice(item);if(paidWd!==expectedPrice||!Number.isSafeInteger(paidWd)||paidWd<1||has||d.wd<paidWd)throw Error("Already owned or insufficient diamonds");next=verified({...d,wd:d.wd-paidWd});}
+if(action==="buy"){paidWd=listingPrice(priceDoc.exists()?priceDoc.data():null,defaultItemPrice(item));if(paidWd!==expectedPrice||!Number.isSafeInteger(paidWd)||paidWd<1||has||d.wd<paidWd)throw Error("Already owned or insufficient diamonds");next=verified({...d,wd:d.wd-paidWd});}
 else{if(!has)throw Error("Not owned");if(profile.exists()&&profile.data().equipped===key)throw Error("Unequip item before selling");paidWd=owned.data().paidWd;const v=refund({...item,paidWd});next=verified({...d,wd:d.wd+v.wd,gs:d.gs+v.gs,rr:d.rr+v.rr});}
 tx.set(r,{...next,shopItem:key,shopAction:action,shopAt:serverTimestamp()});tx.set(i,{owned:action==="buy",at:serverTimestamp(),...(paidWd?{paidWd}:{})});return next;});}
 
