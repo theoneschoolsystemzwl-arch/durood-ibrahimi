@@ -23,7 +23,7 @@ function build(storage={}){
      window.scrollTo=()=>{};
      window.alert=()=>{};
      window.structuredClone=global.structuredClone;
-     window.__testRoyal={catalog,wallet:{readWallet:async()=>({wd:123,gs:2,rr:1,claimed:0}),watchWallet:(uid,cb)=>{cb({wd:123,gs:2,rr:1,claimed:0,rsSpent:3});return ()=>{};},readRecordedTotal:async()=>100,readEquipped:async()=>null,readCollection:async()=>[],readPrices:async()=>({}),itemPrice:x=>x.price*({WD:1,GS:250000,RR:500000}[x.unit]),gemPrice:u=>u==="rr"?1000000:0}};
+     window.__testRoyal={catalog,wallet:{readWallet:async()=>({wd:123,gs:2,rr:1,claimed:0}),watchWallet:(uid,cb)=>{cb({wd:123,gs:2,rr:1,claimed:0,rsSpent:3,rsBonusCents:525});return ()=>{};},watchGenerationEarnings:()=>()=>{},readRecordedTotal:async()=>100,readEquipped:async()=>null,readCollection:async()=>[],readPrices:async()=>({}),itemPrice:x=>x.price*({WD:1,GS:250000,RR:500000}[x.unit]),gemPrice:u=>u==="rr"?1000000:0}};
      window.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
      window.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');};
      for(const [key,value] of Object.entries(storage))window.localStorage.setItem(key,value);
@@ -70,11 +70,11 @@ async function achievementEntry(app,owner=false){
  assert.equal(board.querySelectorAll(".royal-shop-grid .royal-tile").length,103);
  assert.equal(board.querySelectorAll(".royal-shop-grid svg").length,103);
  assert(board.querySelector(".royal-shop-grid .royal-tile:nth-child(3)").textContent.includes("1,000,000 RS"));
- assert.equal(board.querySelector("[data-royal-rs]").textContent,"9.7");
- assert.equal(profile.querySelector(".royal-rs-label").textContent,"My Earning: 9.7 RS");
+ assert.equal(board.querySelector("[data-royal-rs]").textContent,"14.95");
+ assert.equal(profile.querySelector(".royal-rs-label").textContent,"My Earning: 14.95 RS");
  app.window.duroodRoyalSavedGroup(app.document.querySelector(".app-head [data-avatar-uid]").dataset.avatarUid,103);
- assert.equal(board.querySelector("[data-royal-rs]").textContent,"10");
- assert.equal(profile.querySelector(".royal-rs-label").textContent,"My Earning: 10 RS");
+ assert.equal(board.querySelector("[data-royal-rs]").textContent,"15.25");
+ assert.equal(profile.querySelector(".royal-rs-label").textContent,"My Earning: 15.25 RS");
  assert.equal(app.window.getComputedStyle(board.querySelector(".royal-shop-grid")).gridTemplateColumns,"repeat(4,minmax(0,1fr))");
  click(app,".royal-close");
  assert(!app.document.querySelector(".royal-dashboard"));
