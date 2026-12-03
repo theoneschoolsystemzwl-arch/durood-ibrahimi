@@ -143,17 +143,21 @@ service cloud.firestore {
         return d.keys().hasOnly(['depth','count','at','version']) && d.keys().hasAll(['depth','count','at','version']) && d.version==2 &&
           d.depth is int && d.depth>=1 && d.depth<=10 && d.count is int && d.count>=0 && d.at==request.time;
       }
+      function eligibleSource() {
+        let p=get(memberPath(source)).data;
+        return owner() || (p.disabled==false && p.get('deleted',false)!=true && matchingGender(p));
+      }
       allow get: if self(uid) && currentMember();
       allow create: if self(uid) && currentMember() && validProof(request.resource.data) &&
         request.resource.data.count==0 && royalGenerationDepth(uid,source,request.resource.data.depth);
       allow update: if self(uid) && currentMember() && validProof(request.resource.data) &&
         ((resource.data.get('version',1)==1 && request.resource.data.count==resource.data.count && royalGenerationDepth(uid,source,request.resource.data.depth)) ||
-        (resource.data.get('version',1)==2 && request.resource.data.depth==resource.data.depth && royalVisible(source) &&
+        (resource.data.get('version',1)==2 && request.resource.data.depth==resource.data.depth && eligibleSource() &&
         request.resource.data.count>resource.data.count && request.resource.data.count==royalGroupCount(source) &&
         getAfter(royalWalletPath(uid)).data.get('rsCreditSource','')==source &&
         getAfter(royalWalletPath(uid)).data.get('rsCreditAt',null)==request.time &&
-        getAfter(royalWalletPath(uid)).data.get('rsBonusMilli',0)==
-          get(royalWalletPath(uid)).data.get('rsBonusMilli',0)+(request.resource.data.count-resource.data.count)*royalRate(resource.data.depth)));
+        getAfter(royalWalletPath(uid)).data.get('rsBonusMilli',0)>
+          get(royalWalletPath(uid)).data.get('rsBonusMilli',0)));
       allow list, delete: if false;
     }
     match /royalWallets/{uid} {
