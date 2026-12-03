@@ -245,8 +245,8 @@ service cloud.firestore {
         return source is string && source.size()>0 && source!=uid && delta>=0 &&
           b.diff(a).affectedKeys().hasOnly(['rsBonusMilli','rsCreditSource','rsCreditAt']) && old.get('version',1)==2 && next.get('version',1)==2 &&
           b.rsCreditAt==request.time && next.at==request.time && next.count>old.count &&
-          next.get('remainder',0)==numerator%100 &&
-          b.rsBonusMilli==a.get('rsBonusMilli',0)+int(numerator/100);
+          next.get('remainder',0)==numerator % 100 &&
+          b.rsBonusMilli==a.get('rsBonusMilli',0)+int(numerator / 100);
       }
       allow get: if self(uid) && currentMember();
       allow create: if self(uid) && currentMember() && validWallet(request.resource.data) &&
@@ -1169,9 +1169,9 @@ service cloud.firestore {
       let numerator=amount*rate.rupees*1000+carry;
       return (!exists(path) && !old.keys().hasAny(fields) && !d.keys().hasAny(fields)) ||
         (d.keys().hasAll(fields) && d.rsEarnedMilli is int && d.rsEarnedMilli>=0 && d.rsEarnedMilli<=9000000000000000 &&
-          d.rsEarnedMilli==old.get('rsEarnedMilli',old.get('total',0)*100)+int(numerator/rate.count) &&
+          d.rsEarnedMilli==old.get('rsEarnedMilli',old.get('total',0)*100)+int(numerator / rate.count) &&
           d.rsRateCount is int && d.rsRateCount==rate.count && d.rsRateRupees is int && d.rsRateRupees==rate.rupees &&
-          d.rsRateRemainder is int && d.rsRateRemainder==numerator%rate.count);
+          d.rsRateRemainder is int && d.rsRateRemainder==numerator % rate.count);
     }
     function validWzMember(uid,previous,oldDay,oldToday,old) {
       let d=request.resource.data;
