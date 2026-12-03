@@ -135,6 +135,13 @@ service cloud.firestore {
         request.resource.data.rupees is int && request.resource.data.rupees>=0 && request.resource.data.rupees<=1000000;
       allow list, delete: if false;
     }
+    function achievementRewardsPath() {return /databases/$(database)/documents/royalSettings/achievementRewards;}
+    match /royalSettings/achievementRewards {
+      allow get: if currentMember();
+      allow create, update: if owner() && request.resource.data.keys().hasOnly(['rewards']) &&
+        request.resource.data.rewards is list && request.resource.data.rewards.size()==102;
+      allow list, delete: if false;
+    }
     match /royalSettings/gifts {
       allow get: if currentMember();
       allow create, update: if owner() && request.resource.data.keys().hasAll(['ownerEnabled','memberEnabled','crossGender']) &&
@@ -210,7 +217,7 @@ service cloud.firestore {
     }
     match /royalWallets/{uid} {
       function validWallet(d) {
-        return d.keys().hasAll(['wd','gs','rr']) && d.keys().hasOnly(['wd','gs','rr','claimed','shopItem','shopAction','shopAt','gemItem','gemAt','giftId','giftAt','rsSpent','rsBonusCents','rsBonusMilli','rsCreditSource','rsCreditAt']) &&
+        return d.keys().hasAll(['wd','gs','rr']) && d.keys().hasOnly(['wd','gs','rr','claimed','shopItem','shopAction','shopAt','gemItem','gemAt','giftId','giftAt','rsSpent','rsBonusCents','rsBonusMilli','rsCreditSource','rsCreditAt','firstRewardReversed','achievementConfigured']) &&
           d.wd is int && d.gs is int && d.rr is int &&
           d.wd >= 0 && d.gs >= 0 && d.rr >= 0 &&
           d.wd <= 9000000000000000 && d.gs <= 9000000000000000 && d.rr <= 9000000000000000 &&
@@ -229,10 +236,19 @@ service cloud.firestore {
       function claim(a,b) {
         let i=a.get('claimed',0);
         let thresholds=[100,1000,10000,100000,1000000,10000000];
-        let rewards=[100,500,1000,5000,25000,100000];
-        return b.diff(a).affectedKeys().hasOnly(['wd','claimed']) && i < 6 && b.get('claimed',0) == i+1 &&
-          b.gs == a.gs && b.rr == a.rr && b.wd == a.wd + rewards[i] &&
-          exists(wzMemberPath(uid)) && get(wzMemberPath(uid)).data.total >= thresholds[i];
+        let path=achievementRewardsPath();
+        let rewards=exists(path)?get(path).data.rewards:[];
+        let reward=i<6 && rewards.size()==102?rewards[50+i]:0;
+        return b.diff(a).affectedKeys().hasOnly(['wd','claimed','achievementConfigured']) && i < 6 &&
+          b.get('claimed',0)==i+1 && b.get('achievementConfigured',false)==true &&
+          reward is int && reward>0 && reward<=1000000000 && b.wd==a.wd+reward &&
+          exists(wzMemberPath(uid)) && get(wzMemberPath(uid)).data.total>=thresholds[i];
+      }
+      function reverseLegacyReward(a,b) {
+        return owner() && self(uid) && a.get('claimed',0)==1 && a.wd>=100 &&
+          !a.get('firstRewardReversed',false) && !a.get('achievementConfigured',false) &&
+          b.diff(a).affectedKeys().hasOnly(['wd','claimed','firstRewardReversed']) &&
+          b.wd==a.wd-100 && b.get('claimed',0)==0 && b.get('firstRewardReversed',false)==true;
       }
       function payment(a,b,unit,cost,gem) {
         return cost>0 && unit in ['wd','gs','rr','rs'] &&
@@ -316,7 +332,8 @@ service cloud.firestore {
           (request.resource.data.get('shopAt',null)!=resource.data.get('shopAt',null)?shop(resource.data,request.resource.data):
           (request.resource.data.get('gemAt',null)!=resource.data.get('gemAt',null)?buyGemV2(resource.data,request.resource.data):
           (request.resource.data.get('rsSpent',0)!=resource.data.get('rsSpent',0)?buyGem(resource.data,request.resource.data):
-          (exchange(resource.data,request.resource.data) || claim(resource.data,request.resource.data)))))));
+          (request.resource.data.get('claimed',0)==resource.data.get('claimed',0)?exchange(resource.data,request.resource.data):
+            (request.resource.data.get('claimed',0)>resource.data.get('claimed',0)?claim(resource.data,request.resource.data):reverseLegacyReward(resource.data,request.resource.data))))))));
       allow list, delete: if false;
     }
     match /globalClock/{uid} {

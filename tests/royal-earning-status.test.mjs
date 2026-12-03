@@ -1,0 +1,55 @@
+// Verify the actual wallet API using a server-only Firestore double.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const records=new Map([["wazaifSettings/group",{active:true}]]);
+let rejectWrite=false,ignoreWrite=false;
+globalThis.__royalStatusTest={
+ auth:{currentUser:{uid:"owner"}},db:{},SHOP:[],
+ doc:(_db,...path)=>path.join("/"),
+ getDocFromServer:async path=>({exists:()=>records.has(path),data:()=>records.get(path)}),
+ setDoc:async(path,data)=>{if(rejectWrite)throw Error("denied");if(!ignoreWrite)records.set(path,data);},
+ runTransaction:async(_db,fn)=>fn({get:async path=>({exists:()=>records.has(path),data:()=>records.get(path)}),set:(path,data)=>{if(rejectWrite)throw Error("denied");if(!ignoreWrite)records.set(path,data);}}),
+ serverTimestamp:()=>({toMillis:()=>123})
+};
+const source=fs.readFileSync("public/royal-wallet.js","utf8").replace(/^import .*;$/gm,"");
+const api=await import("data:text/javascript;base64,"+Buffer.from("const {auth,db,SHOP,doc,getDocFromServer,setDoc,runTransaction,serverTimestamp}=globalThis.__royalStatusTest;\n"+source).toString("base64"));
+assert.deepEqual(await api.readGenerationRateStatus(),{firstPercent:50,saved:false});
+assert.deepEqual(await api.readGroupRateStatus(),{count:1000,rupees:100,saved:false,active:true,supported:true});
+assert.deepEqual(await api.saveGenerationRate("owner",75),{firstPercent:75,saved:true});
+assert.deepEqual(await api.saveGroupRate("owner","G1",1000,200),{count:1000,rupees:200,saved:true,active:true,supported:true});
+assert.equal((await api.readGenerationRateStatus()).saved,true);
+assert.equal((await api.readGroupRateStatus()).saved,true);
+records.set("wazaifSettings/group",{active:false});
+assert.equal((await api.readGroupRateStatus()).active,false);
+records.set("wazaifSettings/group",{active:true});
+assert.equal((await api.saveGroupRate("owner","G1",1000,0)).active,false);
+assert.equal((await api.readGroupRateStatus("G2")).supported,false);
+rejectWrite=true;
+await assert.rejects(api.saveGenerationRate("owner",65),/denied/);
+await assert.rejects(api.saveGroupRate("owner","G1",1000,100),/denied/);
+rejectWrite=false;ignoreWrite=true;
+await assert.rejects(api.saveGenerationRate("owner",65),/not confirmed/);
+await assert.rejects(api.saveGroupRate("owner","G1",1000,100),/not confirmed/);
+ignoreWrite=false;
+assert.deepEqual(await api.saveGemRate("owner","wd",250,"rs"),{listPrice:250,discount:0,active:false,currency:"rs",price:250,publishedAt:0});
+records.set("royalPrices/gem-gs",{listPrice:400,price:360,discount:10,active:true,currency:"rs",publishedAt:{toMillis:()=>80}});
+assert.deepEqual(await api.saveGemRate("owner","gs",600,"wd"),{listPrice:600,price:540,discount:10,active:true,currency:"wd",publishedAt:80});
+assert.equal((await api.saveGemRate("owner","rr",500000,"rs")).active,true);
+await assert.rejects(api.saveGemRate("owner","wd",0,"rs"),/Invalid gem rate/);
+ignoreWrite=true;
+await assert.rejects(api.saveGemRate("owner","wd",300,"rs"),/not confirmed/);
+ignoreWrite=false;
+assert.equal((await api.readAchievementRewards())[10],0);
+assert.equal((await api.saveAchievementRewards("owner",{11:35,51:25,102:100}))[10],35);
+assert.equal((await api.saveAchievementRewards("owner",{12:12}))[10],35);
+await assert.rejects(api.saveAchievementRewards("owner",{11:-1}),/Invalid/);
+records.set("royalWallets/owner",{wd:100,gs:2,rr:3,claimed:1});
+assert.equal((await api.reverseLegacyFirstReward("owner")).wd,0);
+assert.equal(records.get("royalWallets/owner").gs,2);
+await assert.rejects(api.reverseLegacyFirstReward("owner"),/No eligible/);
+records.set("wazaifGroupStats/main/members/owner",{total:100});
+assert.equal((await api.claimNext("owner")).wd,25);
+await assert.rejects(api.reverseLegacyFirstReward("owner"),/No eligible/);
+
+delete globalThis.__royalStatusTest;
+console.log("Royal earning statuses: defaults, confirmed saves, inactive, unsupported and rejected writes passed.");

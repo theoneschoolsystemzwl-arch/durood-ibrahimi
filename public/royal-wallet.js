@@ -3,9 +3,9 @@ import {doc,collection,query,limit,getDocsFromServer,getDocFromServer,runTransac
 import {SHOP} from "./royal-catalog.js?v=3";
 export const WD_PER_GS=250000, GS_PER_RR=2;
 export const exchangeRate=from=>from==='wd'?WD_PER_GS:GS_PER_RR;
-export const MILESTONES=Object.freeze([100,1000,10000,100000,1000000,10000000].map((target,i)=>Object.freeze({target,reward:[100,500,1000,5000,25000,100000][i]})));
+export const MILESTONES=Object.freeze([100,1000,10000,100000,1000000,10000000].map(target=>Object.freeze({target})));
 export const RS_TICKS_PER_RUPEE=10;
-export const CURRENCIES=Object.freeze([{code:"wd",name:"White Diamond",symbol:"💎",color:"#cceaff"},{code:"gs",name:"Golden Sapphire",symbol:"◆",color:"#f0c43e"},{code:"rr",name:"Royal Ruby",symbol:"♦",color:"#f47b9a"}]);
+export const CURRENCIES=Object.freeze([{code:"wd",name:"White Diamond",symbol:"💎",color:"#cceaff"},{code:"gs",name:"Yellow Diamond",symbol:"◆",color:"#f0c43e"},{code:"rr",name:"Red Ruby",symbol:"♦",color:"#f47b9a"}]);
 function ref(uid){if(!uid||auth.currentUser?.uid!==uid)throw Error("Sign in again");return doc(db,"royalWallets",uid);}
 function verified(d){if(!d||!["wd","gs","rr"].every(k=>Number.isSafeInteger(d[k])&&d[k]>=0&&d[k]<=9000000000000000))throw Error("Invalid wallet");const claimed=d.claimed??0;if(!Number.isInteger(claimed)||claimed<0||claimed>MILESTONES.length)throw Error("Invalid claim index");const spent=d.rsSpent??0;if(!Number.isSafeInteger(spent)||spent<0||spent>9000000000000000)throw Error("Invalid RS spending");const bonus=d.rsBonusCents??0;if(!Number.isSafeInteger(bonus)||bonus<0||bonus>9000000000000000)throw Error('Invalid generation earnings');const milli=d.rsBonusMilli??0;if(!Number.isSafeInteger(milli)||milli<0||milli>9000000000000000)throw Error('Invalid generation earnings');return {...d,claimed};}
 export async function readWallet(uid){const r=ref(uid),s=await getDocFromServer(r);return s.exists()?verified(s.data()):null;}
@@ -33,18 +33,41 @@ export async function saveShopListing(uid,key,listPrice,discount,active,currency
  tx.set(r,d);});
  const snap=await getDocFromServer(r),d=snap.data();return {listPrice:d.listPrice,discount:d.discount,active:d.active,currency:d.currency,price:d.price,publishedAt:d.publishedAt?.toMillis?.()??0};
 }
+// Quick owner rate editor shares the shop listing and keeps its sale/discount settings.
+export async function saveGemRate(uid,unit,listPrice,currency="rs"){
+ ref(uid);
+ if(!["wd","gs","rr"].includes(unit)||!Number.isSafeInteger(listPrice)||listPrice<1||listPrice>1000000000||!SHOP_CURRENCIES.includes(currency))throw Error("Invalid gem rate");
+ const r=doc(db,"royalPrices","gem-"+unit);
+ await runTransaction(db,async tx=>{
+  const snap=await tx.get(r),old=snap.exists()?snap.data():null;
+  const active=old?old.active!==false:defaultGemPrice(unit)>0,discount=old?.discount??0;
+  const data={listPrice,discount,active,currency,price:discountedPrice(listPrice,discount)};
+  if(old?.publishedAt)data.publishedAt=old.publishedAt;else if(active)data.publishedAt=serverTimestamp();
+  tx.set(r,data);
+ });
+ const snap=await getDocFromServer(r),d=snap.data();
+ if(!snap.exists()||d.listPrice!==listPrice||d.currency!==currency)throw Error("Gem rate not confirmed");
+ return {listPrice:d.listPrice,discount:d.discount,active:d.active,currency:d.currency,price:d.price,publishedAt:d.publishedAt?.toMillis?.()??0};
+}
 export const defaultGroupRate=()=>({count:1000,rupees:100});
 function checkedGroupRate(count,rupees){if(!Number.isSafeInteger(count)||count<1||count>1000000000||!Number.isSafeInteger(rupees)||rupees<0||rupees>1000000)throw Error("Invalid group earning rate");return {count,rupees};}
 function groupRateRef(id){if(!/^G[1-9][0-9]{0,5}$/.test(id))throw Error("Invalid group ID");return doc(db,"royalGroupRates",id);}
 export async function readGroupRate(id="G1"){const s=await getDocFromServer(groupRateRef(id));return s.exists()?checkedGroupRate(s.data().count,s.data().rupees):defaultGroupRate();}
+export async function readGroupRateStatus(id="G1"){
+ const s=await getDocFromServer(groupRateRef(id));
+ const config=id==="G1"?await getDocFromServer(doc(db,"wazaifSettings","group")):null;
+ const rate=s.exists()?checkedGroupRate(s.data().count,s.data().rupees):defaultGroupRate();
+ // Only G1 is currently wired to the atomic group earnings transaction.
+ return {...rate,saved:s.exists(),active:id==="G1"&&config?.exists()&&config.data().active===true&&rate.rupees>0,supported:id==="G1"};
+}
 export async function readGroupRateSettings(){
  if(!auth.currentUser)throw Error("Sign in");
  const groups=await getDocsFromServer(query(collection(db,"wazaifSettings"),limit(100)));
  const entries=new Map([["G1",{id:"G1",title:""}]]);
  for(const g of groups.docs){const d=g.data(),id=g.id==="group"?"G1":g.id;if(d.kind==="group"&&/^G[1-9][0-9]{0,5}$/.test(id))entries.set(id,{id,title:d.title||""});}
- return Promise.all([...entries.values()].sort((a,b)=>Number(a.id.slice(1))-Number(b.id.slice(1))).map(async g=>({...g,...await readGroupRate(g.id)})));
+ return Promise.all([...entries.values()].sort((a,b)=>Number(a.id.slice(1))-Number(b.id.slice(1))).map(async g=>({...g,...await readGroupRateStatus(g.id)})));
 }
-export async function saveGroupRate(uid,id,count,rupees){ref(uid);await setDoc(groupRateRef(id),checkedGroupRate(count,rupees));}
+export async function saveGroupRate(uid,id,count,rupees){ref(uid);await setDoc(groupRateRef(id),checkedGroupRate(count,rupees));const result=await readGroupRateStatus(id);if(!result.saved||result.count!==count||result.rupees!==rupees)throw Error("Group rate not confirmed");return result;}
 export function groupEarnedMilli(data){const n=data?.rsEarnedMilli??(data?.total??0)*100;if(!Number.isSafeInteger(n)||n<0)throw Error("Invalid group earning");return n;}
 export async function readRecordedEarnings(uid){if(!auth.currentUser||!uid)throw Error("Sign in");const s=await getDocFromServer(doc(db,"wazaifGroupStats","main","members",uid));return groupEarnedMilli(s.exists()?s.data():null);}
 function charge(d,currency,price,stats){
@@ -65,8 +88,30 @@ export async function exchange(uid,from,amount){if(!["wd","gs"].includes(from)||
 return runTransaction(db,async tx=>{const s=await tx.get(r);if(!s.exists())throw Error("Initialize wallet first");const d=verified(s.data());if(d[from]<cost)throw Error("Insufficient balance");const next=verified({...d,[from]:d[from]-cost,[to]:d[to]+amount});tx.set(r,next);return next;});}
 
 export async function readRecordedTotal(uid){if(!auth.currentUser||!uid)throw Error("Sign in");const s=await getDocFromServer(doc(db,"wazaifGroupStats","main","members",uid));const n=s.exists()?s.data().total:0;if(!Number.isSafeInteger(n)||n<0)throw Error("Invalid group total");return n;}
+const achievementRef=()=>doc(db,"royalSettings","achievementRewards");
+const defaultRewards=()=>Array(102).fill(0);
+function verifiedRewards(s){
+ if(!s.exists())return defaultRewards();
+ const values=s.data().rewards;
+ if(!Array.isArray(values)||values.length!==102||!values.every(v=>Number.isSafeInteger(v)&&v>=0&&v<=1000000000))throw Error("Invalid achievement rewards");
+ return [...values];
+}
+export async function readAchievementRewards(){return verifiedRewards(await getDocFromServer(achievementRef()));}
+export async function saveAchievementRewards(uid,updates){
+ ref(uid);const entries=Object.entries(updates);
+ if(!entries.length||entries.some(([id,n])=>!Number.isInteger(Number(id))||Number(id)<1||Number(id)>102||!Number.isSafeInteger(n)||n<0||n>1000000000))throw Error("Invalid achievement reward");
+ const r=achievementRef();
+ await runTransaction(db,async tx=>{const values=verifiedRewards(await tx.get(r));for(const [id,n] of entries)values[Number(id)-1]=n;tx.set(r,{rewards:values});});
+ const values=await readAchievementRewards();if(entries.some(([id,n])=>values[Number(id)-1]!==n))throw Error("Achievement rewards not confirmed");return values;
+}
+export const legacyRewardReversible=d=>!!d&&d.claimed===1&&d.wd>=100&&!d.firstRewardReversed&&!d.achievementConfigured;
+export async function reverseLegacyFirstReward(uid){
+ const r=ref(uid);
+ return runTransaction(db,async tx=>{const snap=await tx.get(r),d=verified(snap.data());if(!legacyRewardReversible(d))throw Error("No eligible original 100 WD reward");const next=verified({...d,wd:d.wd-100,claimed:0,firstRewardReversed:true});tx.set(r,next);return next;});
+}
 export async function claimNext(uid){const r=ref(uid),count=doc(db,"wazaifGroupStats","main","members",uid);
-return runTransaction(db,async tx=>{const [s,c]=await Promise.all([tx.get(r),tx.get(count)]);if(!s.exists())throw Error("Initialize wallet first");const d=verified(s.data()),m=MILESTONES[d.claimed];if(!m||!c.exists()||!Number.isSafeInteger(c.data().total)||c.data().total<m.target)throw Error("Milestone not reached");const next=verified({...d,wd:d.wd+m.reward,claimed:d.claimed+1});tx.set(r,next);return next;});}
+return runTransaction(db,async tx=>{const [s,c,config]=await Promise.all([tx.get(r),tx.get(count),tx.get(achievementRef())]);if(!s.exists())throw Error("Initialize wallet first");const d=verified(s.data()),m=MILESTONES[d.claimed],reward=verifiedRewards(config)[50+d.claimed];if(!m||!reward||!c.exists()||!Number.isSafeInteger(c.data().total)||c.data().total<m.target)throw Error("Milestone not reached or reward not configured");const next=verified({...d,wd:d.wd+reward,claimed:d.claimed+1,achievementConfigured:true});tx.set(r,next);return next;});}
+
 
 function itemFor(id){const item=SHOP.find(x=>String(x.id)===String(id));if(!item)throw Error("Unknown item");return item;}
 export function refund(item){if(Number.isSafeInteger(item.paidPrice)&&item.paidPrice>0&&SHOP_CURRENCIES.includes(item.paidUnit)){const n=item.paidPrice,u=item.paidUnit,v={wd:0,gs:0,rr:0};if(u==="rs")return {...v,rs:n/2};v[u]=Math.floor(n/2);if(n%2&&u==="rr")v.gs=1;if(n%2&&u==="gs")v.wd=125000;return v;}if(Number.isSafeInteger(item.paidWd)&&item.paidWd>0)return {wd:Math.floor(item.paidWd/2),gs:0,rr:0};const u=item.unit.toLowerCase(),out={wd:0,gs:0,rr:0};out[u]=Math.floor(item.price/2);if(item.price%2){if(u==="rr")out.gs=1;else if(u==="gs")out.wd=125000;else throw Error("Invalid price");}return out;}
@@ -102,9 +147,10 @@ function checkedRate(first){if(!Number.isInteger(first)||first<10||first>100)thr
 const firstFrom=s=>s.exists()?checkedRate(s.data().firstPercent):50;
 export const generationRate=(depth,first=50)=>Math.max(10,checkedRate(first)-10*(depth-1));
 export async function readGenerationRate(){return firstFrom(await getDocFromServer(rateRef()));}
-export async function saveGenerationRate(uid,first){ref(uid);await setDoc(rateRef(),{firstPercent:checkedRate(first)});}
+export async function readGenerationRateStatus(){const s=await getDocFromServer(rateRef());return {firstPercent:firstFrom(s),saved:s.exists()};}
+export async function saveGenerationRate(uid,first){ref(uid);await setDoc(rateRef(),{firstPercent:checkedRate(first)});const result=await readGenerationRateStatus();if(!result.saved||result.firstPercent!==first)throw Error("Generation rate not confirmed");return result;}
 const creditRef=(uid,source)=>doc(db,"royalGenerationCredits",uid,"members",source);
-export function watchGenerationEarnings(uid,onError=()=>{}){
+export function watchGenerationEarnings(uid,onError=()=>{},onReady=()=>{}){
  ref(uid);
  let stopped=false,timer=null,refreshing=false,queue=Promise.resolve(),walletReady=null;
  const sources=new Map();
@@ -180,6 +226,7 @@ export function watchGenerationEarnings(uid,onError=()=>{}){
     for(const child of children.get(d.uid)||[])pending.push({...child,depth:Math.min(10,d.depth+1)});
    }
    for(const [source,entry] of sources)if(!seen.has(source)){entry.stop?.();sources.delete(source);}
+   if(alive())onReady();
   }catch(e){report(e);}finally{refreshing=false;if(alive())timer=setTimeout(scan,60000);}
  }
  void scan();

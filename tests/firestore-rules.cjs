@@ -1,7 +1,7 @@
 // Firebase Firestore emulator security tests: no cloud credentials or billing.
 const fs=require("node:fs");
 const {initializeTestEnvironment,assertSucceeds,assertFails}=require("@firebase/rules-unit-testing");
-const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,runTransaction,serverTimestamp,increment,writeBatch}=require("firebase/firestore");
+const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,deleteDoc,runTransaction,serverTimestamp,increment,writeBatch}=require("firebase/firestore");
 (async()=>{
  const env=await initializeTestEnvironment({
    projectId:"demo-durood",
@@ -93,13 +93,25 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,runTrans
   await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"memberCounts",newId),{total:1000});});
   await assertFails(updateDoc(w,{wd:100,claimed:1})); // private/member count is not eligible
   await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"wazaifGroupStats","main","members",newId),{uid:newId,total:1000});});
+  await assertFails(updateDoc(w,{wd:100,claimed:1,achievementConfigured:true})); // no owner rates yet
+  const achievementRewards=Array(102).fill(0);achievementRewards[50]=125;achievementRewards[51]=475;
+  await assertFails(setDoc(doc(newDb,"royalSettings","achievementRewards"),{rewards:achievementRewards}));
+  await assertSucceeds(setDoc(doc(ownerDb,"royalSettings","achievementRewards"),{rewards:achievementRewards}));
+  await assertSucceeds(getDoc(doc(newDb,"royalSettings","achievementRewards")));
   await assertFails(updateDoc(w,{wd:500,claimed:2}));
-  await assertFails(updateDoc(w,{wd:101,claimed:1}));
-  await assertSucceeds(updateDoc(w,{wd:100,claimed:1}));
+  await assertFails(updateDoc(w,{wd:100,claimed:1,achievementConfigured:true}));
+  await assertSucceeds(updateDoc(w,{wd:125,claimed:1,achievementConfigured:true}));
   await assertFails(updateDoc(w,{wd:200,claimed:1}));
-  await assertSucceeds(updateDoc(w,{wd:600,claimed:2}));
+  await assertSucceeds(updateDoc(w,{wd:600,claimed:2,achievementConfigured:true}));
   await assertFails(updateDoc(w,{wd:1600,claimed:3}));
   await assertFails(updateDoc(w,{wd:0,claimed:0}));
+  const reversalWallet=doc(ownerDb,"royalWallets",ownerId);
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"royalWallets",ownerId),{wd:150,gs:2,rr:3,claimed:1});});
+  await assertFails(updateDoc(reversalWallet,{wd:49,claimed:0,firstRewardReversed:true}));
+  await assertSucceeds(updateDoc(reversalWallet,{wd:50,claimed:0,firstRewardReversed:true}));
+  await assertFails(updateDoc(reversalWallet,{wd:0,claimed:0,firstRewardReversed:true}));
+  await assertFails(updateDoc(w,{wd:500,claimed:0,firstRewardReversed:true}));
+  await env.withSecurityRulesDisabled(async ctx=>{await deleteDoc(doc(ctx.firestore(),"royalWallets",ownerId));});
   // RS is denominated in tenths, earned only from saved group recitations.
   const whitePrice=doc(ownerDb,"royalPrices","gem-wd");
   await assertFails(setDoc(doc(newDb,"royalPrices","gem-wd"),{price:10}));
@@ -508,7 +520,7 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,runTrans
     await setDoc(doc(db,"royalProfiles",newId),{equipped:"1"});
     await setDoc(doc(db,"royalProfiles","woman-uid"),{equipped:"2"});
   });
-  await assertSucceeds(updateDoc(fw,{wd:100,claimed:1}));
+  await assertSucceeds(updateDoc(fw,{wd:125,claimed:1,achievementConfigured:true}));
   await assertFails(getDoc(doc(femaleDb,"wazaifGroupStats","main","members",newId)));
   await assertFails(getDoc(doc(newDb,"wazaifGroupStats","main","members","woman-uid")));
   await assertFails(getDoc(doc(femaleDb,"memberPhotos",ownerId)));
