@@ -170,7 +170,21 @@ async function achievementEntry(app,owner=false){
 
  await new Promise(resolve=>setTimeout(resolve,0));
  assert.equal(board.querySelector('[data-royal-balance="wd"]').textContent,"123");
- const golden=board.querySelector(".royal-wallet-unit.wd");assert(/Tasbeeh|تسبیح/.test(golden.textContent));assert(/Tasbeeh|تسبیح/.test(golden.title));for(const k of ["wd","gs","rr"]){const art=board.querySelector('.royal-wallet-unit.'+k+' svg[data-sacred-art="'+k+'"]');assert(art);assert(art.querySelectorAll(".royal-sacred-firework").length>=5);assert(art.querySelectorAll(".royal-sacred-spark").length>=12);}
+ const golden=board.querySelector(".royal-wallet-unit.wd");assert(/Tasbeeh|تسبیح/.test(golden.textContent));assert(/Tasbeeh|تسبیح/.test(golden.title));for(const k of ["wd","gs","rr"]){const art=board.querySelector('.royal-wallet-unit.'+k+' svg[data-sacred-art="'+k+'"]');assert(art);if(k==="wd"){assert.equal(art.querySelectorAll("circle").length,33);assert(!art.querySelector("circle[stroke]"));assert(!art.querySelector("circle[r=\"47\"]"));assert.equal(art.querySelectorAll(".royal-sacred-firework,.royal-sacred-spark").length,0);}else{assert(art.querySelectorAll(".royal-sacred-firework").length>=5);assert(art.querySelectorAll(".royal-sacred-spark").length>=12);}}
+
+ // Gift selection starts blank, and each confirmed gift goes to the selected recipient.
+ const giftApi=app.window.__testRoyal.wallet;
+ giftApi.giftRecipients=async()=>[{uid:"gift-receiver",label:owner?"F1":"M1 A1",owner:!owner}];
+ giftApi.giftHistory=async()=>[];
+ giftApi.CURRENCIES=[{code:"wd",name:"Tasbeeh",symbol:"📿"}];
+ let sentGift=null;giftApi.sendGift=async(...args)=>{sentGift=args;return "gift-test";};
+ click(app,'.royal-dock [data-royal-tab="gifts"]');await new Promise(resolve=>setTimeout(resolve,0));
+ let giftBody=board.querySelector(".royal-body"),giftReceiver=giftBody.querySelector("select"),giftSend=giftBody.querySelector("button");
+ assert.equal(giftReceiver.value,"");assert(giftSend.disabled);
+ giftReceiver.value="gift-receiver";giftReceiver.dispatchEvent(new app.window.Event("change",{bubbles:true}));
+ assert(!giftSend.disabled);giftSend.click();await new Promise(resolve=>setTimeout(resolve,0));
+ assert.equal(sentGift[1],"gift-receiver");assert.equal(sentGift[2],"wd");assert.equal(sentGift[3],1);
+ assert.equal(board.querySelector(".royal-body select").value,"");
 
  // Direct system conversion, no peer-market listing or member-selected rate.
  click(app,'.royal-dock [data-royal-tab="wallet"]');await new Promise(resolve=>setTimeout(resolve,0));
