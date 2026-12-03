@@ -5,9 +5,8 @@ service cloud.firestore {
     // Private wallet. Milestone claims are sequential and use group-only wazaif totals,
     // not a client-supplied count. Recorded recitations are not proof of physical activity.
     // Fixed catalog economics: unit, purchase price, exact half-price refund (WD, GS, RR).
-    function royalPrice(item) {
-      return item is string && item.matches('^([1-9][0-9]?|100)$') ? royalPriceNumber(int(item)) : [];
-    }
+    function royalValidItem(item) {return item is string && item.matches('^([1-9][0-9]?|100)$');}
+    function royalPrice(item) {return royalValidItem(item)?royalPriceNumber(int(item)):[];}
     function royalPriceNumber(i) {
       let k=(i-1)%10;
       return i==12?['wd',50000,25000,0,0]:
@@ -19,10 +18,13 @@ service cloud.firestore {
     // App-only RS: one tenth of a rupee per verified group recitation.
     // Store only spent tenths, never a client-provided earned balance.
     function royalPricePath(item) {return /databases/$(database)/documents/royalPrices/$(item);}
-    function royalPurchasePrice(item) {
+    function royalDefaultWd(item) {
       let p=royalPrice(item);
-      return exists(royalPricePath(item)) ? get(royalPricePath(item)).data.price :
-        (p[0]=='wd'?p[1]:p[0]=='gs'?p[1]*250000:p[1]*500000);
+      return p[0]=='wd'?p[1]:p[0]=='gs'?p[1]*250000:p[1]*500000;
+    }
+    function royalPurchasePrice(item) {
+      let path=royalPricePath(item);
+      return exists(path)?get(path).data.price:royalDefaultWd(item);
     }
     function royalGemPrice(unit) {
       let path=royalPricePath('gem-'+unit);
@@ -37,7 +39,7 @@ service cloud.firestore {
       allow get: if currentMember();
       allow list: if currentMember() && request.query.limit != null && request.query.limit<=110;
       allow create, update: if owner() &&
-        (royalPrice(item).size()==5 || item in ['gem-wd','gem-gs','gem-rr']) &&
+        (royalValidItem(item) || item in ['gem-wd','gem-gs','gem-rr']) &&
         request.resource.data.keys().hasOnly(['price']) && request.resource.data.price is int &&
         request.resource.data.price>0 && request.resource.data.price<=1000000000;
       allow delete: if false;
@@ -51,7 +53,7 @@ service cloud.firestore {
       allow get: if royalVisible(uid);
       allow list: if royalVisible(uid) && request.query.limit != null && request.query.limit <= 100;
       allow create, update: if self(uid) && currentMember() &&
-        royalPrice(item).size() == 5 &&
+        royalValidItem(item) &&
         request.resource.data.keys().hasOnly(['owned','at','paidWd']) &&
         request.resource.data.owned is bool && request.resource.data.at == request.time &&
         getAfter(royalWalletPath(uid)).data.get('shopAt',null) == request.time &&
@@ -72,7 +74,7 @@ service cloud.firestore {
         request.resource.data.keys().hasOnly(['equipped']) &&
         request.resource.data.equipped is string &&
         (request.resource.data.equipped == '' ||
-         (royalPrice(request.resource.data.equipped).size() == 5 &&
+         (royalValidItem(request.resource.data.equipped) &&
           existsAfter(royalItemPath(uid,request.resource.data.equipped)) &&
           getAfter(royalItemPath(uid,request.resource.data.equipped)).data.owned == true));
       allow list: if currentMember() && request.query.limit != null && request.query.limit <= 100;
@@ -134,20 +136,25 @@ service cloud.firestore {
           b.gs == a.gs && b.rr == a.rr && b.wd == a.wd + rewards[i] &&
           exists(wzMemberPath(uid)) && get(wzMemberPath(uid)).data.total >= thresholds[i];
       }
+      function shopBuy(a,b,item,n) {
+        let price=royalPurchasePrice(item);
+        return !royalOwned(uid,item) && n.owned==true && n.paidWd==price &&
+          b.wd==a.wd-price && b.gs==a.gs && b.rr==a.rr;
+      }
+      function shopSell(a,b,item,n) {
+        let p=royalRefund(uid,item);
+        return royalOwned(uid,item) && n.owned==false &&
+          (!existsAfter(royalProfilePath(uid)) || getAfter(royalProfilePath(uid)).data.equipped!=item) &&
+          b.wd==a.wd+p[2] && b.gs==a.gs+p[3] && b.rr==a.rr+p[4];
+      }
       function shop(a,b) {
         let item=b.get('shopItem','');
         let action=b.get('shopAction','');
-        let p=action=='sell' && royalOwned(uid,item)?royalRefund(uid,item):royalPrice(item);
-        return p.size()==5 && b.get('shopAt',null)==request.time &&
+        let n=getAfter(royalItemPath(uid,item)).data;
+        return royalValidItem(item) && b.get('shopAt',null)==request.time &&
           b.diff(a).affectedKeys().hasOnly(['wd','gs','rr','claimed','shopItem','shopAction','shopAt']) &&
-          b.get('claimed',0)==a.get('claimed',0) &&
-          getAfter(royalItemPath(uid,item)).data.at==request.time &&
-          ((action=='buy' && !royalOwned(uid,item) && getAfter(royalItemPath(uid,item)).data.owned==true &&
-            b.wd==a.wd-royalPurchasePrice(item) && b.gs==a.gs && b.rr==a.rr &&
-            getAfter(royalItemPath(uid,item)).data.paidWd==royalPurchasePrice(item)) ||
-           (action=='sell' && royalOwned(uid,item) && getAfter(royalItemPath(uid,item)).data.owned==false &&
-            (!existsAfter(royalProfilePath(uid)) || getAfter(royalProfilePath(uid)).data.equipped!=item) &&
-            b.wd==a.wd+p[2] && b.gs==a.gs+p[3] && b.rr==a.rr+p[4]));
+          b.get('claimed',0)==a.get('claimed',0) && n.at==request.time &&
+          (action=='buy'?shopBuy(a,b,item,n):action=='sell' && shopSell(a,b,item,n));
       }
       function buyGem(a,b) {
         let unit=b.wd==a.wd+1?'wd':b.gs==a.gs+1?'gs':'rr';
@@ -180,7 +187,8 @@ service cloud.firestore {
       allow update: if currentMember() && validWallet(request.resource.data) && validWallet(resource.data) &&
         (request.resource.data.get('giftId','')!=resource.data.get('giftId','') ? gifting(resource.data,request.resource.data) :
           self(uid) && (request.resource.data.get('rsSpent',0)!=resource.data.get('rsSpent',0) ? buyGem(resource.data,request.resource.data) :
-          (exchange(resource.data,request.resource.data) || claim(resource.data,request.resource.data) || shop(resource.data,request.resource.data))));
+          (request.resource.data.get('shopAt',null)!=resource.data.get('shopAt',null)?shop(resource.data,request.resource.data):
+          (exchange(resource.data,request.resource.data) || claim(resource.data,request.resource.data)))));
       allow list, delete: if false;
     }
     match /globalClock/{uid} {
