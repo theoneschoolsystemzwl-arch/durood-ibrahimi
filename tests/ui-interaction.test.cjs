@@ -23,7 +23,7 @@ function build(storage={}){
      window.scrollTo=()=>{};
      window.alert=()=>{};
      window.structuredClone=global.structuredClone;
-     window.__testRoyal={catalog,wallet:{readWallet:async()=>({wd:123,gs:2,rr:1,claimed:0}),watchWallet:(uid,cb)=>{cb({wd:123,gs:2,rr:1,claimed:0,rsSpent:3,rsBonusCents:525});return ()=>{};},watchGenerationEarnings:()=>()=>{},readRecordedTotal:async()=>100,readEquipped:async()=>null,readCollection:async()=>[],readPrices:async()=>({}),itemPrice:x=>x.price*({WD:1,GS:250000,RR:500000}[x.unit]),gemPrice:u=>u==="rr"?1000000:0}};
+     let firstRate=50;window.__testRoyal={catalog,wallet:{readGenerationRate:async()=>firstRate,saveGenerationRate:async(uid,n)=>{firstRate=n;},generationRate:(depth,first=50)=>Math.max(10,first-10*(depth-1)),giftSettings:async()=>({ownerEnabled:true,memberEnabled:true,crossGender:false}),readWallet:async()=>({wd:123,gs:2,rr:1,claimed:0}),watchWallet:(uid,cb)=>{cb({wd:123,gs:2,rr:1,claimed:0,rsSpent:3,rsBonusCents:525});return ()=>{};},watchGenerationEarnings:()=>()=>{},readRecordedTotal:async()=>100,readEquipped:async()=>null,readCollection:async()=>[],readPrices:async()=>({}),itemPrice:x=>x.price*({WD:1,GS:250000,RR:500000}[x.unit]),gemPrice:u=>u==="rr"?1000000:0}};
      window.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
      window.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');};
      for(const [key,value] of Object.entries(storage))window.localStorage.setItem(key,value);
@@ -62,6 +62,21 @@ async function achievementEntry(app,owner=false){
  assert.equal(app.window.getComputedStyle(app.document.querySelector(".bottom-nav")).display,"none");
  assert(board.querySelector('.royal-dock [data-royal-tab="records"][aria-pressed="true"]'));
  assert.equal(!!board.querySelector('[data-royal-tab="settings"]'),owner);
+ if(owner){
+   click(app,'.royal-dock [data-royal-tab="settings"]');
+   await new Promise(resolve=>setTimeout(resolve,0));
+   const rate=board.querySelector("[data-royal-first-rate]");assert(rate,"Generation setting missing");
+   assert.equal(rate.value,"50");
+   rate.value="75";rate.dispatchEvent(new app.window.Event("input",{bubbles:true}));
+   assert.equal(board.querySelector('[data-royal-rate="1"] strong').textContent,"75%");
+   assert.equal(board.querySelector('[data-royal-rate="7"] strong').textContent,"15%");
+   assert.equal(board.querySelector('[data-royal-rate="8"] strong').textContent,"10%");
+   assert(!board.querySelector('[data-royal-rate="9"]'));
+   click(app,"[data-royal-save-rate]");await new Promise(resolve=>setTimeout(resolve,0));
+   assert.equal(await app.window.__testRoyal.wallet.readGenerationRate(),75);
+   click(app,'.royal-dock [data-royal-tab="records"]');
+ }
+
  await new Promise(resolve=>setTimeout(resolve,0));
  assert.equal(board.querySelector('[data-royal-balance="wd"]').textContent,"123");
  assert(board.querySelector(".royal-compact-mission progress"));
