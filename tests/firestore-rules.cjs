@@ -138,6 +138,72 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,runTrans
   await assertFails(setDoc(dress,{equipped:"1"}));
   const ow=doc(ownerDb,"royalWallets",ownerId);
   await assertSucceeds(setDoc(ow,{wd:0,gs:0,rr:0}));
+  // Verified generation credit: a direct inviter proof and each subsequent
+  // immutable edge, with the rate capped at 10% after the fifth generation.
+  const chain=[newId,"gen-child-2","gen-child-3","gen-child-4","gen-child-5","gen-child-6","gen-child-7"];
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const db=ctx.firestore();
+    for(let i=1;i<chain.length;i++){
+      await setDoc(doc(db,"members",chain[i]),{uid:chain[i],role:"member",gender:"male",memberNumber:100+i,inviterUid:chain[i-1],disabled:false});
+      await setDoc(doc(db,"wazaifGroupStats","main","members",chain[i]),{uid:chain[i],total:1000});
+    }
+    await setDoc(doc(db,"members","unrelated-generation"),{uid:"unrelated-generation",role:"member",gender:"male",memberNumber:199,inviterUid:null,disabled:false});
+  });
+  const cert=(db,ancestor,source)=>doc(db,"royalGenerationCredits",ancestor,"members",source);
+  const certify=(source,depth)=>setDoc(cert(ownerDb,ownerId,source),{depth,count:0,at:serverTimestamp()});
+  await assertFails(certify("unrelated-generation",1));
+  await assertFails(certify(ownerId,1));
+  await assertFails(certify(chain[1],2)); // parent certificate absent
+  await assertFails(certify(chain[0],2)); // wrong direct generation
+  await assertFails(updateDoc(ow,{rsBonusCents:5000,rsCreditSource:chain[0],rsCreditAt:serverTimestamp()}));
+  let cumulative=0;
+  const grantCredit=(source,count,bonus)=>{const batch=writeBatch(ownerDb);batch.update(cert(ownerDb,ownerId,source),{count,at:serverTimestamp()});batch.update(ow,{rsBonusCents:bonus,rsCreditSource:source,rsCreditAt:serverTimestamp()});return batch.commit();};
+  for(let i=0;i<chain.length;i++){
+    const depth=Math.min(5,i+1),delta=[5000,4000,3000,2000,1000][depth-1];
+    await assertSucceeds(certify(chain[i],depth));
+    await assertFails(grantCredit(chain[i],1000,cumulative+delta+1));
+    await assertFails(grantCredit(chain[i],1001,cumulative+delta));
+    await assertSucceeds(grantCredit(chain[i],1000,cumulative+delta));
+    cumulative+=delta;
+    await assertFails(grantCredit(chain[i],1000,cumulative+delta));
+  }
+  if((await getDoc(ow)).get("rsBonusCents")!==17000)throw Error("Deep generation rate mismatch");
+  await assertFails(getDoc(cert(newDb,ownerId,chain[0])));
+  await assertFails(updateDoc(cert(ownerDb,ownerId,chain[0]),{count:1001,at:serverTimestamp()}));
+  await env.withSecurityRulesDisabled(async ctx=>{await updateDoc(doc(ctx.firestore(),"wazaifGroupStats","main","members",chain[0]),{total:1001});});
+  await assertSucceeds(grantCredit(chain[0],1001,17005)); // fractional cent denomination
+  await assertSucceeds(updateDoc(ow,{wd:1,rsSpent:100})); // spend verified group bonus without own recitations
+  await assertFails(updateDoc(ow,{wd:2,rsSpent:1701})); // cannot overspend or alter price
+  // The same rules work for a female inviter; a non-owner may not certify an
+  // unrelated or opposite-gender source even if it has a group count.
+  const femaleAncestor="gen-female-root",femaleSource="gen-female-child";
+  const generationFemaleDb=env.authenticatedContext(femaleAncestor,{auth_time:1700000000}).firestore();
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const db=ctx.firestore();
+    await setDoc(doc(db,"members",femaleAncestor),{uid:femaleAncestor,role:"member",gender:"female",memberNumber:201,inviterUid:ownerId,disabled:false});
+    await setDoc(doc(db,"members",femaleSource),{uid:femaleSource,role:"member",gender:"female",memberNumber:202,inviterUid:femaleAncestor,disabled:false});
+    await setDoc(doc(db,"activeLogins",femaleAncestor),{authTime:1700000000});
+    await setDoc(doc(db,"wazaifGroupStats","main","members",femaleSource),{uid:femaleSource,total:1000});
+  });
+  const femaleWallet=doc(generationFemaleDb,"royalWallets",femaleAncestor);
+  await assertSucceeds(setDoc(femaleWallet,{wd:0,gs:0,rr:0}));
+  await assertFails(setDoc(cert(generationFemaleDb,femaleAncestor,chain[0]),{depth:1,count:0,at:serverTimestamp()}));
+  await assertSucceeds(setDoc(cert(generationFemaleDb,femaleAncestor,femaleSource),{depth:1,count:0,at:serverTimestamp()}));
+  const femaleCredit=writeBatch(generationFemaleDb);
+  femaleCredit.update(cert(generationFemaleDb,femaleAncestor,femaleSource),{count:1000,at:serverTimestamp()});
+  femaleCredit.update(femaleWallet,{rsBonusCents:5000,rsCreditSource:femaleSource,rsCreditAt:serverTimestamp()});
+  await assertSucceeds(femaleCredit.commit());
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const db=ctx.firestore(),batch=writeBatch(db);
+    for(const member of [...chain.slice(1),"unrelated-generation",femaleAncestor,femaleSource]){
+      batch.delete(doc(db,"members",member));batch.delete(doc(db,"wazaifGroupStats","main","members",member));
+    }
+    for(const source of chain)batch.delete(cert(db,ownerId,source));
+    batch.delete(cert(db,femaleAncestor,femaleSource));batch.delete(doc(db,"royalWallets",femaleAncestor));batch.delete(doc(db,"activeLogins",femaleAncestor));
+    batch.update(doc(db,"wazaifGroupStats","main","members",newId),{total:1000});
+    batch.set(doc(db,"royalWallets",ownerId),{wd:0,gs:0,rr:0});
+    await batch.commit();
+  });
   const gift=(db,from,to,mode,amount,delta,tag)=>{const id="giftTest"+tag.padStart(12,"0"),batch=writeBatch(db);const p={giftId:id,giftAt:serverTimestamp()};batch.set(doc(db,"royalGifts",id),{from,to,mode,unit:"wd",amount,at:serverTimestamp()});if(mode==="transfer")batch.update(doc(db,"royalWallets",from),{...p,wd:increment(-amount)});batch.update(doc(db,"royalWallets",to),{...p,wd:increment(delta)});return batch.commit();};
   await assertFails(gift(newDb,newId,ownerId,"grant",100,100,"1"));
   await assertFails(gift(newDb,newId,ownerId,"transfer",100,101,"2"));
