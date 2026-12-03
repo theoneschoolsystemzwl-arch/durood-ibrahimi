@@ -31,17 +31,34 @@ service cloud.firestore {
       let path=royalPricePath('gem-'+unit);
       return exists(path)?(get(path).data.get('active',true)?get(path).data.price:0):(unit=='rr'?1000000:0);
     }
+    function royalPayUnit(item) {
+      let path=royalPricePath(item);
+      let fallback=item.matches('^gem-.*')?'rs':'wd';
+      return exists(path)?get(path).data.get('currency',fallback):fallback;
+    }
+    function royalPaid(d,unit,price) {
+      return price>0 && (unit=='wd' ?
+        d.get('paidWd',0)==price && d.get('paidWd',0) is int && !d.keys().hasAny(['paidUnit','paidPrice']) :
+        d.get('paidUnit','')==unit && d.get('paidPrice',0)==price && d.get('paidPrice',0) is int && !('paidWd' in d));
+    }
     function royalRefund(uid,item) {
       let d=get(royalItemPath(uid,item)).data;
       let p=d.get('paidWd',0);
-      return p>0?['wd',p,int(p / 2),0,0]:royalPrice(item);
+      let n=d.get('paidPrice',0);
+      let u=d.get('paidUnit','');
+      let half=int(n / 2);
+      let odd=n % 2;
+      return p>0?['wd',p,int(p / 2),0,0,0]:n>0?
+        [u,n,u=='gs'?odd*125000:0,u=='gs'?half:u=='rr'?odd:0,u=='rr'?half:0,u=='rs'?n*5:0]:royalPrice(item);
     }
     function royalValidListing(d) {
       let adjusted=d.get('listPrice',0)*(100-d.get('discount',0));
       let effective=int(adjusted / 100);
       return d.price is int && d.price>0 && d.price<=1000000000 &&
         (d.keys().hasOnly(['price']) ||
-         (d.keys().hasAll(['price','listPrice','discount','active']) && d.keys().hasOnly(['price','listPrice','discount','active']) &&
+         (d.keys().hasAll(['price','listPrice','discount','active']) && d.keys().hasOnly(['price','listPrice','discount','active','currency','publishedAt']) &&
+          (!('currency' in d) || d.currency in ['rs','wd','gs','rr']) &&
+          (!('publishedAt' in d) || (d.publishedAt is timestamp && d.publishedAt<=request.time)) &&
           d.listPrice is int && d.listPrice>=1 && d.listPrice<=1000000000 &&
           d.discount is int && d.discount>=0 && d.discount<=99 && d.active is bool &&
           d.price==(effective<1?1:effective)));
@@ -64,17 +81,19 @@ service cloud.firestore {
       allow list: if royalVisible(uid) && request.query.limit != null && request.query.limit <= 100;
       allow create, update: if self(uid) && currentMember() &&
         royalValidItem(item) &&
-        request.resource.data.keys().hasOnly(['owned','at','paidWd']) &&
+        request.resource.data.keys().hasOnly(['owned','at','paidWd','paidUnit','paidPrice']) &&
         request.resource.data.owned is bool && request.resource.data.at == request.time &&
         getAfter(royalWalletPath(uid)).data.get('shopAt',null) == request.time &&
         get(royalWalletPath(uid)).data.get('shopAt',null) != request.time &&
         getAfter(royalWalletPath(uid)).data.shopItem == item &&
         ((request.resource.data.owned == true && !royalOwned(uid,item) &&
           getAfter(royalWalletPath(uid)).data.shopAction == 'buy' &&
-          request.resource.data.paidWd is int && request.resource.data.paidWd>0 && request.resource.data.paidWd==royalPurchasePrice(item)) ||
+          royalPaid(request.resource.data,royalPayUnit(item),royalPurchasePrice(item))) ||
          (request.resource.data.owned == false && royalOwned(uid,item) &&
           getAfter(royalWalletPath(uid)).data.shopAction == 'sell' &&
-          request.resource.data.get('paidWd',0)==resource.data.get('paidWd',0)));
+          request.resource.data.get('paidWd',0)==resource.data.get('paidWd',0) &&
+          request.resource.data.get('paidUnit','')==resource.data.get('paidUnit','') &&
+          request.resource.data.get('paidPrice',0)==resource.data.get('paidPrice',0)));
       allow delete: if false;
     }
     match /royalProfiles/{uid} {
@@ -191,7 +210,7 @@ service cloud.firestore {
     }
     match /royalWallets/{uid} {
       function validWallet(d) {
-        return d.keys().hasAll(['wd','gs','rr']) && d.keys().hasOnly(['wd','gs','rr','claimed','shopItem','shopAction','shopAt','giftId','giftAt','rsSpent','rsBonusCents','rsBonusMilli','rsCreditSource','rsCreditAt']) &&
+        return d.keys().hasAll(['wd','gs','rr']) && d.keys().hasOnly(['wd','gs','rr','claimed','shopItem','shopAction','shopAt','gemItem','gemAt','giftId','giftAt','rsSpent','rsBonusCents','rsBonusMilli','rsCreditSource','rsCreditAt']) &&
           d.wd is int && d.gs is int && d.rr is int &&
           d.wd >= 0 && d.gs >= 0 && d.rr >= 0 &&
           d.wd <= 9000000000000000 && d.gs <= 9000000000000000 && d.rr <= 9000000000000000 &&
@@ -215,34 +234,49 @@ service cloud.firestore {
           b.gs == a.gs && b.rr == a.rr && b.wd == a.wd + rewards[i] &&
           exists(wzMemberPath(uid)) && get(wzMemberPath(uid)).data.total >= thresholds[i];
       }
+      function payment(a,b,unit,cost,gem) {
+        return cost>0 && unit in ['wd','gs','rr','rs'] &&
+          b.wd==a.wd-(unit=='wd'?cost:0)+(gem=='wd'?1:0) &&
+          b.gs==a.gs-(unit=='gs'?cost:0)+(gem=='gs'?1:0) &&
+          b.rr==a.rr-(unit=='rr'?cost:0)+(gem=='rr'?1:0) &&
+          b.get('rsSpent',0)==a.get('rsSpent',0)+(unit=='rs'?cost*10:0) &&
+          (unit=='rs'?royalGroupEarned(uid)+a.get('rsBonusCents',0)*10+a.get('rsBonusMilli',0)>=b.get('rsSpent',0)*100:
+           a.get(unit,0)>=cost);
+      }
       function shopBuy(a,b,item,n) {
         let price=royalPurchasePrice(item);
-        return price>0 && !royalOwned(uid,item) && n.owned==true && n.paidWd==price &&
-          b.wd==a.wd-price && b.gs==a.gs && b.rr==a.rr;
+        let unit=royalPayUnit(item);
+        return !royalOwned(uid,item) && n.owned==true && royalPaid(n,unit,price) && payment(a,b,unit,price,'');
       }
       function shopSell(a,b,item,n) {
         let p=royalRefund(uid,item);
         return royalOwned(uid,item) && n.owned==false &&
           (!existsAfter(royalProfilePath(uid)) || getAfter(royalProfilePath(uid)).data.equipped!=item) &&
-          b.wd==a.wd+p[2] && b.gs==a.gs+p[3] && b.rr==a.rr+p[4];
+          b.wd==a.wd+p[2] && b.gs==a.gs+p[3] && b.rr==a.rr+p[4] &&
+          b.get('rsSpent',0)==a.get('rsSpent',0)-(p.size()>5?p[5]:0);
       }
       function shop(a,b) {
         let item=b.get('shopItem','');
         let action=b.get('shopAction','');
         let n=getAfter(royalItemPath(uid,item)).data;
         return royalValidItem(item) && b.get('shopAt',null)==request.time &&
-          b.diff(a).affectedKeys().hasOnly(['wd','gs','rr','claimed','shopItem','shopAction','shopAt']) &&
+          b.diff(a).affectedKeys().hasOnly(['wd','gs','rr','rsSpent','claimed','shopItem','shopAction','shopAt']) &&
           b.get('claimed',0)==a.get('claimed',0) && n.at==request.time &&
           (action=='buy'?shopBuy(a,b,item,n):action=='sell' && shopSell(a,b,item,n));
       }
       function buyGem(a,b) {
         let unit=b.wd==a.wd+1?'wd':b.gs==a.gs+1?'gs':'rr';
         let cost=royalGemPrice(unit);
-        return b.diff(a).affectedKeys().hasOnly(['wd','gs','rr','rsSpent','claimed']) && b.get('claimed',0)==a.get('claimed',0) && cost>0 &&
-          b.get('rsSpent',0)==a.get('rsSpent',0)+cost*10 &&
-          b.wd==a.wd+(unit=='wd'?1:0) && b.gs==a.gs+(unit=='gs'?1:0) &&
-          b.rr==a.rr+(unit=='rr'?1:0) &&
-          royalGroupEarned(uid)+b.get('rsBonusCents',0)*10+b.get('rsBonusMilli',0)>=b.rsSpent*100;
+        return b.diff(a).affectedKeys().hasOnly(['wd','gs','rr','rsSpent','claimed']) && b.get('claimed',0)==a.get('claimed',0) &&
+          royalPayUnit('gem-'+unit)=='rs' && payment(a,b,'rs',cost,unit);
+      }
+      function buyGemV2(a,b) {
+        let gem=b.get('gemItem','');
+        let unit=royalPayUnit('gem-'+gem);
+        let cost=royalGemPrice(gem);
+        return gem in ['wd','gs','rr'] && b.get('gemAt',null)==request.time &&
+          b.diff(a).affectedKeys().hasOnly(['wd','gs','rr','rsSpent','claimed','gemItem','gemAt']) &&
+          b.get('claimed',0)==a.get('claimed',0) && payment(a,b,unit,cost,gem);
       }
       function generationCredit(a,b) {
         let source=b.get('rsCreditSource','');
@@ -279,9 +313,10 @@ service cloud.firestore {
       allow update: if currentMember() && validWallet(request.resource.data) && validWallet(resource.data) &&
         (request.resource.data.get('giftId','')!=resource.data.get('giftId','') ? gifting(resource.data,request.resource.data) :
           self(uid) && ((request.resource.data.get('rsBonusMilli',0)!=resource.data.get('rsBonusMilli',0) || request.resource.data.get('rsCreditAt',null)!=resource.data.get('rsCreditAt',null)) ? generationCredit(resource.data,request.resource.data) :
-          request.resource.data.get('rsSpent',0)!=resource.data.get('rsSpent',0) ? buyGem(resource.data,request.resource.data) :
           (request.resource.data.get('shopAt',null)!=resource.data.get('shopAt',null)?shop(resource.data,request.resource.data):
-          (exchange(resource.data,request.resource.data) || claim(resource.data,request.resource.data)))));
+          (request.resource.data.get('gemAt',null)!=resource.data.get('gemAt',null)?buyGemV2(resource.data,request.resource.data):
+          (request.resource.data.get('rsSpent',0)!=resource.data.get('rsSpent',0)?buyGem(resource.data,request.resource.data):
+          (exchange(resource.data,request.resource.data) || claim(resource.data,request.resource.data)))))));
       allow list, delete: if false;
     }
     match /globalClock/{uid} {

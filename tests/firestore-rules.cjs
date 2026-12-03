@@ -158,6 +158,32 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,runTrans
   await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"royalWallets",newId),{wd:1500,gs:0,rr:0,claimed:2});});
   await assertSucceeds(setDoc(whitePrice,{price:10}));
   await assertSucceeds(setDoc(listing,{price:2000}));
+  // Four payment currencies use the saved currency, never a client-selected payment.
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"royalWallets",newId),{wd:5000,gs:5,rr:5,claimed:2});});
+  const offerCurrency=(unit,price,active=true)=>({price,listPrice:price,discount:0,active,currency:unit,publishedAt:serverTimestamp()});
+  await assertFails(setDoc(listing,offerCurrency("bad",10)));
+  await assertFails(setDoc(doc(newDb,"royalPrices","1"),offerCurrency("rs",10)));
+  await assertSucceeds(setDoc(listing,offerCurrency("rs",10,false)));
+  await assertSucceeds(setDoc(listing,offerCurrency("rs",10,true)));
+  const buyCurrency=(unit,price,wallet)=>runTransaction(newDb,async tx=>{tx.update(w,{...wallet,shopItem:"1",shopAction:"buy",shopAt:serverTimestamp()});tx.set(item,{owned:true,at:serverTimestamp(),paidUnit:unit,paidPrice:price});});
+  const sellCurrency=(unit,price,wallet)=>runTransaction(newDb,async tx=>{tx.update(w,{...wallet,shopItem:"1",shopAction:"sell",shopAt:serverTimestamp()});tx.set(item,{owned:false,at:serverTimestamp(),paidUnit:unit,paidPrice:price});});
+  await assertFails(buyCurrency("gs",10,{gs:0}));await assertFails(buyCurrency("rs",10,{rsSpent:90}));
+  await assertSucceeds(buyCurrency("rs",10,{rsSpent:100}));
+  await assertSucceeds(setDoc(listing,offerCurrency("rr",2,false)));
+  await assertFails(sellCurrency("rs",10,{rsSpent:0}));await assertSucceeds(sellCurrency("rs",10,{rsSpent:50}));
+  await assertFails(buyCurrency("rr",2,{rr:3}));
+  await assertSucceeds(setDoc(listing,offerCurrency("rr",2,true)));
+  await assertFails(buyCurrency("rr",2,{rr:4}));await assertSucceeds(buyCurrency("rr",2,{rr:3}));
+  await assertFails(sellCurrency("rr",2,{rr:5}));await assertSucceeds(sellCurrency("rr",2,{rr:4}));
+  await assertSucceeds(setDoc(listing,offerCurrency("gs",3)));
+  await assertSucceeds(buyCurrency("gs",3,{gs:2}));
+  await assertSucceeds(sellCurrency("gs",3,{gs:3,wd:130000}));
+  await assertSucceeds(setDoc(whitePrice,offerCurrency("rr",2)));
+  await assertFails(updateDoc(w,{wd:130001,rsSpent:70}));
+  await assertFails(updateDoc(w,{wd:130001,rr:3,gemItem:"wd",gemAt:serverTimestamp()}));
+  await assertSucceeds(updateDoc(w,{wd:130001,rr:2,gemItem:"wd",gemAt:serverTimestamp()}));
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"royalWallets",newId),{wd:1500,gs:0,rr:0,claimed:2});});
+  await assertSucceeds(setDoc(whitePrice,{price:10}));await assertSucceeds(setDoc(listing,{price:2000}));
   const ow=doc(ownerDb,"royalWallets",ownerId);
   await assertSucceeds(setDoc(ow,{wd:0,gs:0,rr:0}));
   // Verified generation credit: a direct inviter proof and each subsequent
