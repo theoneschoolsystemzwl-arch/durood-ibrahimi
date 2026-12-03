@@ -95,9 +95,8 @@ service cloud.firestore {
     function sacredReserveAfter(uid,unit) {
       return existsAfter(royalProfilePath(uid))?sacredReserved(getAfter(royalProfilePath(uid)).data,unit):0;
     }
-    function sacredWalletSafe(uid,a,b) {
-      return (b.gs>=a.gs || b.gs>=sacredReserveAfter(uid,'gs')) &&
-        (b.rr>=a.rr || b.rr>=sacredReserveAfter(uid,'rr'));
+    function sacredBalanceSafe(uid,unit,balance) {
+      return balance>=2 || balance>=sacredReserveAfter(uid,unit);
     }
     function sacredListingStock(uid,unit) {
       let path=marketListingPath(uid+'~gem-'+unit);
@@ -453,7 +452,7 @@ service cloud.firestore {
           ((b.rr == a.rr && b.gs > a.gs && b.gs-a.gs <= 90000000000 &&
           a.wd-b.wd == (b.gs-a.gs)*rates.wdPerYd) ||
           (b.wd == a.wd && b.rr > a.rr && b.rr-a.rr <= 90000000000 &&
-          a.gs-b.gs == (b.rr-a.rr)*rates.ydPerRr));
+          a.gs-b.gs == (b.rr-a.rr)*rates.ydPerRr && sacredBalanceSafe(uid,'gs',b.gs)));
       }
       function claim(a,b) {
         let from=a.get('claimed',0);
@@ -483,7 +482,7 @@ service cloud.firestore {
           b.rr==a.rr-(unit=='rr'?cost:0)+(gem=='rr'?1:0) &&
           b.get('rsSpent',0)==a.get('rsSpent',0)+(unit=='rs'?cost*10:0) &&
           (unit=='rs'?royalGroupEarned(uid)+a.get('rsBonusCents',0)*10+a.get('rsBonusMilli',0)>=b.get('rsSpent',0)*100:
-           a.get(unit,0)>=cost);
+           (unit=='wd'?a.wd>=cost:a.get(unit,0)>=cost && sacredBalanceSafe(uid,unit,b.get(unit,0))));
       }
       function shopBuy(a,b,item,n) {
         let price=royalPurchasePrice(item);
@@ -562,7 +561,7 @@ service cloud.firestore {
             b.rr==a.rr+(g.currency=='rr'?g.price:0)-(gem=='rr'?1:0) &&
             b.get('rsSpent',0)==a.get('rsSpent',0) &&
             b.get('rsBonusMilli',0)==a.get('rsBonusMilli',0)+(g.currency=='rs'?g.price*1000:0) &&
-            (gem=='' || a.get(gem,0)>=1));
+            (gem=='' || a.get(gem,0)>=1 && (gem=='wd' || sacredBalanceSafe(uid,gem,b.get(gem,0)))));
       }
       function gifting(a,b) {
         let id=b.get('giftId','');
@@ -571,10 +570,9 @@ service cloud.firestore {
           !exists(royalGiftPath(id)) && b.get('giftAt',null)==request.time &&
           g.at==request.time && g.from==request.auth.uid &&
           ((uid==g.to && giftDelta(a,b,g,1)) ||
-           (uid==g.from && g.mode=='transfer' && giftDelta(a,b,g,-1)));
+           (uid==g.from && g.mode=='transfer' && giftDelta(a,b,g,-1) && (g.unit=='wd' || sacredBalanceSafe(uid,g.unit,b.get(g.unit,0)))));
       }
       allow update: if currentMember() && validWallet(request.resource.data) && validWallet(resource.data) &&
-        sacredWalletSafe(uid,resource.data,request.resource.data) &&
         (request.resource.data.get('giftId','')!=resource.data.get('giftId','') ? (request.resource.data.get('giftId','').matches('^market:[A-Za-z0-9]{20}$')?marketWallet(resource.data,request.resource.data):gifting(resource.data,request.resource.data)) :
           self(uid) && ((request.resource.data.get('shopAt',null)!=resource.data.get('shopAt',null)) ? shop(resource.data,request.resource.data) :
           ((request.resource.data.get('rsBonusMilli',0)!=resource.data.get('rsBonusMilli',0) || request.resource.data.get('rsCreditAt',null)!=resource.data.get('rsCreditAt',null)) ? generationCredit(resource.data,request.resource.data) :
