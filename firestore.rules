@@ -94,7 +94,12 @@ service cloud.firestore {
       return gem!=''?exists(royalWalletPath(uid)) && get(royalWalletPath(uid)).data.get(gem,0)>0:
         royalOwned(uid,item) && (!exists(royalProfilePath(uid)) || get(royalProfilePath(uid)).data.equipped!=item);
     }
-    function marketVisible(d) {return owner() || d.seller==request.auth.uid || d.gender==myGender();}
+    // Public to active signed-in members only: listed assets, not the seller's private profile.
+    function marketVisible(d) {return d.seller==request.auth.uid || d.active==true;}
+    function marketListedItem(uid,item) {
+      let path=marketListingPath(uid+'~'+item);
+      return exists(path) && get(path).data.active==true && get(path).data.seller==uid && get(path).data.item==item;
+    }
     match /royalMarketListings/{id} {
       allow get: if currentMember() && (id.split('~')[0]==request.auth.uid || marketVisible(resource.data));
       allow list: if currentMember() && request.query.limit!=null && request.query.limit<=200 && marketVisible(resource.data);
@@ -135,7 +140,6 @@ service cloud.firestore {
         return id.matches('^[A-Za-z0-9]{20}$') &&
           g.keys().hasOnly(['seller','buyer','item','listing','price','currency','at']) &&
           g.buyer==request.auth.uid && g.seller!=g.buyer && active(g.seller) &&
-          (owner() || matchingGender(get(memberPath(g.seller)).data)) &&
           marketItem(g.item) && g.listing==g.seller+'~'+g.item &&
           g.at==request.time && g.price is int && g.price>0 && g.price<=1000000000 &&
           g.currency in ['rs','wd','gs','rr'] &&
@@ -158,7 +162,7 @@ service cloud.firestore {
         ((uid==g.buyer && d.owned==true && !royalOwned(uid,item)) || (uid==g.seller && d.owned==false));
     }
     match /royalInventory/{uid}/items/{item} {
-      allow get: if royalVisible(uid);
+      allow get: if royalVisible(uid) || (currentMember() && marketListedItem(uid,item));
       allow list: if royalVisible(uid) && request.query.limit != null && request.query.limit <= 100;
       allow create, update: if self(uid) && currentMember() &&
         royalValidItem(item) &&

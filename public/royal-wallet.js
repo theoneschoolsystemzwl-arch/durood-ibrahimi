@@ -281,12 +281,33 @@ const marketRef=id=>doc(db,"royalMarketListings",id);
 const marketId=(uid,item)=>uid+"~"+item;
 const marketGem=item=>item.startsWith("gem-")?item.slice(4):"";
 function marketBasis(d){return {...(d.paidWd?{paidWd:d.paidWd}:{}),...(d.paidPrice?{paidPrice:d.paidPrice,paidUnit:d.paidUnit}:{})};}
+function marketRows(rows){return rows.map(x=>({id:x.id,...x.data()})).filter(x=>listingKey(x.item)&&SHOP_CURRENCIES.includes(x.currency)&&Number.isSafeInteger(x.price)&&x.price>0&&x.price<=1000000000);}
+function availableMarket(rows,uid){return marketRows(rows).filter(x=>x.seller!==uid&&x.active).sort((a,b)=>(b.updatedAt?.toMillis?.()??0)-(a.updatedAt?.toMillis?.()??0));}
 export async function readMemberMarket(uid){
- ref(uid);const me=await getDocFromServer(doc(db,"members",uid));if(!me.exists())throw Error("Member unavailable");
- const p=me.data(),rows=await allRewardDocs(collection(db,"royalMarketListings"),p.role==="owner"?[]:[where("gender","==",p.gender??"male")]);
- const all=rows.map(x=>({id:x.id,...x.data()})).filter(x=>listingKey(x.item)&&SHOP_CURRENCIES.includes(x.currency)&&Number.isSafeInteger(x.price)&&x.price>0);
- return {own:all.filter(x=>x.seller===uid),available:all.filter(x=>x.seller!==uid&&x.active).sort((a,b)=>(b.updatedAt?.toMillis?.()??0)-(a.updatedAt?.toMillis?.()??0))};
+ ref(uid);const path=collection(db,"royalMarketListings");
+ const [own,available]=await Promise.all([allRewardDocs(path,[where("seller","==",uid)]),allRewardDocs(path,[where("active","==",true)])]);
+ return {own:marketRows(own),available:availableMarket(available,uid)};
 }
+// Watch every bounded query page. Rebuild subsequent pages if a boundary changes;
+// never publish partial results or cache-only snapshots.
+function watchRewardPages(path,clauses,callback,onError){
+ let stopped=false;const pages=[],stops=[],tokens=[];
+ function clearAfter(index){while(stops.length>index+1){stops.pop()?.();tokens.pop();}pages.length=Math.min(pages.length,index+1);}
+ function subscribe(i,after){
+  const token={};tokens[i]=token;
+  stops[i]=onSnapshot(query(path,...clauses,...(after?[startAfter(after)]:[]),limit(200)),{includeMetadataChanges:true},snap=>{
+   if(stopped||tokens[i]!==token||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+   const previous=pages[i]?.at(-1)?.id;pages[i]=snap.docs;
+   if(snap.docs.length===200){
+    if(stops[i+1]&&previous===snap.docs.at(-1).id){if(pages.length===stops.length&&pages.at(-1)?.length<200)callback(pages.flat());return;}
+    clearAfter(i);subscribe(i+1,snap.docs.at(-1));
+   }else{clearAfter(i);callback(pages.flat());}
+  },onError);
+ }
+ subscribe(0,null);return ()=>{stopped=true;stops.forEach(stop=>stop?.());};
+}
+export function watchMemberMarket(uid,callback,onError){ref(uid);return watchRewardPages(collection(db,"royalMarketListings"),[where("active","==",true)],rows=>callback(availableMarket(rows,uid)),onError);}
+export function watchMemberSales(uid,callback,onError){ref(uid);return watchRewardPages(collection(db,"royalMarketSales"),[where("seller","==",uid)],rows=>callback(rows.map(x=>({id:x.id,...x.data()})).filter(x=>x.seller===uid&&listingKey(x.item)&&Number.isSafeInteger(x.price)&&SHOP_CURRENCIES.includes(x.currency))),onError);}
 export async function saveMemberListing(uid,item,price,currency,active){
  ref(uid);item=String(item);
  if(!listingKey(item)||!SHOP_CURRENCIES.includes(currency)||!Number.isSafeInteger(price)||price<1||price>1000000000||typeof active!=="boolean")throw Error("Invalid listing");
