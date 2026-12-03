@@ -138,8 +138,16 @@ service cloud.firestore {
     function achievementRewardsPath() {return /databases/$(database)/documents/royalSettings/achievementRewards;}
     match /royalSettings/achievementRewards {
       allow get: if currentMember();
-      allow create, update: if owner() && request.resource.data.keys().hasOnly(['rewards']) &&
-        request.resource.data.rewards is list && request.resource.data.rewards.size()==102;
+      function validAchievementSettings() {
+        let d=request.resource.data;
+        return d.keys().hasOnly(['rewards','layout','revision']) && d.rewards is list && d.rewards.size()==102 &&
+          ((!('layout' in d) && !('revision' in d)) ||
+            (d.layout is list && d.layout.size()<=32 && d.revision is int && d.revision>=1));
+      }
+      allow create: if owner() && validAchievementSettings();
+      allow update: if owner() && validAchievementSettings() &&
+        (!('layout' in resource.data) || ('layout' in request.resource.data &&
+          request.resource.data.revision==resource.data.revision+1));
       allow list, delete: if false;
     }
     match /royalSettings/gifts {
@@ -234,14 +242,18 @@ service cloud.firestore {
           a.gs-b.gs == (b.rr-a.rr)*2));
       }
       function claim(a,b) {
-        let i=a.get('claimed',0);
+        let from=a.get('claimed',0);
+        let i=b.get('claimed',0)-1;
         let thresholds=[100,1000,10000,100000,1000000,10000000];
         let path=achievementRewardsPath();
         let rewards=exists(path)?get(path).data.rewards:[];
-        let reward=i<6 && rewards.size()==102?rewards[50+i]:0;
-        return b.diff(a).affectedKeys().hasOnly(['wd','claimed','achievementConfigured']) && i < 6 &&
-          b.get('claimed',0)==i+1 && b.get('achievementConfigured',false)==true &&
+        let reward=i>=0 && i<6 && rewards.size()==102?rewards[50+i]:0;
+        return b.diff(a).affectedKeys().hasOnly(['wd','claimed','achievementConfigured']) &&
+          i>=from && i<6 && b.get('achievementConfigured',false)==true &&
           reward is int && reward>0 && reward<=1000000000 && b.wd==a.wd+reward &&
+          (from>0 || i<=0 || rewards[50]==0) && (from>1 || i<=1 || rewards[51]==0) &&
+          (from>2 || i<=2 || rewards[52]==0) && (from>3 || i<=3 || rewards[53]==0) &&
+          (from>4 || i<=4 || rewards[54]==0) &&
           exists(wzMemberPath(uid)) && get(wzMemberPath(uid)).data.total>=thresholds[i];
       }
       function reverseLegacyReward(a,b) {

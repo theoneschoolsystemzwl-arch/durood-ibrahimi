@@ -97,12 +97,47 @@ function verifiedRewards(s){
  return [...values];
 }
 export async function readAchievementRewards(){return verifiedRewards(await getDocFromServer(achievementRef()));}
+// Layout ids are stable; built-in mission ids remain bound to their original claim rules.
+function checkedAchievementLayout(layout){
+ if(!Array.isArray(layout)||layout.length>32)throw Error("Invalid categories");
+ const cats=new Set(),ids=new Set();let count=0;
+ return layout.map(c=>{
+  if(typeof c.id!=="string"||!c.id||c.id.length>80||cats.has(c.id)||typeof c.name!=="string"||!c.name.trim()||c.name.length>60||typeof c.nameUr!=="string"||!c.nameUr.trim()||c.nameUr.length>60||!Array.isArray(c.rows))throw Error("Invalid category");
+  cats.add(c.id);
+  return {id:c.id,name:c.name.trim(),nameUr:c.nameUr.trim(),rows:c.rows.map(m=>{
+   const builtin=Number.isInteger(m.id)&&m.id>=1&&m.id<=102,custom=typeof m.id==="string"&&/^row-[a-z0-9-]{1,75}$/.test(m.id);
+   if((!builtin&&!custom)||ids.has(m.id)||++count>300||typeof m.title!=="string"||!m.title.trim()||m.title.length>200||!Number.isSafeInteger(m.target)||m.target<1||m.target>1000000000000||!Number.isSafeInteger(m.reward)||m.reward<0||m.reward>1000000000)throw Error("Invalid achievement row");
+   if(builtin&&m.id>=51&&m.id<=56&&(c.id!=="Lifetime"||m.target!==MILESTONES[m.id-51].target))throw Error("Verified milestone identity is fixed");
+   ids.add(m.id);return {id:m.id,title:m.title.trim(),target:m.target,reward:m.reward};
+  })};
+ });
+}
+function achievementEditorFrom(s){
+ const rewards=verifiedRewards(s),data=s.exists()?s.data():{};
+ const revision=data.revision??0;
+ if(!Number.isSafeInteger(revision)||revision<0)throw Error("Invalid achievement revision");
+ const layout=data.layout===undefined?null:checkedAchievementLayout(data.layout).map(c=>({...c,rows:c.rows.map(m=>({...m,reward:typeof m.id==="number"?rewards[m.id-1]:m.reward}))}));
+ return {rewards,layout,revision};
+}
+export async function readAchievementEditor(){return achievementEditorFrom(await getDocFromServer(achievementRef()));}
+export async function saveAchievementEditor(uid,layout,expectedRevision){
+ ref(uid);const checked=checkedAchievementLayout(layout),r=achievementRef(),rewards=defaultRewards();
+ for(const c of checked)for(const m of c.rows)if(typeof m.id==="number")rewards[m.id-1]=m.reward;
+ await runTransaction(db,async tx=>{const old=achievementEditorFrom(await tx.get(r));if(old.revision!==expectedRevision)throw Error("Settings changed elsewhere. Reopen settings.");tx.set(r,{rewards,layout:checked,revision:old.revision+1});});
+ const saved=await readAchievementEditor();
+ if(saved.revision!==expectedRevision+1||JSON.stringify(saved.layout)!==JSON.stringify(checked)||JSON.stringify(saved.rewards)!==JSON.stringify(rewards))throw Error("Achievement layout not confirmed");
+ return saved;
+}
 export async function saveAchievementRewards(uid,updates){
  ref(uid);const entries=Object.entries(updates);
  if(!entries.length||entries.some(([id,n])=>!Number.isInteger(Number(id))||Number(id)<1||Number(id)>102||!Number.isSafeInteger(n)||n<0||n>1000000000))throw Error("Invalid achievement reward");
  const r=achievementRef();
- await runTransaction(db,async tx=>{const values=verifiedRewards(await tx.get(r));for(const [id,n] of entries)values[Number(id)-1]=n;tx.set(r,{rewards:values});});
+ await runTransaction(db,async tx=>{const old=achievementEditorFrom(await tx.get(r)),values=old.rewards;for(const [id,n] of entries){if(old.layout&&!old.layout.some(c=>c.rows.some(m=>m.id===Number(id))))throw Error("Deleted achievement");values[Number(id)-1]=n;}tx.set(r,old.layout?{rewards:values,layout:old.layout,revision:old.revision+1}:{rewards:values});});
  const values=await readAchievementRewards();if(entries.some(([id,n])=>values[Number(id)-1]!==n))throw Error("Achievement rewards not confirmed");return values;
+}
+export function nextConfiguredMilestone(rewards,claimed){
+ for(let i=claimed;i<MILESTONES.length;i++)if(rewards[50+i]>0)return i;
+ return -1;
 }
 export const legacyRewardReversible=d=>!!d&&d.claimed===1&&d.wd>=100&&!d.firstRewardReversed&&!d.achievementConfigured;
 export async function reverseLegacyFirstReward(uid){
@@ -110,7 +145,7 @@ export async function reverseLegacyFirstReward(uid){
  return runTransaction(db,async tx=>{const snap=await tx.get(r),d=verified(snap.data());if(!legacyRewardReversible(d))throw Error("No eligible original 100 WD reward");const next=verified({...d,wd:d.wd-100,claimed:0,firstRewardReversed:true});tx.set(r,next);return next;});
 }
 export async function claimNext(uid){const r=ref(uid),count=doc(db,"wazaifGroupStats","main","members",uid);
-return runTransaction(db,async tx=>{const [s,c,config]=await Promise.all([tx.get(r),tx.get(count),tx.get(achievementRef())]);if(!s.exists())throw Error("Initialize wallet first");const d=verified(s.data()),m=MILESTONES[d.claimed],reward=verifiedRewards(config)[50+d.claimed];if(!m||!reward||!c.exists()||!Number.isSafeInteger(c.data().total)||c.data().total<m.target)throw Error("Milestone not reached or reward not configured");const next=verified({...d,wd:d.wd+reward,claimed:d.claimed+1,achievementConfigured:true});tx.set(r,next);return next;});}
+return runTransaction(db,async tx=>{const [s,c,config]=await Promise.all([tx.get(r),tx.get(count),tx.get(achievementRef())]);if(!s.exists())throw Error("Initialize wallet first");const d=verified(s.data()),rewards=verifiedRewards(config),i=nextConfiguredMilestone(rewards,d.claimed),m=MILESTONES[i],reward=rewards[50+i];if(!m||!reward||!c.exists()||!Number.isSafeInteger(c.data().total)||c.data().total<m.target)throw Error("Milestone not reached or reward not configured");const next=verified({...d,wd:d.wd+reward,claimed:i+1,achievementConfigured:true});tx.set(r,next);return next;});}
 
 
 function itemFor(id){const item=SHOP.find(x=>String(x.id)===String(id));if(!item)throw Error("Unknown item");return item;}

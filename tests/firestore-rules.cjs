@@ -111,6 +111,24 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,deleteDo
   await assertSucceeds(updateDoc(reversalWallet,{wd:50,claimed:0,firstRewardReversed:true}));
   await assertFails(updateDoc(reversalWallet,{wd:0,claimed:0,firstRewardReversed:true}));
   await assertFails(updateDoc(w,{wd:500,claimed:0,firstRewardReversed:true}));
+  // Editable layout: owners can save it but stale clients cannot remove it.
+  const editorRef=doc(ownerDb,"royalSettings","achievementRewards");
+  const layout=[{id:"cat-custom",name:"Custom",nameUr:"Custom",rows:[{id:"row-test",title:"Copied",target:100,reward:10}]}];
+  await assertFails(setDoc(doc(newDb,"royalSettings","achievementRewards"),{rewards:achievementRewards,layout,revision:1}));
+  await assertSucceeds(setDoc(editorRef,{rewards:achievementRewards,layout,revision:1}));
+  await assertFails(setDoc(editorRef,{rewards:achievementRewards}));
+  await assertFails(setDoc(editorRef,{rewards:achievementRewards,layout,revision:1}));
+  // Removing a disabled earlier milestone does not block the next configured award.
+  const skipRewards=[...achievementRewards];skipRewards[50]=0;
+  await assertSucceeds(setDoc(editorRef,{rewards:skipRewards,layout,revision:2}));
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const db=ctx.firestore();await setDoc(doc(db,"royalWallets",ownerId),{wd:0,gs:2,rr:3,claimed:0});await setDoc(doc(db,"wazaifGroupStats","main","members",ownerId),{total:1000,uid:ownerId});
+  });
+  await assertFails(updateDoc(reversalWallet,{wd:475,claimed:3,achievementConfigured:true}));
+  await assertSucceeds(updateDoc(reversalWallet,{wd:475,claimed:2,achievementConfigured:true}));
+  await assertSucceeds(setDoc(editorRef,{rewards:achievementRewards,layout,revision:3}));
+  await env.withSecurityRulesDisabled(async ctx=>{await deleteDoc(doc(ctx.firestore(),"wazaifGroupStats","main","members",ownerId));});
+
   await env.withSecurityRulesDisabled(async ctx=>{await deleteDoc(doc(ctx.firestore(),"royalWallets",ownerId));});
   // RS is denominated in tenths, earned only from saved group recitations.
   const whitePrice=doc(ownerDb,"royalPrices","gem-wd");

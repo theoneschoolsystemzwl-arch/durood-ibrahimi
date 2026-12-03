@@ -1,4 +1,4 @@
-const RELEASE="royal-achievement-owner-rates-20261203-v17";
+const RELEASE="royal-achievement-editable-20261203-v18";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}

@@ -15,9 +15,13 @@ const unitLabel=unit=>String(unit).toLowerCase()==="gs"?"YD":String(unit).toUppe
 const gemName=g=>T(g.name,g.ur);
 const missionCategories=[["Hourly","گھنٹہ وار"],["Daily","روزانہ"],["Weekly","ہفتہ وار"],["Monthly","ماہانہ"],["Annual","سالانہ"],["Lifetime","مجموعی"],["Group","گروپ"],["Members","ممبرز"]];
 const memberMissions=[{id:101,category:"Members",title:"1 ممبر شامل کریں",target:1},{id:102,category:"Members",title:"10 ممبر شامل کریں",target:10}];
-function missionTabs(host,initial,onSelect){
+function defaultAchievementLayout(cat,rewards=[]){
+ return missionCategories.map(([id,nameUr])=>({id,name:id,nameUr,rows:[...cat.MISSIONS,...memberMissions].filter(m=>m.category===id).map(m=>({id:m.id,title:m.title,target:m.target,reward:rewards[m.id-1]??0}))}));
+}
+const newEditorId=prefix=>prefix+"-"+(globalThis.crypto?.randomUUID?.()??(Date.now().toString(36)+"-"+Math.random().toString(36).slice(2)));
+function missionTabs(host,initial,onSelect,categories){
  const tabs=node("nav",undefined,"royal-mission-tabs");tabs.setAttribute("aria-label",T("Achievement categories","اچیومنٹ کی اقسام"));
- for(const [key,ur] of missionCategories){const b=button(T(key,ur),()=>{for(const el of tabs.children)el.setAttribute("aria-pressed",String(el===b));onSelect(key);});b.dataset.royalMissionCategory=key;b.setAttribute("aria-pressed",String(key===initial));tabs.append(b);}
+ for(const c of categories??missionCategories.map(([id,nameUr])=>({id,name:id,nameUr}))){const b=button(T(c.name,c.nameUr),()=>{for(const el of tabs.children)el.setAttribute("aria-pressed",String(el===b));onSelect(c.id);});b.dataset.royalMissionCategory=c.id;b.setAttribute("aria-pressed",String(c.id===initial));tabs.append(b);}
  host.append(tabs);return tabs;
 }
 
@@ -40,7 +44,7 @@ function connectRs(uid,generation){
  const still=()=>rsViewer===uid&&rsGeneration===generation;
  if(!still())return;
  const retry=()=>{if(!still()||rsRetry!==null)return;rsRetry=setTimeout(()=>{rsRetry=null;if(!still())return;rsStop?.();rsStop=null;connectRs(uid,generation);},2500);};
- void import("./royal-wallet.js?v=15").then(async api=>{
+ void import("./royal-wallet.js?v=16").then(async api=>{
   if(!still())return;
   rsStop=api.watchWallet(uid,w=>{if(!still())return;rsSpent=w?.rsSpent??0;rsBonus=(w?.rsBonusCents??0)*10+(w?.rsBonusMilli??0);refreshRs();},retry);
   if(!rsGenerationStop)rsGenerationStop=api.watchGenerationEarnings(uid,e=>{if(still()){rsGenerationHealth="error";refreshRateLights();}console.warn('Generation earnings sync',e.code||e);},()=>{if(still()){rsGenerationHealth="active";refreshRateLights();}});
@@ -62,7 +66,7 @@ function total(p){
 async function refreshGroupTotal(uid){
  const viewer=currentUser()?.uid;if(!viewer||!allowed(uid))return;
  if(groupViewer!==viewer){groupTotals.clear();groupViewer=viewer;}
- try{const api=await import("./royal-wallet.js?v=15"),n=await api.readRecordedTotal(uid);if(currentUser()?.uid!==viewer||groupViewer!==viewer)return;groupTotals.set(uid,n);if(dialog&&selectedUid===uid&&viewerUid===viewer&&["showcase","records"].includes(tab))render();decorate();}catch{}
+ try{const api=await import("./royal-wallet.js?v=16"),n=await api.readRecordedTotal(uid);if(currentUser()?.uid!==viewer||groupViewer!==viewer)return;groupTotals.set(uid,n);if(dialog&&selectedUid===uid&&viewerUid===viewer&&["showcase","records"].includes(tab))render();decorate();}catch{}
 }
 function periodGroupCount(category){
  const today=globalDateKey();
@@ -175,12 +179,12 @@ async function walletStrip(host,uid){
  const rs=node("div",undefined,"royal-wallet-unit royal-rs-unit");const amount=node("strong",formatRs(rsBalance()));amount.dataset.royalRs="";rs.append(node("span","RS"),amount);host.append(rs);
  const units=GEM_TYPES,values={};
  for(const g of units){const code=g.gem,part=node("div",undefined,"royal-wallet-unit "+code);part.title=gemName(g);part.append(artwork(g),node("span",g.short),values[code]=node("strong","—"));values[code].dataset.royalBalance=code;host.append(part);}
- try{const api=await import("./royal-wallet.js?v=15"),w=await api.readWallet(uid);if(!host.isConnected||currentUser()?.uid!==uid)return;for(const {gem:code} of units)values[code].textContent=w?w[code].toLocaleString("en-US"):"—";}catch{}
+ try{const api=await import("./royal-wallet.js?v=16"),w=await api.readWallet(uid);if(!host.isConnected||currentUser()?.uid!==uid)return;for(const {gem:code} of units)values[code].textContent=w?w[code].toLocaleString("en-US"):"—";}catch{}
 }
 async function showMissions(body,p){
  const cat=await import("./royal-catalog.js?v=3");if(!body.isConnected)return;
- const api=await import("./royal-wallet.js?v=15").catch(()=>null);
- const [wallet,rewards]=api?await Promise.all([api.readWallet(p.uid).catch(()=>null),api.readAchievementRewards().catch(()=>null)]):[null,null];if(!body.isConnected)return;
+ const api=await import("./royal-wallet.js?v=16").catch(()=>null);
+ const [wallet,config]=api?await Promise.all([api.readWallet(p.uid).catch(()=>null),api.readAchievementEditor().catch(()=>null)]):[null,null];if(!body.isConnected)return;const rewards=config?.rewards??[],categories=config?.layout??defaultAchievementLayout(cat,rewards);
  body.append(node("h3",T("Achievement Missions","اچیومنٹ مشنز")),node("small",T("Group Wazaif only · same rules for men and women","صرف گروپ وظائف · مرد و خواتین کے یکساں قواعد"),"royal-muted"));
  function row(title,n,target,reward,action,enabled){
  const card=node("article",undefined,"royal-mission royal-compact-mission"),info=node("div",undefined,"royal-mission-info");
@@ -188,17 +192,18 @@ async function showMissions(body,p){
  const caption=node("div",undefined,"royal-mission-caption");caption.append(node("span",title),node("small",n===null?"— / "+target.toLocaleString("en-US"):Math.min(n,target).toLocaleString("en-US")+" / "+target.toLocaleString("en-US")));
  info.append(caption,progress);const prize=node("small",reward===null?"—":"💎 "+reward.toLocaleString("en-US"),"royal-mission-prize");const b=button(T("Collect","کلیکٹ"),async()=>{if(!enabled||b.disabled)return;b.disabled=true;try{await action?.();}finally{if(b.isConnected)b.disabled=false;}});b.disabled=!enabled;card.append(info,prize,b);return card;
  }
- const lifetime=cat.MISSIONS.filter(m=>m.category==="Lifetime"),index=wallet?.claimed??0,next=lifetime[Math.min(index,lifetime.length-1)];
+ const index=wallet?.claimed??0,nextIndex=api?.nextConfiguredMilestone(rewards,index)??-1;
+ const next=nextIndex>=0?categories.flatMap(c=>c.rows).find(m=>m.id===51+nextIndex):null;
  const n=total(p);
- body.append(node("h4",T("Total group recitations · next milestone","کل گروپ ورد · اگلا سنگ میل")),row(T("Lifetime progress","مجموعی پیش رفت"),n,next.target,rewards?.[next.id-1]??0,async()=>{try{await api.claimNext(p.uid);if(body.isConnected)render();}catch{if(body.isConnected)render();}},!!wallet&&index<6&&!!rewards?.[next.id-1]&&n!==null&&n>=next.target));
- let selected="Daily";missionTabs(body,selected,key=>{selected=key;draw();});
+ if(next)body.append(node("h4",T("Total group recitations · next milestone","کل گروپ ورد · اگلا سنگ میل")),row(T("Lifetime progress","مجموعی پیش رفت"),n,next.target,next.reward,async()=>{try{await api.claimNext(p.uid);}finally{if(body.isConnected)render();}},!!wallet&&n!==null&&n>=next.target));
+ let selected=categories.find(c=>c.id==="Daily")?.id??categories[0]?.id;missionTabs(body,selected,key=>{selected=key;draw();},categories);
  const list=node("div",undefined,"royal-missions");body.append(list);
  function draw(){list.replaceChildren();
- for(const m of [...cat.MISSIONS,...memberMissions].filter(x=>x.category===selected)){
- let value=["Lifetime","Group"].includes(m.category)?total(p):periodGroupCount(m.category);
+ for(const m of categories.find(c=>c.id===selected)?.rows??[]){
+ let value=["Lifetime","Group"].includes(selected)?total(p):periodGroupCount(selected);
  if(!Number.isSafeInteger(value)||value<0)value=null;
- const reward=rewards?.[m.id-1]??0,eligible=m.category==="Lifetime"&&m.id===51+index&&index<6&&!!wallet&&reward>0&&value!==null&&value>=m.target;
- list.append(row(m.title,value,m.target,reward,async()=>{try{await api.claimNext(p.uid);}finally{if(body.isConnected)render();}},eligible));
+ const eligible=selected==="Lifetime"&&m.id===51+nextIndex&&nextIndex>=0&&!!wallet&&m.reward>0&&value!==null&&value>=m.target;
+ list.append(row(m.title,value,m.target,m.reward,async()=>{try{await api.claimNext(p.uid);}catch{}finally{if(body.isConnected)render();}},eligible));
  }}draw();
  body.append(node("small",T("Rewards are set by the owner. Currently only the first six lifetime milestones have verified payout rules; other configured rewards cannot be collected yet.","انعامات اونر مقرر کرتا ہے۔ ابھی صرف پہلے چھ مجموعی سنگ میل کے لیے تصدیق شدہ ادائیگی کا نظام ہے؛ باقی کے انعامات فی الحال وصول نہیں ہو سکتے۔"),"royal-muted"));
 
@@ -212,13 +217,13 @@ async function showHub(body,p){
 const equipCache=new Map();let cacheViewer=null;
 function paintItem(el,item){if(!el.isConnected)return;el.querySelector(".royal-equipped-icon")?.remove();if(!item){if(el.dataset.royalEquipped){delete el.dataset.royalEquipped;el.style.removeProperty("box-shadow");}return;}
  el.dataset.royalEquipped=String(item.id);el.style.boxShadow="0 0 0 3px "+({WD:"#bdeaff",GS:"#eac338",RR:"#e3385b"}[item.unit])+",0 0 12px #e7c76c";const mark=node("span",item.icon,"royal-equipped-icon");mark.title=item.name;el.append(mark);}
-async function paintEquipped(uid,el){const me=currentUser()?.uid;if(!me)return;if(cacheViewer!==me){equipCache.clear();cacheViewer=me;}try{let c=equipCache.get(uid);if(!c||Date.now()-c.at>120000){if(equipCache.size>=100&&!equipCache.has(uid))return;const api=await import("./royal-wallet.js?v=15");if(cacheViewer!==me)return;c={at:Date.now(),promise:api.readEquipped(uid)};equipCache.set(uid,c);}const item=await c.promise;if(cacheViewer===me&&currentUser()?.uid===me)paintItem(el,item);}catch{}}
+async function paintEquipped(uid,el){const me=currentUser()?.uid;if(!me)return;if(cacheViewer!==me){equipCache.clear();cacheViewer=me;}try{let c=equipCache.get(uid);if(!c||Date.now()-c.at>120000){if(equipCache.size>=100&&!equipCache.has(uid))return;const api=await import("./royal-wallet.js?v=16");if(cacheViewer!==me)return;c={at:Date.now(),promise:api.readEquipped(uid)};equipCache.set(uid,c);}const item=await c.promise;if(cacheViewer===me&&currentUser()?.uid===me)paintItem(el,item);}catch{}}
 async function showItems(body,p,mode){
  const status=node("p",T("Loading…","لوڈ ہو رہا ہے…"),"royal-muted");body.append(status);
  const self=p.uid===currentUser()?.uid;
  if(mode!=="collection"&&!self)return;
  try{
- const api=await import("./royal-wallet.js?v=15"),cat=await import("./royal-catalog.js?v=3");
+ const api=await import("./royal-wallet.js?v=16"),cat=await import("./royal-catalog.js?v=3");
  let [items,wallet,equipped,prices]=await Promise.all([mode==="shop"?api.readCollection(p.uid).catch(()=>null):api.readCollection(p.uid),(mode==="shop"||mode==="collection"&&self||mode==="selling")?api.readWallet(p.uid).catch(()=>null):Promise.resolve(null),mode==="shop"?api.readEquipped(p.uid).catch(()=>null):api.readEquipped(p.uid),mode==="shop"?api.readShopListings().catch(()=>null):Promise.resolve(null)]);if(!body.isConnected)return;
  body.replaceChildren();body.append(node("h3",({shop:T("Official Shop","آفیشل شاپ"),selling:T("Selling Shop","فروخت"),dressing:T("Profile Dressing Room","پروفائل سیٹنگ"),collection:T("My Collection","کلیکشن")})[mode]));
  const owned=new Set((items||[]).map(x=>x.id));const list=node("div",undefined,mode==="shop"?"royal-grid royal-shop-grid":"royal-grid");let selected="";
@@ -265,7 +270,7 @@ async function showItems(body,p,mode){
 async function showGifts(body,p){
  const status=node("p",T("Loading Gift Centre…","گفٹ سینٹر کھل رہا ہے…"),"royal-muted");body.append(status);
  try{
- const api=await import("./royal-wallet.js?v=15");
+ const api=await import("./royal-wallet.js?v=16");
  const [wallet,settings,history]=await Promise.all([api.readWallet(p.uid),api.giftSettings(),api.giftHistory(p.uid)]);if(!body.isConnected)return;
  body.replaceChildren();body.append(node("h3","🎁 "+T("Royal Gift Centre","رائل گفٹ سینٹر")));
  const members=visibleMembers().filter(x=>x.uid&&x.uid!==p.uid&&!x.disabled&&!x.deleted&&(p.isOwner||settings.crossGender||x.gender===p.gender));
@@ -285,7 +290,7 @@ async function showOwnerSettings(body,p){
  if(!p.isOwner||currentUser()?.uid!==p.uid)return;
  body.append(node("h3",T("Owner Settings","اونر سیٹنگ")),node("small",T("Manage generation earnings, shop prices and gifts.","جنریشن ارننگ، شاپ ریٹ اور گفٹ سیٹنگز"),"royal-muted"));
  const msg=node("p","","royal-muted");body.append(msg);
- try{const api=await import("./royal-wallet.js?v=15"),[settings,firstRate]=await Promise.all([api.giftSettings(),api.readGenerationRateStatus()]);if(!body.isConnected)return;
+ try{const api=await import("./royal-wallet.js?v=16"),[settings,firstRate]=await Promise.all([api.giftSettings(),api.readGenerationRateStatus()]);if(!body.isConnected)return;
  const generationPanel=node("section",undefined,"royal-price-panel royal-generation-compact"),rate=node("input"),preview=node("div",undefined,"royal-generation-row"),rateMessage=node("small","","royal-muted");
  generationPanel.dataset.royalGenerationSettings="";
  generationPanel.title=T("Each next generation decreases by 10 percentage points, minimum 10%. Own group recitations stay at 100%; previously credited earnings stay unchanged.","ہر اگلی جنریشن کا فیصد 10 پوائنٹ کم، کم از کم 10%۔ اپنی گروپ تسبیح 100% اور پہلے جمع شدہ ارننگ برقرار رہے گی۔");
@@ -347,31 +352,42 @@ async function showOwnerSettings(body,p){
 }
 async function showAchievementSettings(panel,p,api){
  panel.dataset.royalAchievementSettings="";
- panel.append(node("h3",T("Achievement Diamond Settings","اچیومنٹ ڈائمنڈ سیٹنگ")),node("small",T("Set white diamonds for each achievement. 0 = no reward.","ہر اچیومنٹ کے وائٹ ڈائمنڈ مقرر کریں۔ 0 = کوئی انعام نہیں۔"),"royal-muted"));
+ panel.append(node("h3",T("Achievement Diamond Settings","اچیومنٹ ڈائمنڈ سیٹنگ")),node("small",T("Edit titles and rewards; add categories or copy/add/delete rows. Save all changes.","عنوان اور انعام ایڈٹ کریں، نئی کیٹیگری بنائیں، یا قطار کاپی، شامل اور حذف کریں۔ آخر میں محفوظ کریں۔"),"royal-muted"));
  const status=node("small",T("Loading…","لوڈ ہو رہا ہے…"),"royal-muted");panel.append(status);
  try{
- const [cat,rewards,wallet]=await Promise.all([import("./royal-catalog.js?v=3"),api.readAchievementRewards(),api.readWallet(p.uid)]);
- if(!panel.isConnected)return;let values=rewards,selected="Daily",saving=false;const drafts=new Map(),confirmedCategories=new Set();
+ const [cat,config,wallet]=await Promise.all([import("./royal-catalog.js?v=3"),api.readAchievementEditor(),api.readWallet(p.uid)]);
+ if(!panel.isConnected)return;
+ let categories=config.layout??defaultAchievementLayout(cat,config.rewards),revision=config.revision,selected=categories.find(c=>c.id==="Daily")?.id??categories[0]?.id,saving=false,dirty=false;
  status.textContent="";
- missionTabs(panel,selected,key=>{selected=key;draw();});
- const list=node("div",undefined,"royal-achievement-rate-list");panel.append(list);
+ const tabsHost=node("div"),list=node("div",undefined,"royal-achievement-rate-list");
+ const addCat=button(T("+ New Category","+ نئی کیٹیگری"),()=>{if(saving||categories.length>=32)return;const c={id:newEditorId("cat"),name:"New Category",nameUr:"نئی کیٹیگری",rows:[]};categories.push(c);selected=c.id;markDirty();draw();list.querySelector("[data-royal-category-name]")?.focus();});addCat.dataset.royalAchievementAddCategory="";
+ const save=button(T("Save changes","تبدیلیاں محفوظ کریں"),async()=>{
+  if(saving||!valid())return;saving=true;update();status.textContent=T("Saving…","محفوظ ہو رہا ہے…");
+  try{const saved=await api.saveAchievementEditor(p.uid,categories,revision);categories=saved.layout;revision=saved.revision;dirty=false;status.textContent=T("✓ Saved and verified","✓ محفوظ اور تصدیق شدہ");status.className="royal-live";}
+  catch(e){status.textContent=T("Not confirmed. If changed elsewhere, reopen settings.","تصدیق نہیں ہوئی۔ اگر دوسری جگہ تبدیلی ہوئی ہے تو سیٹنگ دوبارہ کھولیں۔");status.className="royal-muted";}
+  finally{saving=false;draw();}
+ });save.dataset.royalAchievementSave="";
+ panel.append(tabsHost,addCat,list,save,node("small",T("Only the original six Lifetime targets have verified payout rules; other rows are configurable previews.","صرف پہلے چھ Lifetime اہداف کی ادائیگی تصدیق شدہ ہے؛ دیگر قطاریں قابل ترتیب پیش نظارہ ہیں۔"),"royal-muted"));
+ const totalRows=()=>categories.reduce((n,c)=>n+c.rows.length,0);
+ function valid(){return categories.length>0&&categories.every(c=>c.name.trim()&&c.nameUr.trim()&&c.rows.every(m=>m.title.trim()&&Number.isSafeInteger(m.target)&&m.target>=1&&m.target<=1000000000000&&Number.isSafeInteger(m.reward)&&m.reward>=0&&m.reward<=1000000000));}
+ function markDirty(){dirty=true;status.textContent="";status.className="royal-muted";}
+ function update(){save.disabled=saving||!valid();save.textContent=!dirty&&revision>0?T("✓ Saved","✓ محفوظ"):T("Save changes","تبدیلیاں محفوظ کریں");addCat.disabled=saving||categories.length>=32;for(const b of tabsHost.querySelectorAll("button"))b.disabled=saving;for(const el of list.querySelectorAll("input,textarea,button"))el.disabled=saving||el.dataset.fixed==="true"||(el.hasAttribute("data-royal-achievement-add-row")&&totalRows()>=300);}
+ function addRow(c,index){if(saving||totalRows()>=300)return;const prior=c.rows[index];c.rows.splice(index+1,0,{id:newEditorId("row"),title:prior?.title??T("New achievement","نیا اچیومنٹ"),target:prior?.target??100,reward:prior?.reward??0});markDirty();draw();}
  function draw(){
-  list.replaceChildren();
-  const entries=[...cat.MISSIONS,...memberMissions].filter(m=>m.category===selected),fields=[];
-  for(const m of entries){
-   const row=node("label",undefined,"royal-achievement-rate-row"),title=node("span",m.title),input=node("input");
-   input.type="number";input.min="0";input.max="1000000000";input.step="1";input.inputMode="numeric";input.value=String(drafts.get(m.id)??values[m.id-1]);input.dataset.royalAchievementReward=String(m.id);input.setAttribute("aria-label",m.title+" WD");fields.push([m,input]);row.append(title,node("span","💎"),input);list.append(row);
-   input.addEventListener("input",()=>{drafts.set(m.id,input.value);confirmedCategories.delete(selected);status.textContent="";update();});
+  tabsHost.replaceChildren();missionTabs(tabsHost,selected,key=>{selected=key;draw();},categories);
+  list.replaceChildren();const c=categories.find(x=>x.id===selected);if(!c){update();return;}
+  const name=node("input");name.type="text";name.maxLength=60;name.value=T(c.name,c.nameUr);name.dataset.royalCategoryName="";name.setAttribute("aria-label",T("Category name","کیٹیگری کا نام"));
+  const rename=node("label",undefined,"royal-achievement-category-name");rename.append(node("small",T("Category name","کیٹیگری کا نام")),name);list.append(rename);
+  name.addEventListener("input",()=>{c.name=c.nameUr=name.value;const tabButton=[...tabsHost.querySelectorAll("[data-royal-mission-category]")].find(b=>b.dataset.royalMissionCategory===c.id);if(tabButton)tabButton.textContent=name.value;markDirty();update();});
+  const headers=node("div",undefined,"royal-achievement-edit-head");headers.append(node("small",T("Achievement title","اچیومنٹ کا عنوان")),node("small",T("Target","ہدف")),node("small","💎 WD"),node("small",T("Actions","آپشن")));list.append(headers);
+  for(const [index,m] of c.rows.entries()){
+   const row=node("div",undefined,"royal-achievement-edit-row");row.dataset.royalAchievementRow=String(m.id);
+   const title=node("textarea");title.rows=2;title.maxLength=200;title.value=m.title;title.dataset.royalAchievementTitle=String(m.id);title.setAttribute("aria-label",T("Achievement title","اچیومنٹ کا عنوان"));title.addEventListener("input",()=>{m.title=title.value;markDirty();update();});
+   const target=node("input");target.type="number";target.min="1";target.max="1000000000000";target.step="1";target.inputMode="numeric";target.value=String(m.target);target.dataset.royalAchievementTarget=String(m.id);target.setAttribute("aria-label",T("Target count","ہدف کی تعداد"));if(typeof m.id==="number"&&m.id>=51&&m.id<=56){target.dataset.fixed="true";target.title=T("Verified lifetime target is fixed","تصدیق شدہ Lifetime ہدف مقرر ہے");}target.addEventListener("input",()=>{m.target=target.value===""?NaN:Number(target.value);markDirty();update();});
+   const reward=node("input");reward.type="number";reward.min="0";reward.max="1000000000";reward.step="1";reward.inputMode="numeric";reward.value=String(m.reward);reward.dataset.royalAchievementReward=String(m.id);reward.setAttribute("aria-label",m.title+" WD");reward.addEventListener("input",()=>{m.reward=reward.value===""?NaN:Number(reward.value);markDirty();update();});
+   const actions=node("div",undefined,"royal-achievement-actions"),copy=button("+",()=>addRow(c,index)),remove=button("×",()=>{if(saving)return;c.rows.splice(index,1);markDirty();draw();});copy.dataset.royalAchievementAddRow="";copy.setAttribute("aria-label",T("Copy this row below","یہ قطار نیچے کاپی کریں"));remove.dataset.royalAchievementDeleteRow="";remove.setAttribute("aria-label",T("Delete row","قطار حذف کریں"));actions.append(copy,remove);row.append(title,target,reward,actions);list.append(row);
   }
-  const save=button(confirmedCategories.has(selected)?T("✓ Saved","✓ محفوظ"):T("Save category","کیٹیگری محفوظ کریں"),async()=>{
-   if(saving||!valid())return;saving=true;update();status.textContent=T("Saving…","محفوظ ہو رہا ہے…");
-   try{values=await api.saveAchievementRewards(p.uid,Object.fromEntries(fields.map(([m,input])=>[m.id,Number(input.value)])));for(const [m] of fields)drafts.delete(m.id);confirmedCategories.add(selected);status.textContent=T("✓ Saved and verified","✓ محفوظ اور تصدیق شدہ");status.className="royal-live";}
-   catch{status.textContent=T("Not confirmed. Try online.","تصدیق نہیں ہوئی۔ دوبارہ آن لائن کوشش کریں۔");status.className="royal-muted";}
-   finally{saving=false;draw();}
-  });save.dataset.royalAchievementSave="";
-  const valid=()=>fields.every(([,input])=>input.value!==""&&Number.isSafeInteger(Number(input.value))&&Number(input.value)>=0&&Number(input.value)<=1000000000);
-  function update(){save.disabled=saving||!valid();save.textContent=confirmedCategories.has(selected)?T("✓ Saved","✓ محفوظ"):T("Save category","کیٹیگری محفوظ کریں");for(const [,input] of fields)input.disabled=saving;for(const b of panel.querySelectorAll("[data-royal-mission-category]"))b.disabled=saving;}
-  list.append(save);if(selected!=="Lifetime"||entries.some(m=>m.id>56))list.append(node("small",T("Rates saved here; payout is available only for verified milestones (first six Lifetime).","ریٹ یہاں محفوظ ہوں گے؛ ادائیگی صرف تصدیق شدہ پہلے چھ Lifetime مشنز میں فعال ہے۔"),"royal-muted"));update();
+  const add=button(T("+ Add Row (copy previous)","+ نئی قطار — پچھلی کاپی"),()=>addRow(c,c.rows.length-1));add.dataset.royalAchievementAddRow="";list.append(add);update();
  }draw();
  if(api.legacyRewardReversible(wallet)){
   const revert=button(T("Return mistaken 100 WD","غلط 100 ڈائمنڈ واپس کریں"),async()=>{
@@ -425,7 +441,7 @@ async function showShopManager(body,p){
  body.append(node("h3",T("My Shop — Owner Manager","میری شاپ — اونر مینیجر")),button(T("← Owner settings","← اونر سیٹنگ"),()=>{tab="settings";render();}));
  const status=node("p",T("Loading all shop icons…","تمام شاپ آئیکن لوڈ ہو رہے ہیں…"),"royal-muted");body.append(status);
  try{
-  const api=await import("./royal-wallet.js?v=15"),cat=await import("./royal-catalog.js?v=3"),listings=await api.readShopListings();if(!body.isConnected)return;
+  const api=await import("./royal-wallet.js?v=16"),cat=await import("./royal-catalog.js?v=3"),listings=await api.readShopListings();if(!body.isConnected)return;
   const gems=GEM_TYPES;
   const products=[...gems,...cat.SHOP],base=x=>x.gem?api.defaultGemPrice(x.gem):api.defaultItemPrice(x),listing=x=>listings[String(x.id)]??{listPrice:base(x),price:base(x),discount:0,active:base(x)>0,currency:x.gem?"rs":"wd",publishedAt:0};
   status.remove();
@@ -474,7 +490,7 @@ async function showWallet(body,uid){
  const active=()=>body.isConnected&&currentUser()?.uid===uid&&selectedUid===uid&&tab==="wallet";
  const status=node("p",T("Loading secure wallet…","محفوظ والٹ کھل رہا ہے…"),"royal-muted");body.append(status);
  try{
- const api=await import("./royal-wallet.js?v=15");if(!active())return;
+ const api=await import("./royal-wallet.js?v=16");if(!active())return;
  let [data,recorded,firstRate,groupRate,rewardSettings]=await Promise.all([api.readWallet(uid),api.readRecordedTotal(uid),api.readGenerationRate(),api.readGroupRate(),api.readAchievementRewards()]);if(!active())return;
  function draw(){
  if(!active())return;body.replaceChildren();
@@ -487,8 +503,8 @@ async function showWallet(body,uid){
  const list=node("div",undefined,"royal-grid");
  for(const [i,m] of api.MILESTONES.entries()){
  const tile=node("div",undefined,"royal-tile");tile.append(node("strong",m.target.toLocaleString("en-US")),node("small","💎 +"+(rewardSettings[50+i]??0).toLocaleString("en-US")));
- if(i<data.claimed)tile.append(node("small",T("Claimed ✓","وصول شدہ ✓")));
- else if(i===data.claimed&&recorded>=m.target&&rewardSettings[50+i]>0){const msg=node("small","","royal-muted");const b=button(T("Claim reward","انعام وصول کریں"),async()=>{b.disabled=true;try{data=await api.claimNext(uid);draw();}catch(e){msg.textContent=T("Claim failed. Reopen wallet.","انعام وصول نہیں ہوا۔ والٹ دوبارہ کھولیں۔");b.disabled=false;}});tile.append(b,msg);}
+ if(i<data.claimed)tile.append(node("small",T("Past milestone","پرانا سنگ میل")));
+ else if(i===api.nextConfiguredMilestone(rewardSettings,data.claimed)&&recorded>=m.target&&rewardSettings[50+i]>0){const msg=node("small","","royal-muted");const b=button(T("Claim reward","انعام وصول کریں"),async()=>{b.disabled=true;try{data=await api.claimNext(uid);draw();}catch(e){msg.textContent=T("Claim failed. Reopen wallet.","انعام وصول نہیں ہوا۔ والٹ دوبارہ کھولیں۔");b.disabled=false;}});tile.append(b,msg);}
  else tile.append(node("small",T("Locked","بند")));
  list.append(tile);
  }
@@ -585,6 +601,16 @@ const css=node("style",`
 .royal-mission-tabs button{min-width:0;font-size:11px;white-space:normal;padding:5px 2px}
 .royal-mission-tabs button[aria-pressed="true"]{background:#f1cd74;color:#173227}
 .royal-achievement-rate-list{display:grid;gap:3px;min-width:0}
+.royal-achievement-category-name{display:grid;gap:3px;font-size:11px}
+.royal-achievement-edit-head,.royal-achievement-edit-row{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(42px,.65fr) minmax(42px,.65fr) 52px;gap:3px;align-items:center;min-width:0}
+.royal-achievement-edit-head{text-align:center;font-size:10px}
+.royal-achievement-edit-row{padding:3px 0;border-bottom:1px solid var(--ui-line,#53695c)}
+:root[data-theme] .royal-achievement-edit-row textarea,:root[data-theme] .royal-achievement-edit-row input,:root[data-theme] .royal-achievement-category-name input{width:100%;height:32px;min-height:0;min-width:0;box-sizing:border-box;padding:3px;font-size:11px}
+.royal-achievement-edit-row textarea{height:42px!important;resize:vertical;line-height:1.4}.royal-achievement-edit-row input[type="number"]{direction:ltr;text-align:center}
+.royal-achievement-actions{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.royal-achievement-actions button{min-width:0;min-height:28px;padding:2px;font:700 17px/1 system-ui}
+.royal-achievement-actions [data-royal-achievement-delete-row]{color:#ffb2b2}
+
 .royal-achievement-rate-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(55px,80px);gap:5px;align-items:center;font-size:12px;border:1px solid var(--ui-line,#53695c);padding:4px;border-radius:5px}
 :root[data-theme] .royal-achievement-rate-row input{width:100%;height:29px;min-height:0;min-width:0;padding:2px;text-align:center;direction:ltr;font:700 12px/1.2 system-ui,sans-serif}
 .royal-gem-rate-list{display:grid;gap:4px}

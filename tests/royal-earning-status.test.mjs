@@ -51,5 +51,14 @@ records.set("wazaifGroupStats/main/members/owner",{total:100});
 assert.equal((await api.claimNext("owner")).wd,25);
 await assert.rejects(api.reverseLegacyFirstReward("owner"),/No eligible/);
 
+const editor=await api.readAchievementEditor();
+assert.equal(editor.layout,null);
+const custom=[{id:"Daily",name:"Daily",nameUr:"روزانہ",rows:[{id:11,title:"Edited",target:100,reward:77},{id:"row-copy",title:"Edited",target:100,reward:77}]},{id:"cat-custom",name:"Custom",nameUr:"Custom",rows:[]},{id:"Lifetime",name:"Lifetime",nameUr:"مجموعی",rows:[{id:52,title:"1000",target:1000,reward:45}]}];
+const saved=await api.saveAchievementEditor("owner",custom,0);assert.equal(saved.revision,1);assert.deepEqual(saved.layout,custom);assert.equal(saved.rewards[50],0);assert.equal(saved.rewards[51],45);
+await assert.rejects(api.saveAchievementEditor("owner",custom,0),/changed elsewhere/);
+await assert.rejects(api.saveAchievementEditor("owner",[{...custom[0],rows:[{...custom[0].rows[0],id:51}]}],1),/fixed/);
+records.set("royalWallets/owner",{wd:0,gs:2,rr:3,claimed:0});
+records.set("wazaifGroupStats/main/members/owner",{total:1000});
+const skipped=await api.claimNext("owner");assert.equal(skipped.claimed,2);assert.equal(skipped.wd,45);
 delete globalThis.__royalStatusTest;
 console.log("Royal earning statuses: defaults, confirmed saves, inactive, unsupported and rejected writes passed.");
