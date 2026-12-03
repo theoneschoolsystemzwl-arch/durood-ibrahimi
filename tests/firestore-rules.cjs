@@ -88,6 +88,21 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,deleteDo
   await assertFails(updateDoc(w,{gs:1,rr:1}));
   await assertSucceeds(updateDoc(w,{gs:0,rr:1}));
   await assertFails(updateDoc(w,{rr:2}));
+  const exchanges=doc(ownerDb,"royalSettings","exchangeRates");
+  await assertFails(setDoc(doc(newDb,"royalSettings","exchangeRates"),{wdPerYd:25000,ydPerRr:40}));
+  await assertFails(setDoc(exchanges,{wdPerYd:0,ydPerRr:40}));
+  await assertFails(setDoc(exchanges,{wdPerYd:25000,ydPerRr:1.5}));
+  await assertSucceeds(setDoc(exchanges,{wdPerYd:25000,ydPerRr:40}));
+  await assertSucceeds(getDoc(doc(newDb,"royalSettings","exchangeRates")));
+  await assertFails(getDoc(doc(guestDb,"royalSettings","exchangeRates")));
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"royalWallets",newId),{wd:250000,gs:39,rr:0});});
+  await assertFails(updateDoc(w,{wd:0,gs:40})); // old WD rate
+  await assertSucceeds(updateDoc(w,{wd:225000,gs:40}));
+  await assertFails(updateDoc(w,{gs:38,rr:1})); // old YD rate
+  await assertSucceeds(updateDoc(w,{gs:0,rr:1}));
+  await assertFails(deleteDoc(exchanges));
+  await assertSucceeds(setDoc(exchanges,{wdPerYd:250000,ydPerRr:2}));
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"royalWallets",newId),{wd:0,gs:0,rr:1});});
   // Rewards must use only the next unclaimed milestone and saved group Wazaif contribution.
   await assertFails(updateDoc(w,{wd:100,claimed:1}));
   await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"memberCounts",newId),{total:1000});});

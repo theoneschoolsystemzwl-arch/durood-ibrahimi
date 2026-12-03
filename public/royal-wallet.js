@@ -3,7 +3,12 @@ import {doc,collection,query,limit,getDocsFromServer,getDocFromServer,runTransac
 import {SHOP} from "./royal-catalog.js?v=3";
 import {configuredMissions,historicalCertificates,dateKey} from "./royal-history.js?v=1";
 export const WD_PER_GS=250000, GS_PER_RR=2;
-export const exchangeRate=from=>from==='wd'?WD_PER_GS:GS_PER_RR;
+const exchangeRef=()=>doc(db,"royalSettings","exchangeRates");
+const checkedExchangeRate=n=>{if(!Number.isSafeInteger(n)||n<1||n>1000000000)throw Error("Invalid exchange rate");return n;};
+const exchangeRatesFrom=s=>s.exists()?{wdPerYd:checkedExchangeRate(s.data().wdPerYd),ydPerRr:checkedExchangeRate(s.data().ydPerRr)}:{wdPerYd:WD_PER_GS,ydPerRr:GS_PER_RR};
+export const exchangeRate=(from,rates)=>checkedExchangeRate(from==='wd'?rates.wdPerYd:rates.ydPerRr);
+export async function readExchangeRates(){return exchangeRatesFrom(await getDocFromServer(exchangeRef()));}
+export async function saveExchangeRates(uid,wdPerYd,ydPerRr){ref(uid);const rates={wdPerYd:checkedExchangeRate(wdPerYd),ydPerRr:checkedExchangeRate(ydPerRr)};await setDoc(exchangeRef(),rates);const result=await readExchangeRates();if(result.wdPerYd!==wdPerYd||result.ydPerRr!==ydPerRr)throw Error("Exchange rates not confirmed");return result;}
 export const MILESTONES=Object.freeze([100,1000,10000,100000,1000000,10000000].map(target=>Object.freeze({target})));
 export const RS_TICKS_PER_RUPEE=10;
 export const CURRENCIES=Object.freeze([{code:"wd",name:"White Diamond",symbol:"💎",color:"#cceaff"},{code:"gs",name:"Yellow Diamond",symbol:"◆",color:"#f0c43e"},{code:"rr",name:"Red Ruby",symbol:"♦",color:"#f47b9a"}]);
@@ -85,8 +90,8 @@ export async function buyGem(uid,unit,expectedPrice,expectedCurrency="rs"){
  const next=charge(d,currency,price,c.exists()?c.data():null);next[unit]++;const result=verified({...next,gemItem:unit,gemAt:serverTimestamp()});tx.set(r,result);return result;});
 }
 export async function initializeWallet(uid){const r=ref(uid);return runTransaction(db,async tx=>{const s=await tx.get(r);if(s.exists())return verified(s.data());const d={wd:0,gs:0,rr:0,claimed:0};tx.set(r,d);return d;});}
-export async function exchange(uid,from,amount){if(!["wd","gs"].includes(from)||!Number.isSafeInteger(amount)||amount<=0||amount>90000000000)throw Error("Invalid amount");const to=from==="wd"?"gs":"rr",cost=amount*exchangeRate(from),r=ref(uid);
-return runTransaction(db,async tx=>{const s=await tx.get(r);if(!s.exists())throw Error("Initialize wallet first");const d=verified(s.data());if(d[from]<cost)throw Error("Insufficient balance");const next=verified({...d,[from]:d[from]-cost,[to]:d[to]+amount});tx.set(r,next);return next;});}
+export async function exchange(uid,from,amount,expectedRate){if(!["wd","gs"].includes(from)||!Number.isSafeInteger(amount)||amount<=0||amount>90000000000)throw Error("Invalid amount");const to=from==="wd"?"gs":"rr",r=ref(uid);
+return runTransaction(db,async tx=>{const [s,config]=await Promise.all([tx.get(r),tx.get(exchangeRef())]);if(!s.exists())throw Error("Initialize wallet first");const rate=exchangeRate(from,exchangeRatesFrom(config));if(rate!==expectedRate)throw Error("Exchange rate changed");const cost=amount*rate;if(!Number.isSafeInteger(cost))throw Error("Invalid exchange cost");const d=verified(s.data());if(d[from]<cost)throw Error("Insufficient balance");const next=verified({...d,[from]:d[from]-cost,[to]:d[to]+amount});tx.set(r,next);return next;});}
 
 export async function readRecordedTotal(uid){if(!auth.currentUser||!uid)throw Error("Sign in");const s=await getDocFromServer(doc(db,"wazaifGroupStats","main","members",uid));const n=s.exists()?s.data().total:0;if(!Number.isSafeInteger(n)||n<0)throw Error("Invalid group total");return n;}
 const achievementRef=()=>doc(db,"royalSettings","achievementRewards");
