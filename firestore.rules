@@ -88,6 +88,15 @@ service cloud.firestore {
       return g.mode=='grant' ? owner() && s.get('ownerEnabled',true) :
         s.get('memberEnabled',true) && (owner() || s.get('crossGender',false) || genderOf(get(memberPath(g.to)).data)==myGender());
     }
+    function royalGenerationSettingPath() {return /databases/$(database)/documents/royalSettings/generation;}
+    function royalFirstRate() {let path=royalGenerationSettingPath();return exists(path)?get(path).data.firstPercent:50;}
+    match /royalSettings/generation {
+      allow get: if currentMember();
+      allow create, update: if owner() && request.resource.data.keys().hasAll(['firstPercent']) &&
+        request.resource.data.keys().hasOnly(['firstPercent']) && request.resource.data.firstPercent is int &&
+        request.resource.data.firstPercent>=10 && request.resource.data.firstPercent<=100;
+      allow list, delete: if false;
+    }
     match /royalSettings/gifts {
       allow get: if currentMember();
       allow create, update: if owner() && request.resource.data.keys().hasAll(['ownerEnabled','memberEnabled','crossGender']) &&
@@ -113,47 +122,53 @@ service cloud.firestore {
            getAfter(royalWalletPath(request.auth.uid)).data.get('giftAt',null)==request.time));
       allow update, delete: if false;
     }
-    // Generation earnings are in integer hundredths of a virtual RS.
+    // New generation earnings are in integer thousandths of a virtual RS; legacy cents are preserved.
     // A zero-count certificate proves the immutable inviter chain one edge at a
-    // time. Depth is capped at five (10% thereafter), never the chain length.
+    // time. Proof depth is capped at ten (all possible rates reach the 10% floor), never the chain length.
     function royalCreditPath(uid,source) {
       return /databases/$(database)/documents/royalGenerationCredits/$(uid)/members/$(source);
     }
     function royalGenerationDepth(uid,source,depth) {
       let parent=get(memberPath(source)).data.get('inviterUid',null);
-      return source!=uid && parent is string && depth is int && depth>=1 && depth<=5 &&
+      return source!=uid && parent is string && depth is int && depth>=1 && depth<=10 &&
         (owner() || matchingGender(get(memberPath(source)).data)) &&
         (parent==uid ? depth==1 :
-          exists(royalCreditPath(uid,parent)) &&
-          depth==(get(royalCreditPath(uid,parent)).data.depth<5?get(royalCreditPath(uid,parent)).data.depth+1:5));
+          exists(royalCreditPath(uid,parent)) && get(royalCreditPath(uid,parent)).data.get('version',1)==2 &&
+          depth==(get(royalCreditPath(uid,parent)).data.depth<10?get(royalCreditPath(uid,parent)).data.depth+1:10));
     }
-    function royalRate(depth) {return [5,4,3,2,1][depth-1];}
+    function royalRate(depth) {let rate=royalFirstRate()-10*(depth-1);return rate>=10?rate:10;}
     function royalGroupCount(uid) {return exists(wzMemberPath(uid))?get(wzMemberPath(uid)).data.total:0;}
     match /royalGenerationCredits/{uid}/members/{source} {
       function validProof(d) {
-        return d.keys().hasOnly(['depth','count','at']) && d.keys().hasAll(['depth','count','at']) &&
-          d.depth is int && d.depth>=1 && d.depth<=5 && d.count is int && d.count>=0 && d.at==request.time;
+        return d.keys().hasOnly(['depth','count','at','version']) && d.keys().hasAll(['depth','count','at','version']) && d.version==2 &&
+          d.depth is int && d.depth>=1 && d.depth<=10 && d.count is int && d.count>=0 && d.at==request.time;
+      }
+      function eligibleSource() {
+        let p=get(memberPath(source)).data;
+        return owner() || (p.disabled==false && p.get('deleted',false)!=true && matchingGender(p));
       }
       allow get: if self(uid) && currentMember();
       allow create: if self(uid) && currentMember() && validProof(request.resource.data) &&
         request.resource.data.count==0 && royalGenerationDepth(uid,source,request.resource.data.depth);
       allow update: if self(uid) && currentMember() && validProof(request.resource.data) &&
-        request.resource.data.depth==resource.data.depth && royalVisible(source) &&
+        ((resource.data.get('version',1)==1 && request.resource.data.count==resource.data.count && royalGenerationDepth(uid,source,request.resource.data.depth)) ||
+        (resource.data.get('version',1)==2 && request.resource.data.depth==resource.data.depth && eligibleSource() &&
         request.resource.data.count>resource.data.count && request.resource.data.count==royalGroupCount(source) &&
         getAfter(royalWalletPath(uid)).data.get('rsCreditSource','')==source &&
         getAfter(royalWalletPath(uid)).data.get('rsCreditAt',null)==request.time &&
-        getAfter(royalWalletPath(uid)).data.get('rsBonusCents',0)==
-          get(royalWalletPath(uid)).data.get('rsBonusCents',0)+(request.resource.data.count-resource.data.count)*royalRate(resource.data.depth);
+        getAfter(royalWalletPath(uid)).data.get('rsBonusMilli',0)>
+          get(royalWalletPath(uid)).data.get('rsBonusMilli',0)));
       allow list, delete: if false;
     }
     match /royalWallets/{uid} {
       function validWallet(d) {
-        return d.keys().hasAll(['wd','gs','rr']) && d.keys().hasOnly(['wd','gs','rr','claimed','shopItem','shopAction','shopAt','giftId','giftAt','rsSpent','rsBonusCents','rsCreditSource','rsCreditAt']) &&
+        return d.keys().hasAll(['wd','gs','rr']) && d.keys().hasOnly(['wd','gs','rr','claimed','shopItem','shopAction','shopAt','giftId','giftAt','rsSpent','rsBonusCents','rsBonusMilli','rsCreditSource','rsCreditAt']) &&
           d.wd is int && d.gs is int && d.rr is int &&
           d.wd >= 0 && d.gs >= 0 && d.rr >= 0 &&
           d.wd <= 9000000000000000 && d.gs <= 9000000000000000 && d.rr <= 9000000000000000 &&
           d.get('rsSpent',0) is int && d.get('rsSpent',0)>=0 && d.get('rsSpent',0)<=9000000000000000 &&
           d.get('rsBonusCents',0) is int && d.get('rsBonusCents',0)>=0 && d.get('rsBonusCents',0)<=9000000000000000 &&
+          d.get('rsBonusMilli',0) is int && d.get('rsBonusMilli',0)>=0 && d.get('rsBonusMilli',0)<=9000000000000000 &&
           d.get('claimed',0) is int && d.get('claimed',0) >= 0 && d.get('claimed',0) <= 6;
       }
       function exchange(a,b) {
@@ -198,7 +213,7 @@ service cloud.firestore {
           b.get('rsSpent',0)==a.get('rsSpent',0)+cost*10 &&
           b.wd==a.wd+(unit=='wd'?1:0) && b.gs==a.gs+(unit=='gs'?1:0) &&
           b.rr==a.rr+(unit=='rr'?1:0) &&
-          royalGroupCount(uid)*10+b.get('rsBonusCents',0)>=b.rsSpent*10;
+          royalGroupCount(uid)*100+b.get('rsBonusCents',0)*10+b.get('rsBonusMilli',0)>=b.rsSpent*100;
       }
       function generationCredit(a,b) {
         let source=b.get('rsCreditSource','');
@@ -206,9 +221,9 @@ service cloud.firestore {
         let old=get(path).data;
         let next=getAfter(path).data;
         return source is string && source.size()>0 && source!=uid &&
-          b.diff(a).affectedKeys().hasOnly(['rsBonusCents','rsCreditSource','rsCreditAt']) &&
+          b.diff(a).affectedKeys().hasOnly(['rsBonusMilli','rsCreditSource','rsCreditAt']) && old.get('version',1)==2 && next.get('version',1)==2 &&
           b.rsCreditAt==request.time && next.at==request.time && next.count>old.count &&
-          b.rsBonusCents==a.get('rsBonusCents',0)+(next.count-old.count)*royalRate(old.depth);
+          b.rsBonusMilli==a.get('rsBonusMilli',0)+(next.count-old.count)*royalRate(old.depth);
       }
       allow get: if self(uid) && currentMember();
       allow create: if self(uid) && currentMember() && validWallet(request.resource.data) &&
@@ -231,7 +246,7 @@ service cloud.firestore {
       }
       allow update: if currentMember() && validWallet(request.resource.data) && validWallet(resource.data) &&
         (request.resource.data.get('giftId','')!=resource.data.get('giftId','') ? gifting(resource.data,request.resource.data) :
-          self(uid) && (request.resource.data.get('rsBonusCents',0)!=resource.data.get('rsBonusCents',0) ? generationCredit(resource.data,request.resource.data) :
+          self(uid) && (request.resource.data.get('rsBonusMilli',0)!=resource.data.get('rsBonusMilli',0) ? generationCredit(resource.data,request.resource.data) :
           request.resource.data.get('rsSpent',0)!=resource.data.get('rsSpent',0) ? buyGem(resource.data,request.resource.data) :
           (request.resource.data.get('shopAt',null)!=resource.data.get('shopAt',null)?shop(resource.data,request.resource.data):
           (exchange(resource.data,request.resource.data) || claim(resource.data,request.resource.data)))));

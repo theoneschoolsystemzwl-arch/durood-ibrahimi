@@ -7,7 +7,7 @@ export const MILESTONES=Object.freeze([100,1000,10000,100000,1000000,10000000].m
 export const RS_TICKS_PER_RUPEE=10;
 export const CURRENCIES=Object.freeze([{code:"wd",name:"White Diamond",symbol:"💎",color:"#cceaff"},{code:"gs",name:"Golden Sapphire",symbol:"◆",color:"#f0c43e"},{code:"rr",name:"Royal Ruby",symbol:"♦",color:"#f47b9a"}]);
 function ref(uid){if(!uid||auth.currentUser?.uid!==uid)throw Error("Sign in again");return doc(db,"royalWallets",uid);}
-function verified(d){if(!d||!["wd","gs","rr"].every(k=>Number.isSafeInteger(d[k])&&d[k]>=0&&d[k]<=9000000000000000))throw Error("Invalid wallet");const claimed=d.claimed??0;if(!Number.isInteger(claimed)||claimed<0||claimed>MILESTONES.length)throw Error("Invalid claim index");const spent=d.rsSpent??0;if(!Number.isSafeInteger(spent)||spent<0||spent>9000000000000000)throw Error("Invalid RS spending");const bonus=d.rsBonusCents??0;if(!Number.isSafeInteger(bonus)||bonus<0||bonus>9000000000000000)throw Error('Invalid generation earnings');return {...d,claimed};}
+function verified(d){if(!d||!["wd","gs","rr"].every(k=>Number.isSafeInteger(d[k])&&d[k]>=0&&d[k]<=9000000000000000))throw Error("Invalid wallet");const claimed=d.claimed??0;if(!Number.isInteger(claimed)||claimed<0||claimed>MILESTONES.length)throw Error("Invalid claim index");const spent=d.rsSpent??0;if(!Number.isSafeInteger(spent)||spent<0||spent>9000000000000000)throw Error("Invalid RS spending");const bonus=d.rsBonusCents??0;if(!Number.isSafeInteger(bonus)||bonus<0||bonus>9000000000000000)throw Error('Invalid generation earnings');const milli=d.rsBonusMilli??0;if(!Number.isSafeInteger(milli)||milli<0||milli>9000000000000000)throw Error('Invalid generation earnings');return {...d,claimed};}
 export async function readWallet(uid){const r=ref(uid),s=await getDocFromServer(r);return s.exists()?verified(s.data()):null;}
 export function watchWallet(uid,callback,onError){const r=ref(uid);return onSnapshot(r,{includeMetadataChanges:true},s=>{if(!s.metadata.fromCache&&!s.metadata.hasPendingWrites)callback(s.exists()?verified(s.data()):null);},onError);}
 export const defaultGemPrice=unit=>unit==="rr"?1000000:0;
@@ -21,7 +21,7 @@ export async function buyGem(uid,unit,expectedPrice){
  const r=ref(uid),count=doc(db,"wazaifGroupStats","main","members",uid),pr=doc(db,"royalPrices","gem-"+unit);
  await initializeWallet(uid);
  return runTransaction(db,async tx=>{const [s,c,p]=await Promise.all([tx.get(r),tx.get(count),tx.get(pr)]);const d=verified(s.data()),price=p.exists()?p.data().price:defaultGemPrice(unit),spent=(d.rsSpent??0)+price*10;
- if(price!==expectedPrice||!Number.isSafeInteger(price)||price<1||!Number.isSafeInteger(spent)||!Number.isSafeInteger(c.exists()?c.data().total:0)||(c.exists()?c.data().total:0)*10+(d.rsBonusCents??0)<spent*10)throw Error("Price not set or insufficient RS");
+ if(price!==expectedPrice||!Number.isSafeInteger(price)||price<1||!Number.isSafeInteger(spent)||!Number.isSafeInteger(c.exists()?c.data().total:0)||(c.exists()?c.data().total:0)*100+(d.rsBonusCents??0)*10+(d.rsBonusMilli??0)<spent*100)throw Error("Price not set or insufficient RS");
  const next=verified({...d,[unit]:d[unit]+1,rsSpent:spent});tx.set(r,next);return next;});
 }
 export async function initializeWallet(uid){const r=ref(uid);return runTransaction(db,async tx=>{const s=await tx.get(r);if(s.exists())return verified(s.data());const d={wd:0,gs:0,rr:0,claimed:0};tx.set(r,d);return d;});}
@@ -61,7 +61,12 @@ export async function giftHistory(uid){ref(uid);const coll=collection(db,"royalG
 
 // Wallet credit ledger: Firestore verifies every ancestry edge and the
 // actual saved group total. No local counter or personal Wazifa is credited.
-export const generationRate=depth=>[5,4,3,2,1][Math.min(depth,5)-1];
+const rateRef=()=>doc(db,"royalSettings","generation");
+function checkedRate(first){if(!Number.isInteger(first)||first<10||first>100)throw Error("First generation must be 10–100%");return first;}
+const firstFrom=s=>s.exists()?checkedRate(s.data().firstPercent):50;
+export const generationRate=(depth,first=50)=>Math.max(10,checkedRate(first)-10*(depth-1));
+export async function readGenerationRate(){return firstFrom(await getDocFromServer(rateRef()));}
+export async function saveGenerationRate(uid,first){ref(uid);await setDoc(rateRef(),{firstPercent:checkedRate(first)});}
 const creditRef=(uid,source)=>doc(db,"royalGenerationCredits",uid,"members",source);
 export function watchGenerationEarnings(uid,onError=()=>{}){
  ref(uid);
@@ -74,8 +79,13 @@ export function watchGenerationEarnings(uid,onError=()=>{}){
   return runTransaction(db,async tx=>{
    if(!alive())throw Error("Session changed");
    const snap=await tx.get(c);
-   if(snap.exists()){if(snap.data().depth!==depth)throw Error("Generation mismatch");return snap.data().count;}
-   tx.set(c,{depth,count:0,at:serverTimestamp()});return 0;
+   if(snap.exists()){
+    const old=snap.data();
+    if(old.version===2){if(old.depth!==depth)throw Error("Generation mismatch");return old.count;}
+    // Upgrade the old capped depth without replaying any earned recitations.
+    tx.set(c,{depth,count:old.count,version:2,at:serverTimestamp()});return old.count;
+   }
+   tx.set(c,{depth,count:0,version:2,at:serverTimestamp()});return 0;
   });
  }
  async function credit(source,entry){
@@ -85,14 +95,15 @@ export function watchGenerationEarnings(uid,onError=()=>{}){
   const r=ref(uid),c=creditRef(uid,source),stats=doc(db,"wazaifGroupStats","main","members",source);
   entry.count=await runTransaction(db,async tx=>{
    if(!alive())throw Error("Session changed");
-   const [wallet,ledger,record]=await Promise.all([tx.get(r),tx.get(c),tx.get(stats)]);
+   const [wallet,ledger,record,setting]=await Promise.all([tx.get(r),tx.get(c),tx.get(stats),tx.get(rateRef())]);
    const old=ledger.data(),n=record.exists()?record.data().total:0;
    if(!old||!Number.isSafeInteger(n)||n<0)throw Error("Invalid generation record");
    if(n<=old.count)return old.count;
-   const bonus=(verified(wallet.data()).rsBonusCents??0)+(n-old.count)*generationRate(old.depth);
+   if(old.version!==2)throw Error('Generation proof needs upgrade');
+   const bonus=(verified(wallet.data()).rsBonusMilli??0)+(n-old.count)*generationRate(old.depth,firstFrom(setting));
    if(!Number.isSafeInteger(bonus)||bonus>9000000000000000)throw Error("Generation balance limit");
    tx.update(c,{count:n,at:serverTimestamp()});
-   tx.update(r,{rsBonusCents:bonus,rsCreditSource:source,rsCreditAt:serverTimestamp()});
+   tx.update(r,{rsBonusMilli:bonus,rsCreditSource:source,rsCreditAt:serverTimestamp()});
    return n;
   });
  }
@@ -126,7 +137,7 @@ export function watchGenerationEarnings(uid,onError=()=>{}){
      },e=>{entry.stop=null;report(e);});
     }else if(!d.active&&entry.stop){entry.stop();entry.stop=null;}
     if(d.active)enqueue(d.uid,entry);
-    for(const child of children.get(d.uid)||[])pending.push({...child,depth:Math.min(5,d.depth+1)});
+    for(const child of children.get(d.uid)||[])pending.push({...child,depth:Math.min(10,d.depth+1)});
    }
    for(const [source,entry] of sources)if(!seen.has(source)){entry.stop?.();sources.delete(source);}
   }catch(e){report(e);}finally{refreshing=false;if(alive())timer=setTimeout(scan,60000);}
