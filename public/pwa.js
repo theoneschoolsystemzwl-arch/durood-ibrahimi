@@ -1,4 +1,4 @@
-const RELEASE="royal-generation-settings-20261203-v9";
+const RELEASE="royal-generation-compact-20261203-v10";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}

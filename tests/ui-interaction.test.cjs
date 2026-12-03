@@ -68,12 +68,17 @@ async function achievementEntry(app,owner=false){
    const rate=board.querySelector("[data-royal-first-rate]");assert(rate,"Generation setting missing");
    assert.equal(rate.value,"50");
    rate.value="75";rate.dispatchEvent(new app.window.Event("input",{bubbles:true}));
-   assert.equal(board.querySelector('[data-royal-rate="1"] strong').textContent,"75%");
+   assert.equal(board.querySelector('[data-royal-rate="1"] input').value,"75");
+   assert.equal(board.querySelectorAll(".royal-generation-row > [data-royal-rate]").length,10);
    assert.equal(board.querySelector('[data-royal-rate="7"] strong').textContent,"15%");
    assert.equal(board.querySelector('[data-royal-rate="8"] strong').textContent,"10%");
-   assert(!board.querySelector('[data-royal-rate="9"]'));
+   assert.equal(board.querySelector('[data-royal-rate="9"] strong').textContent,"10%");
+   assert.equal(board.querySelector('[data-royal-rate="10"] strong').textContent,"10%");
    click(app,"[data-royal-save-rate]");await new Promise(resolve=>setTimeout(resolve,0));
    assert.equal(await app.window.__testRoyal.wallet.readGenerationRate(),75);
+   assert.equal(rate.readOnly,true);
+   assert.equal(board.querySelector("[data-royal-save-rate]").textContent,"Unfreeze");
+   click(app,"[data-royal-save-rate]");assert.equal(rate.readOnly,false);
    click(app,'.royal-dock [data-royal-tab="records"]');
  }
 

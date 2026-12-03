@@ -235,21 +235,26 @@ async function showOwnerSettings(body,p){
  body.append(node("h3",T("Owner Settings","اونر سیٹنگ")),node("small",T("Manage generation earnings, shop prices and gifts.","جنریشن ارننگ، شاپ ریٹ اور گفٹ سیٹنگز"),"royal-muted"));
  const msg=node("p","","royal-muted");body.append(msg);
  try{const api=await import("./royal-wallet.js?v=8"),cat=await import("./royal-catalog.js?v=3"),[settings,prices,firstRate]=await Promise.all([api.giftSettings(),api.readPrices(),api.readGenerationRate()]);if(!body.isConnected)return;
- const generationPanel=node("section",undefined,"royal-price-panel"),rate=node("input"),preview=node("div",undefined,"royal-grid"),rateMessage=node("small","","royal-muted");
+ const generationPanel=node("section",undefined,"royal-price-panel royal-generation-compact"),rate=node("input"),preview=node("div",undefined,"royal-generation-row"),rateMessage=node("small","","royal-muted");
  generationPanel.dataset.royalGenerationSettings="";
- rate.type="number";rate.min="10";rate.max="100";rate.step="1";rate.value=String(firstRate);rate.className="royal-button";rate.dataset.royalFirstRate="";rate.setAttribute("aria-label",T("First generation percentage","پہلی جنریشن کا فیصد"));
- preview.style.gridTemplateColumns="repeat(2,minmax(0,1fr))";
- const saveRate=button(T("Save generation percentage","جنریشن فیصد محفوظ کریں"),async()=>{
+ generationPanel.title=T("Each next generation decreases by 10 percentage points, minimum 10%. Own group recitations stay at 100%; previously credited earnings stay unchanged.","ہر اگلی جنریشن کا فیصد 10 پوائنٹ کم، کم از کم 10%۔ اپنی گروپ تسبیح 100% اور پہلے جمع شدہ ارننگ برقرار رہے گی۔");
+ rate.type="number";rate.min="10";rate.max="100";rate.step="1";rate.inputMode="numeric";rate.value=String(firstRate);rate.dataset.royalFirstRate="";rate.setAttribute("aria-label",T("First generation percentage","پہلی جنریشن کا فیصد"));
+ preview.dir="ltr";
+ const firstTile=node("div",undefined,"royal-generation-cell royal-generation-first");firstTile.dataset.royalRate="1";firstTile.append(node("small","G1 %"),rate);preview.append(firstTile);
+ const values=[];
+ for(let depth=2;depth<=10;depth++){const tile=node("div",undefined,"royal-generation-cell"),value=node("strong","—");tile.dataset.royalRate=String(depth);tile.title=T("Generation ","جنریشن ")+depth+(depth===10?"+":"");tile.append(node("small","G"+depth+(depth===10?"+":"")),value);preview.append(tile);values.push(value);}
+ let frozen=false,saving=false;
+ const saveRate=button("Freeze",async()=>{
+  if(saving)return;
+  if(frozen){frozen=false;rate.readOnly=false;saveRate.textContent="Freeze";drawRates();rate.focus();return;}
   const n=Number(rate.value);if(!Number.isInteger(n)||n<10||n>100)return;
-  saveRate.disabled=true;rate.disabled=true;
-  try{await api.saveGenerationRate(p.uid,n);rateMessage.textContent=T("Generation rate saved","جنریشن فیصد محفوظ ہو گیا");}catch{rateMessage.textContent=T("Rate not saved. Try again online.","فیصد محفوظ نہیں ہوا۔ دوبارہ کوشش کریں۔");}
-  finally{rate.disabled=false;saveRate.disabled=false;}
+  saving=true;saveRate.disabled=true;rate.readOnly=true;
+  try{await api.saveGenerationRate(p.uid,n);frozen=true;saveRate.textContent="Unfreeze";rateMessage.textContent=T("Saved","محفوظ ہو گیا");}catch{rate.readOnly=false;rateMessage.textContent=T("Not saved. Try online.","محفوظ نہیں ہوا۔ دوبارہ کوشش کریں۔");}
+  finally{saving=false;saveRate.disabled=false;}
  });saveRate.dataset.royalSaveRate="";
- function drawRates(){const n=Number(rate.value),valid=Number.isInteger(n)&&n>=10&&n<=100;saveRate.disabled=!valid;preview.replaceChildren();rateMessage.textContent="";if(!valid){rateMessage.textContent=T("Enter 10–100 as a whole percentage.","10 سے 100 تک مکمل فیصد درج کریں۔");return;}
-  for(let depth=1;depth<=10;depth++){const pct=api.generationRate(depth,n),tile=node("div",undefined,"royal-tile");tile.dataset.royalRate=String(depth);tile.append(node("small",T("Generation ","جنریشن ")+depth+(pct===10?"+":"")),node("strong",pct+"%"));preview.append(tile);if(pct===10)break;}
- }
+ function drawRates(){const n=Number(rate.value),valid=Number.isInteger(n)&&n>=10&&n<=100;saveRate.disabled=saving||(!frozen&&!valid);rateMessage.textContent=valid?"":T("Enter 10–100%.","10 سے 100% درج کریں۔");values.forEach((el,i)=>{el.textContent=valid?api.generationRate(i+2,n)+"%":"—";});}
  rate.addEventListener("input",drawRates);
- generationPanel.append(node("h3",T("Generation Earning Settings","جنریشن ارننگ سیٹنگز")),node("small",T("First generation (%) — every next generation decreases by 10 percentage points, minimum 10%.","پہلی جنریشن (%) — ہر اگلی جنریشن 10 پوائنٹ کم، کم از کم 10%۔")),rate,preview,saveRate,rateMessage,node("small",T("Own group recitations stay at 100%. Saved credits remain unchanged; the new rate applies when uncredited counts are credited.","اپنی گروپ تسبیح 100% رہے گی۔ پہلے جمع شدہ روپے نہیں بدلیں گے؛ باقی ارننگ نئے محفوظ فیصد پر جمع ہوگی۔"),"royal-muted"));body.append(generationPanel);drawRates();
+ generationPanel.append(node("h3",T("Generation Earning Settings","جنریشن ارننگ سیٹنگز")),preview,saveRate,rateMessage);body.append(generationPanel);drawRates();
  const pricePanel=node("section",undefined,"royal-price-panel"),select=node("select"),input=node("input"),unit=node("small","","royal-muted"),result=node("small","","royal-muted");
  select.className="royal-button";input.className="royal-button";input.type="number";input.min="1";input.max="1000000000";input.step="1";
  const products=[{id:"gem-rr",name:"Red Ruby",gem:"rr"},{id:"gem-wd",name:"White Diamond",gem:"wd"},{id:"gem-gs",name:"Yellow Sapphire",gem:"gs"},...cat.SHOP];
@@ -351,6 +356,17 @@ const css=node("style",`
 .royal-compact-mission{grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center;padding:6px 7px}.royal-mission-info{min-width:0;display:grid;gap:3px}.royal-mission-caption{display:flex;justify-content:space-between;align-items:baseline;gap:3px;font-size:11px}.royal-mission-caption small{font-size:10px;white-space:nowrap;direction:ltr}.royal-compact-mission progress{height:6px}.royal-mission-prize{white-space:nowrap;color:#d4efff;font-size:10px;direction:ltr}.royal-compact-mission button{font-size:10px;padding:5px 5px;white-space:nowrap}.royal-dashboard .royal-body h3,.royal-dashboard .royal-body h4{margin:3px 0;font-size:14px}.royal-dashboard .royal-body{padding-top:9px}
 
 .royal-rs-unit{color:#a6ffd1}.royal-art{display:block;width:min(100%,76px);height:auto;aspect-ratio:1;filter:drop-shadow(0 2px 4px #0006)}.royal-shop-grid .royal-art{width:100%;max-width:84px}.royal-price-panel{display:grid;gap:7px;padding:10px;border:1px solid #bda15c;border-radius:10px;background:#14382a}.royal-rs-label{display:flex;width:fit-content;max-width:100%;align-items:center;gap:5px;margin:5px 0;padding:4px 9px;border:1px solid #c9a95e;border-radius:10px;background:#123f32;color:#ffe4a0;font-size:clamp(12px,3.4vw,15px);font-weight:800;line-height:1.35;font-variant-numeric:tabular-nums;flex-wrap:wrap}.royal-rs-label bdi{color:#b7ffd6;font-size:1.13em}
+
+.royal-price-panel.royal-generation-compact{min-width:0;gap:4px;padding:5px 4px}
+.royal-generation-row{display:grid;grid-template-columns:minmax(32px,1.35fr) repeat(9,minmax(0,1fr));gap:2px;min-width:0;direction:ltr}
+.royal-generation-cell{box-sizing:border-box;display:grid;justify-items:center;align-content:center;gap:2px;min-width:0;text-align:center;border:1px solid var(--ui-line,#53695c);border-radius:4px;padding:3px 0;font:700 clamp(8px,2.55vw,12px)/1.2 system-ui,sans-serif;white-space:nowrap}
+.royal-generation-cell small{font:600 clamp(8px,2.35vw,11px)/1.2 system-ui,sans-serif;color:inherit}
+.royal-generation-cell strong{font:inherit}
+:root[data-theme] .royal-generation-cell input[data-royal-first-rate]{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:0;height:22px;border-radius:3px;padding:0 1px;margin:0;text-align:center;font:700 clamp(10px,3vw,13px)/1 system-ui,sans-serif;appearance:textfield}
+.royal-generation-cell input::-webkit-inner-spin-button,.royal-generation-cell input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.royal-generation-compact [data-royal-save-rate]{justify-self:center;min-width:78px;min-height:26px;padding:3px 12px;font:700 12px/1.25 system-ui,sans-serif;border-radius:5px}
+.royal-generation-compact [data-royal-save-rate]:disabled{opacity:.55}
+.royal-generation-compact > .royal-muted:empty{display:none}
 
 `);
 document.head.append(css);
