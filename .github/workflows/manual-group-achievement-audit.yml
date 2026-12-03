@@ -1,0 +1,52 @@
+name: Audit historical manual group achievements
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/manual-group-achievement-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/277153649028/locations/global/workloadIdentityPools/durood-github/providers/github-main
+          service_account: github-firebase-deploy@durood-e-ibrahimi-global-c74e0.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Read-only comparison of recorded manual and group counts
+        run: |
+          export ACCESS_TOKEN="$(gcloud auth print-access-token)"
+          node <<'NODE'
+          const root="https://firestore.googleapis.com/v1/projects/durood-e-ibrahimi-global-c74e0/databases/(default)/documents/";
+          const headers={Authorization:"Bearer "+process.env.ACCESS_TOKEN};
+          const dayKey=d=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Karachi",year:"numeric",month:"2-digit",day:"2-digit"}).format(d);
+          const decode=d=>({id:d.name.split("/").at(-1),...Object.fromEntries(Object.entries(d.fields||{}).map(([k,v])=>[k,v.integerValue!==undefined?Number(v.integerValue):v.stringValue??v.timestampValue??v.booleanValue??null]))});
+          async function get(path){const r=await fetch(root+path,{headers});if(r.status===404)return null;if(!r.ok)throw Error("Read failed HTTP "+r.status);return decode(await r.json());}
+          async function list(path){let out=[],page="";do{const u=new URL(root+path);u.searchParams.set("pageSize","200");if(page)u.searchParams.set("pageToken",page);const r=await fetch(u,{headers});if(!r.ok)throw Error("List failed HTTP "+r.status);const j=await r.json();out.push(...(j.documents||[]).map(decode));page=j.nextPageToken||"";if(out.length>20000)throw Error("Audit bound exceeded");}while(page);return out;}
+          (async()=>{
+            const cfg=await get("wazaifSettings/group"),today=dayKey(new Date());
+            if(!cfg||cfg.countAsDurood!==true)throw Error("Current group is not Durood; no automatic attribution");
+            const created=cfg.createdAt?dayKey(new Date(cfg.createdAt)):null;
+            const start=[cfg.startDate,created].filter(Boolean).sort().at(-1);
+            const members=await list("members"),ledger=new Map(),summary=new Map();
+            for(const m of members){const p="wazaifGroupStats/main/members/"+m.id;const [s,rows]=await Promise.all([get(p),list(p+"/days")]);const days=new Map(rows.map(r=>[r.id,r.count]));if(s?.day&&!days.has(s.day))days.set(s.day,s.today||0);ledger.set(m.id,days);summary.set(m.id,s);}
+            let manual=0,confirmedGap=0,alreadyCovered=0,ambiguous=0,qualifyingDays=0,manualDays=0;
+            const affected=new Set(),byDate={};
+            for(const side of ["male","female"]){const days=await list("genderStats/"+side+"/days");
+              for(const day of days.filter(d=>d.id>=start&&d.id<=today)){
+                const readers=await list("genderStats/"+side+"/days/"+day.id+"/readers");
+                for(const r of readers){const n=r.manualTotal||0;if(!n)continue;manual+=n;manualDays++;
+                  const s=summary.get(r.id),own=ledger.get(r.id),group=own?.get(day.id)||0,taps=r.total||0;
+                  if(!own||![n,taps,group].every(x=>Number.isSafeInteger(x)&&x>=0)||[...own.values()].reduce((a,b)=>a+b,0)!==(s?.total||0)||group<taps||group>taps+n||day.id===created){ambiguous+=n;continue;}
+                  const gap=taps+n-group;alreadyCovered+=n-gap;if(!gap)continue;
+                  confirmedGap+=gap;qualifyingDays++;affected.add(r.id);byDate[day.id]=(byDate[day.id]||0)+gap;
+                }
+              }
+            }
+            console.log(JSON.stringify({groupStart:start,groupCreated:created,groupLastUpdated:cfg.updatedAt,active:cfg.active,memberCount:members.length,manual,alreadyCovered,confirmedGap,ambiguous,qualifyingDays,manualDays,affectedMembers:affected.size,byDate,writeOperations:0}));
+          })().catch(e=>{console.error(e.message);process.exitCode=1;});
+          NODE
