@@ -26,7 +26,7 @@ function missionTabs(host,initial,onSelect,categories){
  host.append(tabs);return tabs;
 }
 
-let dialog=null, selectedUid=null, viewerUid=null, tab="showcase",shopLiveStop=null,memberMarketStop=null,marketSalesStop=null;
+let dialog=null, selectedUid=null, viewerUid=null, tab="showcase",shopLiveStop=null,memberMarketStop=null,marketSalesStop=null,walletRateStop=null;
 const root=()=>document.getElementById("app");
 const isDashboard=()=>dialog?.classList.contains("royal-dashboard");
 function mountDashboard(){const shell=root()?.querySelector(".shell");if(!shell||!dialog)return false;root().classList.add("royal-mode");if(dialog.parentElement!==shell)shell.append(dialog);return true;}
@@ -45,7 +45,7 @@ function connectRs(uid,generation){
  const still=()=>rsViewer===uid&&rsGeneration===generation;
  if(!still())return;
  const retry=()=>{if(!still()||rsRetry!==null)return;rsRetry=setTimeout(()=>{rsRetry=null;if(!still())return;rsStop?.();rsStop=null;connectRs(uid,generation);},2500);};
- void import("./royal-wallet.js?v=22").then(async api=>{
+ void import("./royal-wallet.js?v=23").then(async api=>{
   if(!still())return;
   rsStop=api.watchWallet(uid,w=>{if(!still())return;liveWallet=w;for(const b of document.querySelectorAll("[data-royal-market-cost]"))if(!b.closest("[data-royal-busy]"))b.disabled=b.dataset.royalMarketReady!=="1"||!w||w[b.dataset.royalMarketUnit]<Number(b.dataset.royalMarketCost);for(const el of document.querySelectorAll("[data-royal-balance]"))if(w)el.textContent=w[el.dataset.royalBalance].toLocaleString("en-US");rsSpent=w?.rsSpent??0;rsBonus=(w?.rsBonusCents??0)*10+(w?.rsBonusMilli??0);refreshRs();},retry);
   if(!marketSalesStop&&api.watchMemberSales)marketSalesStop=api.watchMemberSales(uid,sales=>{if(still())notifySales(uid,sales);},()=>{marketSalesStop?.();marketSalesStop=null;retry();});
@@ -62,7 +62,7 @@ function syncOwnerHistory(uid,force=false){
   if(!force&&Date.now()-ownerHistorySync.at<300000)return Promise.resolve(ownerHistorySync.result);
  }
  const state={uid,at:Date.now(),result:null,pending:null};ownerHistorySync=state;
- state.pending=import("./royal-wallet.js?v=22").then(api=>api.syncHistoricalAchievementsAsOwner(uid)).then(result=>state.result=result).catch(()=>state.result={error:true}).finally(()=>{state.pending=null;state.at=Date.now();});
+ state.pending=import("./royal-wallet.js?v=23").then(api=>api.syncHistoricalAchievementsAsOwner(uid)).then(result=>state.result=result).catch(()=>state.result={error:true}).finally(()=>{state.pending=null;state.at=Date.now();});
  return state.pending;
 }
 function marketToast(message){
@@ -94,7 +94,7 @@ function total(p){
 async function refreshGroupTotal(uid){
  const viewer=currentUser()?.uid;if(!viewer||!allowed(uid))return;
  if(groupViewer!==viewer){groupTotals.clear();groupViewer=viewer;}
- try{const api=await import("./royal-wallet.js?v=22"),n=await api.readRecordedTotal(uid);if(currentUser()?.uid!==viewer||groupViewer!==viewer)return;groupTotals.set(uid,n);if(dialog&&selectedUid===uid&&viewerUid===viewer&&["showcase","records"].includes(tab))render();decorate();}catch{}
+ try{const api=await import("./royal-wallet.js?v=23"),n=await api.readRecordedTotal(uid);if(currentUser()?.uid!==viewer||groupViewer!==viewer)return;groupTotals.set(uid,n);if(dialog&&selectedUid===uid&&viewerUid===viewer&&["showcase","records"].includes(tab))render();decorate();}catch{}
 }
 function periodGroupCount(category){
  const today=globalDateKey();
@@ -156,7 +156,7 @@ function artwork(item){
 }
 function badgeIndex(n){return n===null?-1:steps.filter(x=>n>=x).length-1;}
 function render(){
- shopLiveStop?.();shopLiveStop=null;memberMarketStop?.();memberMarketStop=null;
+ shopLiveStop?.();shopLiveStop=null;memberMarketStop?.();memberMarketStop=null;walletRateStop?.();walletRateStop=null;
  const p=allowed(selectedUid);if(!p||currentUser()?.uid!==viewerUid){close();return;}
  const n=total(p),level=badgeIndex(n);
  dialog.replaceChildren();
@@ -205,13 +205,17 @@ function render(){
 async function walletStrip(host,uid){
  const label=button(T("My Wallet","میرا والٹ"),()=>{tab="wallet";render();},"royal-wallet-title");host.append(label);
  const rs=node("div",undefined,"royal-wallet-unit royal-rs-unit");const amount=node("strong",formatRs(rsBalance()));amount.dataset.royalRs="";rs.append(node("span","RS"),amount);host.append(rs);
- const units=GEM_TYPES,values={};
- for(const g of units){const code=g.gem,part=node("div",undefined,"royal-wallet-unit "+code);part.title=gemName(g);part.append(artwork(g),node("span",g.short),values[code]=node("strong","—"));values[code].dataset.royalBalance=code;host.append(part);}
- try{const api=await import("./royal-wallet.js?v=22"),w=await api.readWallet(uid);if(!host.isConnected||currentUser()?.uid!==uid)return;for(const {gem:code} of units)values[code].textContent=w?w[code].toLocaleString("en-US"):"—";}catch{}
+ const units=GEM_TYPES,values={},rates={};
+ for(const g of units){const code=g.gem,part=node("div",undefined,"royal-wallet-unit "+code);part.title=gemName(g);const rate=node("small","—","royal-wallet-rate");rate.dataset.royalWalletRate=code;rate.title=T("Owner-set rate per gem","اونر کا مقررہ فی جیم ریٹ");rates[code]=rate;part.append(artwork(g),node("span",g.short),rate,values[code]=node("strong","—"));values[code].dataset.royalBalance=code;host.append(part);}
+ try{const api=await import("./royal-wallet.js?v=23");const [w,prices]=await Promise.all([api.readWallet(uid).catch(()=>null),api.readShopListings().catch(()=>null)]);if(!host.isConnected||currentUser()?.uid!==uid)return;
+ for(const {gem:code} of units)values[code].textContent=w?w[code].toLocaleString("en-US"):"—";
+ function drawRates(listings){if(!host.isConnected||currentUser()?.uid!==uid)return;for(const {gem:code,id} of units){const configured=listings[id];const price=configured?.listPrice??configured?.price??api.defaultGemPrice(code);rates[code].textContent=price>0?fmt(price)+" "+unitLabel(configured?.currency??"rs"):T("Not set","مقرر نہیں");}}
+ if(prices)drawRates(prices);if(api.watchShopListings)walletRateStop=api.watchShopListings(drawRates,()=>{});
+ }catch{}
 }
 async function showMissions(body,p){
  const cat=await import("./royal-catalog.js?v=3");if(!body.isConnected)return;
- const api=await import("./royal-wallet.js?v=22").catch(()=>null);
+ const api=await import("./royal-wallet.js?v=23").catch(()=>null);
  const auditStatus=p.isOwner?node("small",T("Matching all members’ previous records…","تمام ممبرز کے پرانے ریکارڈ ملائے جا رہے ہیں…"),"royal-muted"):null;
  if(auditStatus)body.append(auditStatus);
  const audit=p.isOwner?await syncOwnerHistory(p.uid):null;if(!body.isConnected)return;
@@ -308,22 +312,21 @@ async function showHub(body,p){
 const equipCache=new Map();let cacheViewer=null;
 function paintItem(el,item){if(!el.isConnected)return;el.querySelector(".royal-equipped-icon")?.remove();if(!item){if(el.dataset.royalEquipped){delete el.dataset.royalEquipped;el.style.removeProperty("box-shadow");}return;}
  el.dataset.royalEquipped=String(item.id);el.style.boxShadow="0 0 0 3px "+({WD:"#bdeaff",GS:"#eac338",RR:"#e3385b"}[item.unit])+",0 0 12px #e7c76c";const mark=node("span",item.icon,"royal-equipped-icon");mark.title=item.name;el.append(mark);}
-async function paintEquipped(uid,el){const me=currentUser()?.uid;if(!me)return;if(cacheViewer!==me){equipCache.clear();cacheViewer=me;}try{let c=equipCache.get(uid);if(!c||Date.now()-c.at>120000){if(equipCache.size>=100&&!equipCache.has(uid))return;const api=await import("./royal-wallet.js?v=22");if(cacheViewer!==me)return;c={at:Date.now(),promise:api.readEquipped(uid)};equipCache.set(uid,c);}const item=await c.promise;if(cacheViewer===me&&currentUser()?.uid===me)paintItem(el,item);}catch{}}
+async function paintEquipped(uid,el){const me=currentUser()?.uid;if(!me)return;if(cacheViewer!==me){equipCache.clear();cacheViewer=me;}try{let c=equipCache.get(uid);if(!c||Date.now()-c.at>120000){if(equipCache.size>=100&&!equipCache.has(uid))return;const api=await import("./royal-wallet.js?v=23");if(cacheViewer!==me)return;c={at:Date.now(),promise:api.readEquipped(uid)};equipCache.set(uid,c);}const item=await c.promise;if(cacheViewer===me&&currentUser()?.uid===me)paintItem(el,item);}catch{}}
 async function showItems(body,p,mode){
  const status=node("p",T("Loading…","لوڈ ہو رہا ہے…"),"royal-muted");body.append(status);
  const self=p.uid===currentUser()?.uid;
  if(mode!=="collection"&&!self)return;
  try{
- const api=await import("./royal-wallet.js?v=22"),cat=await import("./royal-catalog.js?v=3");
+ const api=await import("./royal-wallet.js?v=23"),cat=await import("./royal-catalog.js?v=3");
  let [items,wallet,equipped,prices]=await Promise.all([mode==="shop"?api.readCollection(p.uid).catch(()=>null):api.readCollection(p.uid),(mode==="shop"||mode==="collection"&&self||mode==="selling")?api.readWallet(p.uid).catch(()=>null):Promise.resolve(null),mode==="shop"?api.readEquipped(p.uid).catch(()=>null):api.readEquipped(p.uid),mode==="shop"?api.readShopListings().catch(()=>null):Promise.resolve(null)]);if(!body.isConnected)return;
  body.replaceChildren();body.append(node("h3",({shop:T("Official Shop","آفیشل شاپ"),selling:T("Selling Shop","فروخت"),dressing:T("Profile Dressing Room","پروفائل سیٹنگ"),collection:T("My Collection","کلیکشن")})[mode]));
  const owned=new Set((items||[]).map(x=>x.id));const list=node("div",undefined,mode==="shop"?"royal-grid royal-shop-grid":"royal-grid");let selected="";
  if(mode==="shop"){if(p.isOwner)body.append(button(T("Manage shop & publishing","میری شاپ — ریٹ اور فروخت"),()=>{tab="shop-manager";render();}));const sel=node("select");sel.className="royal-button";for(const k of ["All","Gems",...new Set(cat.SHOP.map(x=>x.category))]){const o=node("option",k==="All"?T("All listed items","تمام شائع شدہ آئٹمز"):k);o.value=k;sel.append(o);}selected=sel.value;sel.addEventListener("change",()=>{selected=sel.value;draw();});body.append(sel);if(!wallet)body.append(button(T("Activate wallet first","پہلے والٹ فعال کریں"),()=>{tab="wallet";render();}));}
- if(mode==="collection"&&self||mode==="selling"){
+ if(mode==="collection"&&self){
   body.append(node("h3",T("My Gem Inventory","میرے جیمز")),gemInventory(wallet));
  }
  if(mode==="selling"){
- if(p.isOwner){const gemPanel=node("section",undefined,"royal-price-panel royal-gem-selling-panel");body.append(gemPanel);void showGemRates(gemPanel,p,api,true);}
  body.append(node("small",T("No tax or fee. Sell directly to a member at your own price, or return an item to the app for 100% of its original official price.","کوئی ٹیکس یا کٹوتی نہیں۔ اپنی مقررہ قیمت پر ممبر کو فروخت کریں یا ایپ سے اصل آفیشل قیمت کا 100٪ واپس لیں۔"),"royal-muted"));
  const gallery=node("section",undefined,"royal-body"),avatars=node("div",undefined,"royal-grid"),info=node("small",T("Only anonymous decorated avatars · no personal images, names or profiles","صرف گمنام سجے ہوئے اوتار · اصل تصاویر، نام یا ذاتی پروفائل نہیں"),"royal-muted");
  gallery.append(node("h3",T("Community avatars","کمیونٹی کے اوتار")),info,avatars);body.append(gallery);
@@ -376,8 +379,8 @@ async function showMemberMarketplace(panel,p,api,cat,mode,items,wallet,equipped,
    const x=itemMap.get(listing.item);if(!x)continue;
    const tile=node("article",undefined,"royal-tile royal-market-tile");tile.dataset.royalMarketBuy=listing.id;
    const seller=visibleMembers().find(m=>m.uid===listing.seller);
-   tile.append(artwork(x),node("strong",x.gem?gemName(x):x.name),node("small",seller?memberName(seller):T("Member shop","ممبر شاپ"),"royal-muted"),node("small",listing.price.toLocaleString("en-US")+" "+unitLabel(listing.currency)));
-   const b=button(T("Buy · no tax","خریدیں · بغیر ٹیکس"),()=>{void act(()=>api.buyMemberListing(p.uid,listing));});
+   tile.append(artwork(x),node("strong",x.gem?gemName(x):x.name),node("small",seller?memberName(seller):T("Member shop","ممبر شاپ"),"royal-muted"),node("small",T("Per item: ","فی آئٹم: ")+fmt(listing.price)+" "+unitLabel(listing.currency)),node("small",T("Quantity left: ","باقی تعداد: ")+fmt(listing.quantity??1),"royal-market-stock"));
+   const b=button(T("Buy 1 · no tax","1 خریدیں · بغیر ٹیکس"),()=>{void act(()=>api.buyMemberListing(p.uid,listing));});
    const balance=liveWallet??wallet;const ready=!(!x.gem&&items.some(i=>String(i.id)===listing.item));b.disabled=!ready||!balance||(listing.currency==="rs"?rsBalance()===null||rsBalance()<listing.price*1000:balance[listing.currency]<listing.price);
    if(listing.currency==="rs"){b.dataset.royalGemCost=String(listing.price);b.dataset.royalGemReady=ready&&!!balance?"1":"0";}else{b.dataset.royalMarketCost=String(listing.price);b.dataset.royalMarketUnit=listing.currency;b.dataset.royalMarketReady=ready?"1":"0";}
    tile.append(b);grid.append(tile);
@@ -396,23 +399,27 @@ async function showMemberMarketplace(panel,p,api,cat,mode,items,wallet,equipped,
   const tile=node("article",undefined,"royal-tile royal-market-tile");tile.dataset.royalMemberListing=key;
   const count=x.gem?wallet?.[x.gem]??0:owned.has(key)?1:0;
   tile.append(artwork(x),node("strong",x.gem?gemName(x):x.name),node("small",T("Available: ","دستیاب: ")+count.toLocaleString("en-US")+(x.gem?T(" · per 1 gem"," · فی ایک جیم"):"")));
+  const qty=node("input");qty.type="number";qty.inputMode="numeric";qty.min="1";qty.max=String(Math.max(1,Math.min(1000000000,count)));qty.step="1";qty.value=String(saved?.quantity>0?saved.quantity:1);qty.dataset.royalMarketQuantity="";qty.setAttribute("aria-label",T("Quantity to sell","فروخت کی تعداد"));qty.readOnly=!x.gem;
+  const quantityBox=node("label",undefined,"royal-market-field"),qtyRow=node("div",undefined,"royal-market-quantity-row");quantityBox.append(node("small",T("Quantity","تعداد")),qtyRow);qtyRow.append(qty);
+  if(x.gem){const all=button(T("All","تمام"),()=>{qty.value=String(Math.min(count,1000000000));update();});all.disabled=count<1;all.dataset.royalMarketAll="";qtyRow.append(all);}
+  tile.append(quantityBox);
   let currency=saved?.currency??(x.gem?"rs":x.paidWd?"wd":x.paidUnit??x.unit?.toLowerCase()??"wd");
-  const price=node("input");price.type="number";price.inputMode="numeric";price.min="1";price.max="1000000000";price.step="1";price.value=saved?.price??(x.paidWd??x.paidPrice??x.price??1);price.setAttribute("aria-label",T("Your selling price","آپ کی فروخت قیمت"));
+  const price=node("input");price.type="number";price.inputMode="numeric";price.min="1";price.max="1000000000";price.step="1";price.value=saved?.price??(x.paidWd??x.paidPrice??x.price??1);price.dataset.royalMarketPrice="";price.setAttribute("aria-label",T("Rate per item","فی آئٹم ریٹ"));const priceBox=node("label",undefined,"royal-market-field");priceBox.append(node("small",T("Rate per item","فی آئٹم ریٹ")),price);
   const units=node("div",undefined,"royal-market-currencies"),unitButtons=[];
   for(const unit of api.SHOP_CURRENCIES??["rs","wd","gs","rr"]){const b=button(unitLabel(unit),()=>{currency=unit;update();});b.dataset.royalMarketCurrency=unit;units.append(b);unitButtons.push(b);}
-  const msg=node("small",saved?.active?T("● Live","● فروخت جاری"):T("Not listed","فروخت پر نہیں"),saved?.active?"royal-live":"royal-muted");
-  const publish=button(saved?.active?T("Update price","ریٹ اپڈیٹ"):T("Sell","فروخت پر لگائیں"),()=>act(()=>api.saveMemberListing(p.uid,key,Number(price.value),currency,true)));
+  const msg=node("small",saved?.active?T("● Live · remaining: ","● فروخت جاری · باقی: ")+fmt(saved.quantity??1):T("Not listed","فروخت پر نہیں"),saved?.active?"royal-live":"royal-muted");const totalPrice=node("small","","royal-market-stock");
+  const publish=button(saved?.active?T("Update listing","فروخت اپڈیٹ"):T("Sell","فروخت پر لگائیں"),()=>act(()=>api.saveMemberListing(p.uid,key,Number(price.value),currency,true,Number(qty.value))));
   publish.dataset.royalMemberPublish="";
-  const withdraw=button(T("Not sell","فروخت بند"),()=>act(()=>api.saveMemberListing(p.uid,key,saved.price,saved.currency,false)));withdraw.dataset.royalMemberWithdraw="";
-  function update(){unitButtons.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.royalMarketCurrency===currency)));publish.disabled=!canSell||!Number.isSafeInteger(Number(price.value))||Number(price.value)<1||Number(price.value)>1000000000;}
-  price.addEventListener("input",update);withdraw.disabled=!saved?.active;tile.append(units,price,publish,withdraw,msg);if(!canSell)tile.append(node("small",T("Own an available item or remove it from your profile first.","آئٹم پاس ہونا یا پروفائل سے ہٹانا ضروری ہے۔"),"royal-muted"));grid.append(tile);update();
+  const withdraw=button(T("Not sell","فروخت بند"),()=>act(()=>api.saveMemberListing(p.uid,key,saved.price,saved.currency,false,saved.quantity??1)));withdraw.dataset.royalMemberWithdraw="";
+  function update(){unitButtons.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.royalMarketCurrency===currency)));const quantity=Number(qty.value),rate=Number(price.value),validQty=Number.isSafeInteger(quantity)&&quantity>=1&&quantity<=Math.min(count,1000000000),validRate=Number.isSafeInteger(rate)&&rate>=1&&rate<=1000000000;publish.disabled=!canSell||!validQty||!validRate;totalPrice.textContent=validQty&&validRate?T("Total: ","کل: ")+(BigInt(quantity)*BigInt(rate)).toLocaleString("en-US")+" "+unitLabel(currency):"—";}
+  price.addEventListener("input",update);qty.addEventListener("input",update);withdraw.disabled=!saved?.active;tile.append(units,priceBox,totalPrice,publish,withdraw,msg);if(!canSell)tile.append(node("small",T("Own an available item or remove it from your profile first.","آئٹم پاس ہونا یا پروفائل سے ہٹانا ضروری ہے۔"),"royal-muted"));grid.append(tile);update();
  }
  }catch{if(panel.isConnected)status.textContent=T("Member shop unavailable. Reopen online.","ممبر شاپ دستیاب نہیں۔ آن لائن دوبارہ کھولیں۔");}
 }
 async function showGifts(body,p){
  const status=node("p",T("Loading Gift Centre…","گفٹ سینٹر کھل رہا ہے…"),"royal-muted");body.append(status);
  try{
- const api=await import("./royal-wallet.js?v=22");
+ const api=await import("./royal-wallet.js?v=23");
  const [wallet,settings,history]=await Promise.all([api.readWallet(p.uid),api.giftSettings(),api.giftHistory(p.uid)]);if(!body.isConnected)return;
  body.replaceChildren();body.append(node("h3","🎁 "+T("Royal Gift Centre","رائل گفٹ سینٹر")));
  const members=visibleMembers().filter(x=>x.uid&&x.uid!==p.uid&&!x.disabled&&!x.deleted&&(p.isOwner||settings.crossGender||x.gender===p.gender));
@@ -432,7 +439,7 @@ async function showOwnerSettings(body,p){
  if(!p.isOwner||currentUser()?.uid!==p.uid)return;
  body.append(node("h3",T("Owner Settings","اونر سیٹنگ")),node("small",T("Manage generation earnings, shop prices and gifts.","جنریشن ارننگ، شاپ ریٹ اور گفٹ سیٹنگز"),"royal-muted"));
  const msg=node("p","","royal-muted");body.append(msg);
- try{const api=await import("./royal-wallet.js?v=22"),[settings,firstRate]=await Promise.all([api.giftSettings(),api.readGenerationRateStatus()]);if(!body.isConnected)return;
+ try{const api=await import("./royal-wallet.js?v=23"),[settings,firstRate]=await Promise.all([api.giftSettings(),api.readGenerationRateStatus()]);if(!body.isConnected)return;
  const generationPanel=node("section",undefined,"royal-price-panel royal-generation-compact"),rate=node("input"),preview=node("div",undefined,"royal-generation-row"),rateMessage=node("small","","royal-muted");
  generationPanel.dataset.royalGenerationSettings="";
  generationPanel.title=T("Each next generation decreases by 10 percentage points, minimum 10%. Own group recitations stay at 100%; previously credited earnings stay unchanged.","ہر اگلی جنریشن کا فیصد 10 پوائنٹ کم، کم از کم 10%۔ اپنی گروپ تسبیح 100% اور پہلے جمع شدہ ارننگ برقرار رہے گی۔");
@@ -610,7 +617,7 @@ async function showShopManager(body,p){
  body.append(node("h3",T("My Shop — Owner Manager","میری شاپ — اونر مینیجر")),button(T("← Owner settings","← اونر سیٹنگ"),()=>{tab="settings";render();}));
  const status=node("p",T("Loading all shop icons…","تمام شاپ آئیکن لوڈ ہو رہے ہیں…"),"royal-muted");body.append(status);
  try{
-  const api=await import("./royal-wallet.js?v=22"),cat=await import("./royal-catalog.js?v=3"),listings=await api.readShopListings();if(!body.isConnected)return;
+  const api=await import("./royal-wallet.js?v=23"),cat=await import("./royal-catalog.js?v=3"),listings=await api.readShopListings();if(!body.isConnected)return;
   const gems=GEM_TYPES;
   const products=[...gems,...cat.SHOP],base=x=>x.gem?api.defaultGemPrice(x.gem):api.defaultItemPrice(x),listing=x=>listings[String(x.id)]??{listPrice:base(x),price:base(x),discount:0,active:base(x)>0,currency:x.gem?"rs":"wd",publishedAt:0};
   status.remove();
@@ -659,7 +666,7 @@ async function showWallet(body,uid){
  const active=()=>body.isConnected&&currentUser()?.uid===uid&&selectedUid===uid&&tab==="wallet";
  const status=node("p",T("Loading secure wallet…","محفوظ والٹ کھل رہا ہے…"),"royal-muted");body.append(status);
  try{
- const api=await import("./royal-wallet.js?v=22");if(!active())return;
+ const api=await import("./royal-wallet.js?v=23");if(!active())return;
  let [data,recorded,firstRate,groupRate,rewardSettings,exchangeRates]=await Promise.all([api.readWallet(uid),api.readRecordedTotal(uid),api.readGenerationRate(),api.readGroupRate(),api.readAchievementRewards(),api.readExchangeRates()]);if(!active())return;
  function draw(){
  if(!active())return;body.replaceChildren();
@@ -690,7 +697,7 @@ async function showWallet(body,uid){
  draw();
  }catch(e){if(active())status.textContent=T("Wallet unavailable. Connect to the internet and try again.","والٹ دستیاب نہیں۔ انٹرنیٹ سے منسلک ہو کر دوبارہ کوشش کریں۔");}
 }
-function close(){shopLiveStop?.();shopLiveStop=null;memberMarketStop?.();memberMarketStop=null;if(dialog){if(!isDashboard())dialog.close();dialog.remove();dialog=null;}root()?.classList.remove("royal-mode");selectedUid=null;viewerUid=null;}
+function close(){shopLiveStop?.();shopLiveStop=null;memberMarketStop?.();memberMarketStop=null;walletRateStop?.();walletRateStop=null;if(dialog){if(!isDashboard())dialog.close();dialog.remove();dialog=null;}root()?.classList.remove("royal-mode");selectedUid=null;viewerUid=null;}
 function open(uid){
  if(!allowed(uid))return;
  close();selectedUid=uid;viewerUid=currentUser().uid;tab=uid===currentUser()?.uid?"records":"showcase";
@@ -791,6 +798,7 @@ const css=node("style",`
 .royal-shop-grid .royal-gem-art{width:100%;max-width:100px}.royal-shop-grid:has(.royal-gem-art) .royal-gem-art{margin:0}
 .royal-gem-rate-name .royal-gem-art{width:36px;max-width:45%;flex:none}
 .royal-progress-line{display:flex;align-items:center;gap:5px;direction:ltr}.royal-progress-line progress{flex:1;min-width:0}.royal-progress-line strong{min-width:36px;font:700 11px system-ui;text-align:right}.royal-mission-complete{border-color:#49cf81!important}.royal-mission-complete progress{accent-color:#49cf81}.royal-mission-complete .royal-progress-line strong{color:#6bf4a0}.royal-mission-complete button:not(:disabled){background:#087b36!important;color:#fff!important;border-color:#50e28d!important}.royal-mission-collected button{color:#6bf4a0!important;opacity:1!important}.royal-sale-toast{position:fixed;z-index:2147483647;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;padding:12px 16px;background:#087b36;color:white;font-weight:700;border:1px solid #6bf4a0;border-radius:10px;box-shadow:0 4px 16px #0006;text-align:center;pointer-events:none}
+.royal-wallet-rate{font:700 clamp(8px,2.45vw,11px)/1.15 system-ui,sans-serif;direction:ltr;white-space:nowrap;color:#ffe3a0}.royal-market-field{display:grid;gap:2px;text-align:start}.royal-market-field>small{font-weight:700}.royal-market-quantity-row{display:flex;gap:3px;align-items:center}.royal-market-quantity-row input{flex:1;min-width:0;width:0!important}.royal-market-quantity-row button{flex:none;min-width:0;padding:4px 6px}.royal-market-stock{color:#a7f3bd;font-weight:700;font-variant-numeric:tabular-nums}
 .royal-market-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
 .royal-market-tile{min-width:0;display:grid;gap:4px;align-content:start;text-align:center}
 .royal-market-tile .royal-art{width:64px;height:64px;justify-self:center}

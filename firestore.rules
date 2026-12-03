@@ -89,9 +89,10 @@ service cloud.firestore {
     function marketSameBasis(a,b) {
       return a.get('paidWd',0)==b.get('paidWd',0) && a.get('paidUnit','')==b.get('paidUnit','') && a.get('paidPrice',0)==b.get('paidPrice',0);
     }
-    function marketOwns(uid,item) {
+    function marketQuantity(d) {return d.get('quantity',d.active?1:0);}
+    function marketOwns(uid,item,quantity) {
       let gem=marketGem(item);
-      return gem!=''?exists(royalWalletPath(uid)) && get(royalWalletPath(uid)).data.get(gem,0)>0:
+      return gem!=''?exists(royalWalletPath(uid)) && get(royalWalletPath(uid)).data.get(gem,0)>=quantity:
         royalOwned(uid,item) && (!exists(royalProfilePath(uid)) || get(royalProfilePath(uid)).data.equipped!=item);
     }
     // Public to active signed-in members only: listed assets, not the seller's private profile.
@@ -104,17 +105,20 @@ service cloud.firestore {
       allow get: if currentMember() && (id.split('~')[0]==request.auth.uid || marketVisible(resource.data));
       allow list: if currentMember() && request.query.limit!=null && request.query.limit<=200 && marketVisible(resource.data);
       function sellerListing(d) {
-        return d.keys().hasOnly(['seller','item','gender','currency','price','active','updatedAt']) &&
+        return d.keys().hasOnly(['seller','item','gender','currency','price','active','updatedAt','quantity']) &&
           d.seller==request.auth.uid && marketItem(d.item) && id==d.seller+'~'+d.item &&
           d.gender==myGender() && d.currency in ['rs','wd','gs','rr'] &&
           d.price is int && d.price>0 && d.price<=1000000000 && d.active is bool && d.updatedAt==request.time &&
-          (!d.active || (exists(royalWalletPath(d.seller)) && marketOwns(d.seller,d.item)));
+          marketQuantity(d) is int && marketQuantity(d)>=0 && marketQuantity(d)<=1000000000 &&
+          (marketGem(d.item)!='' || marketQuantity(d)<=1) &&
+          (!d.active || (marketQuantity(d)>0 && exists(royalWalletPath(d.seller)) && marketOwns(d.seller,d.item,marketQuantity(d))));
       }
       function sold(a,b) {
         let sale=b.get('saleId','');
         let g=getAfter(marketSalePath(sale)).data;
-        return a.active==true && b.active==false && b.updatedAt==request.time &&
-          b.diff(a).affectedKeys().hasOnly(['active','updatedAt','saleId']) &&
+        let quantity=marketQuantity(a);
+        return a.active==true && quantity>0 && marketQuantity(b)==quantity-1 && b.active==(quantity>1) && b.updatedAt==request.time &&
+          b.diff(a).affectedKeys().hasOnly(['active','updatedAt','saleId','quantity']) &&
           sale is string && sale.matches('^[A-Za-z0-9]{20}$') &&
           !exists(marketSalePath(sale)) && g.buyer==request.auth.uid && g.listing==id &&
           g.seller==a.seller && g.item==a.item && g.price==a.price && g.currency==a.currency && g.at==request.time;
@@ -144,7 +148,8 @@ service cloud.firestore {
           g.at==request.time && g.price is int && g.price>0 && g.price<=1000000000 &&
           g.currency in ['rs','wd','gs','rr'] &&
           listing.active==true && listing.seller==g.seller && listing.item==g.item &&
-          listing.price==g.price && listing.currency==g.currency && after.active==false && after.saleId==id &&
+          listing.price==g.price && listing.currency==g.currency && marketQuantity(listing)>0 &&
+          marketQuantity(after)==marketQuantity(listing)-1 && after.active==(marketQuantity(listing)>1) && after.saleId==id &&
           marketWalletChanged(g.buyer,id) && marketWalletChanged(g.seller,id);
       }
       allow create: if currentMember() && validSale(request.resource.data);
