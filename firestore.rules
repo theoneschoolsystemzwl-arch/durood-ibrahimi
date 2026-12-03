@@ -19,8 +19,9 @@ service cloud.firestore {
     // Store only spent tenths, never a client-provided earned balance.
     function royalPricePath(item) {return /databases/$(database)/documents/royalPrices/$(item);}
     function royalDefaultWd(item) {
-      let p=royalPrice(item);
-      return p[0]=='wd'?p[1]:p[0]=='gs'?p[1]*250000:p[1]*500000;
+      let i=int(item);
+      return i==12?50000:i>=21&&i<=30?(i<=22?500000:i==26?250000:i==30?2500000:1000000):
+        [1000,5000,10000,25000,50000,250000,1250000,6250000,25000000,500000][(i-1)%10];
     }
     function royalPurchasePrice(item) {
       let path=royalPricePath(item);
@@ -159,7 +160,7 @@ service cloud.firestore {
       function buyGem(a,b) {
         let unit=b.wd==a.wd+1?'wd':b.gs==a.gs+1?'gs':'rr';
         let cost=royalGemPrice(unit);
-        return b.diff(a).affectedKeys().hasOnly(['wd','gs','rr','rsSpent']) && cost>0 &&
+        return b.diff(a).affectedKeys().hasOnly(['wd','gs','rr','rsSpent','claimed']) && b.get('claimed',0)==a.get('claimed',0) && cost>0 &&
           b.get('rsSpent',0)==a.get('rsSpent',0)+cost*10 &&
           b.wd==a.wd+(unit=='wd'?1:0) && b.gs==a.gs+(unit=='gs'?1:0) &&
           b.rr==a.rr+(unit=='rr'?1:0) &&
