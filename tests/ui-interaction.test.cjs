@@ -51,6 +51,9 @@ async function achievementEntry(app,owner=false){
  assert(app.document.querySelector("#profile-form"));
  assert.equal(app.document.querySelectorAll("#main-content [data-royal-entry]").length,1);
  const profile=app.document.querySelector(".app-head .profile-card");
+ assert(profile.querySelector(".profile-card-foot .royal-rs-label"),"Earning must be in the prior section-switch position");
+ assert.equal(!!profile.querySelector(".top-corners > [data-action=\"switch-side\"]"),owner);
+ assert(!profile.querySelector(".profile-card-foot [data-action=\"switch-side\"]"));
  click(app,"#main-content [data-royal-entry]");
  const board=app.document.querySelector(".royal-dashboard");
  assert(board,"Achievement dashboard did not open");
@@ -68,10 +71,10 @@ async function achievementEntry(app,owner=false){
  assert.equal(board.querySelectorAll(".royal-shop-grid svg").length,103);
  assert(board.querySelector(".royal-shop-grid .royal-tile:nth-child(3)").textContent.includes("1,000,000 RS"));
  assert.equal(board.querySelector("[data-royal-rs]").textContent,"9.7");
- assert.equal(profile.querySelector(".royal-rs-label").textContent,"Balance: 9.7 RS");
+ assert.equal(profile.querySelector(".royal-rs-label").textContent,"My Earning: 9.7 RS");
  app.window.duroodRoyalSavedGroup(app.document.querySelector(".app-head [data-avatar-uid]").dataset.avatarUid,103);
  assert.equal(board.querySelector("[data-royal-rs]").textContent,"10");
- assert.equal(profile.querySelector(".royal-rs-label").textContent,"Balance: 10 RS");
+ assert.equal(profile.querySelector(".royal-rs-label").textContent,"My Earning: 10 RS");
  assert.equal(app.window.getComputedStyle(board.querySelector(".royal-shop-grid")).gridTemplateColumns,"repeat(4,minmax(0,1fr))");
  click(app,".royal-close");
  assert(!app.document.querySelector(".royal-dashboard"));
