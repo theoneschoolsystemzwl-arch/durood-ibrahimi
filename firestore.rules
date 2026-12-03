@@ -25,24 +25,33 @@ service cloud.firestore {
     }
     function royalPurchasePrice(item) {
       let path=royalPricePath(item);
-      return exists(path)?get(path).data.price:royalDefaultWd(item);
+      return exists(path)?(get(path).data.get('active',true)?get(path).data.price:0):royalDefaultWd(item);
     }
     function royalGemPrice(unit) {
       let path=royalPricePath('gem-'+unit);
-      return exists(path)?get(path).data.price:(unit=='rr'?1000000:0);
+      return exists(path)?(get(path).data.get('active',true)?get(path).data.price:0):(unit=='rr'?1000000:0);
     }
     function royalRefund(uid,item) {
       let d=get(royalItemPath(uid,item)).data;
       let p=d.get('paidWd',0);
       return p>0?['wd',p,int(p / 2),0,0]:royalPrice(item);
     }
+    function royalValidListing(d) {
+      let adjusted=d.get('listPrice',0)*(100-d.get('discount',0));
+      let effective=int(adjusted / 100);
+      return d.price is int && d.price>0 && d.price<=1000000000 &&
+        (d.keys().hasOnly(['price']) ||
+         (d.keys().hasAll(['price','listPrice','discount','active']) && d.keys().hasOnly(['price','listPrice','discount','active']) &&
+          d.listPrice is int && d.listPrice>=1 && d.listPrice<=1000000000 &&
+          d.discount is int && d.discount>=0 && d.discount<=99 && d.active is bool &&
+          d.price==(effective<1?1:effective)));
+    }
     match /royalPrices/{item} {
       allow get: if currentMember();
       allow list: if currentMember() && request.query.limit != null && request.query.limit<=110;
       allow create, update: if owner() &&
         (royalValidItem(item) || item in ['gem-wd','gem-gs','gem-rr']) &&
-        request.resource.data.keys().hasOnly(['price']) && request.resource.data.price is int &&
-        request.resource.data.price>0 && request.resource.data.price<=1000000000;
+        royalValidListing(request.resource.data);
       allow delete: if false;
     }
     function royalWalletPath(uid) {return /databases/$(database)/documents/royalWallets/$(uid);}
@@ -62,7 +71,7 @@ service cloud.firestore {
         getAfter(royalWalletPath(uid)).data.shopItem == item &&
         ((request.resource.data.owned == true && !royalOwned(uid,item) &&
           getAfter(royalWalletPath(uid)).data.shopAction == 'buy' &&
-          request.resource.data.paidWd is int && request.resource.data.paidWd==royalPurchasePrice(item)) ||
+          request.resource.data.paidWd is int && request.resource.data.paidWd>0 && request.resource.data.paidWd==royalPurchasePrice(item)) ||
          (request.resource.data.owned == false && royalOwned(uid,item) &&
           getAfter(royalWalletPath(uid)).data.shopAction == 'sell' &&
           request.resource.data.get('paidWd',0)==resource.data.get('paidWd',0)));
@@ -208,7 +217,7 @@ service cloud.firestore {
       }
       function shopBuy(a,b,item,n) {
         let price=royalPurchasePrice(item);
-        return !royalOwned(uid,item) && n.owned==true && n.paidWd==price &&
+        return price>0 && !royalOwned(uid,item) && n.owned==true && n.paidWd==price &&
           b.wd==a.wd-price && b.gs==a.gs && b.rr==a.rr;
       }
       function shopSell(a,b,item,n) {
