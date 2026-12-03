@@ -112,6 +112,10 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,runTrans
   await assertFails(updateDoc(w,{rsSpent:10000000,rr:2})); // insufficient saved group total
   await assertFails(updateDoc(w,{rsSpent:200,gs:1})); // yellow price not configured
   await assertSucceeds(updateDoc(w,{rsSpent:200,wd:602}));
+  await env.withSecurityRulesDisabled(async ctx=>{await updateDoc(doc(ctx.firestore(),"wazaifGroupStats","main","members",newId),{total:10000200});});
+  await assertSucceeds(updateDoc(w,{rsSpent:10000200,rr:2}));
+  await assertFails(updateDoc(w,{rsSpent:20000200,rr:3}));
+  await env.withSecurityRulesDisabled(async ctx=>{await updateDoc(doc(ctx.firestore(),"wazaifGroupStats","main","members",newId),{total:1000});});
     // Official shop and profile: atomic payment, exact refund, no forged ownership.
   await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"royalWallets",newId),{wd:2000,gs:0,rr:0,claimed:2});});
   const item=doc(newDb,"royalInventory",newId,"items","1"),dress=doc(newDb,"royalProfiles",newId);
