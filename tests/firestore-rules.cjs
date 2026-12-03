@@ -88,6 +88,21 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,deleteDo
   await assertFails(updateDoc(w,{gs:1,rr:1}));
   await assertSucceeds(updateDoc(w,{gs:0,rr:1}));
   await assertFails(updateDoc(w,{rr:2}));
+  const exchanges=doc(ownerDb,"royalSettings","exchangeRates");
+  await assertFails(setDoc(doc(newDb,"royalSettings","exchangeRates"),{wdPerYd:25000,ydPerRr:40}));
+  await assertFails(setDoc(exchanges,{wdPerYd:0,ydPerRr:40}));
+  await assertFails(setDoc(exchanges,{wdPerYd:25000,ydPerRr:1.5}));
+  await assertSucceeds(setDoc(exchanges,{wdPerYd:25000,ydPerRr:40}));
+  await assertSucceeds(getDoc(doc(newDb,"royalSettings","exchangeRates")));
+  await assertFails(getDoc(doc(guestDb,"royalSettings","exchangeRates")));
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"royalWallets",newId),{wd:250000,gs:39,rr:0});});
+  await assertFails(updateDoc(w,{wd:0,gs:40})); // old WD rate
+  await assertSucceeds(updateDoc(w,{wd:225000,gs:40}));
+  await assertFails(updateDoc(w,{gs:38,rr:1})); // old YD rate
+  await assertSucceeds(updateDoc(w,{gs:0,rr:1}));
+  await assertFails(deleteDoc(exchanges));
+  await assertSucceeds(setDoc(exchanges,{wdPerYd:250000,ydPerRr:2}));
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"royalWallets",newId),{wd:0,gs:0,rr:1});});
   // Rewards must use only the next unclaimed milestone and saved group Wazaif contribution.
   await assertFails(updateDoc(w,{wd:100,claimed:1}));
   await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"memberCounts",newId),{total:1000});});
@@ -271,7 +286,7 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,deleteDo
   await assertFails(setDoc(mp(newDb,ownerId,"1"),marketListing(ownerId,"1",300,"wd")));
   await assertFails(setDoc(mp(newDb,newId,"2"),marketListing(newId,"2",300,"wd")));
   await assertSucceeds(setDoc(mp(ownerDb,ownerId,"1"),marketListing(ownerId,"1",300,"wd")));
-  await assertSucceeds(getDocs(query(collection(newDb,"royalMarketListings"),where("gender","==","male"),limit(200))));
+  await assertSucceeds(getDocs(query(collection(newDb,"royalMarketListings"),where("active","==",true),limit(200))));
   const marketBuy=(db,buyer,seller,key,price,currency,tag,opts={})=>{
     const id="marketTest"+tag.padStart(10,"0"),b=writeBatch(db),gem=key.startsWith("gem-")?key.slice(4):"",meta={giftId:"market:"+id,giftAt:serverTimestamp()},bp={...meta},sp={...meta};
     for(const unit of ["wd","gs","rr"]){const delta=(gem===unit?1:0)-(currency===unit?price:0);if(delta){bp[unit]=increment(delta);sp[unit]=increment(-delta);}}
@@ -301,6 +316,20 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,deleteDo
   await assertSucceeds(marketBuy(ownerDb,ownerId,newId,"gem-gs",1,"rr","11"));
   if((await getDoc(w)).data().rr!==1||(await getDoc(ow)).data().gs!==2)throw Error("gem-for-gem sale lost value");
   await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();await setDoc(doc(db,"royalWallets",ownerId),{wd:0,gs:0,rr:0});await setDoc(doc(db,"royalWallets",newId),{wd:1500,gs:0,rr:0,claimed:2});await deleteDoc(doc(db,"royalInventory",ownerId,"items","1"));await deleteDoc(doc(db,"royalInventory",newId,"items","1"));});
+  // Cross-gender public market: active listings and only explicitly listed items
+  // are readable. Private inventory, inactive listings and wallets remain private.
+  const marketWoman="market-woman",womanMarketDb=env.authenticatedContext(marketWoman,{auth_time:1700000000}).firestore();
+  await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();await setDoc(doc(db,"members",marketWoman),{uid:marketWoman,role:"member",gender:"female",disabled:false});await setDoc(doc(db,"activeLogins",marketWoman),{authTime:1700000000});await setDoc(doc(db,"royalWallets",marketWoman),{wd:0,gs:0,rr:1});await setDoc(doc(db,"royalWallets",newId),{wd:1500,gs:0,rr:0,claimed:2});});
+  await assertSucceeds(setDoc(mp(womanMarketDb,marketWoman,"gem-rr"),{...marketListing(marketWoman,"gem-rr",100,"wd"),gender:"female"}));
+  await assertSucceeds(getDocs(query(collection(newDb,"royalMarketListings"),where("active","==",true),limit(200))));
+  await assertSucceeds(getDoc(mp(newDb,marketWoman,"gem-rr")));
+  await assertFails(getDoc(doc(newDb,"royalWallets",marketWoman)));
+  await assertFails(getDocs(query(collection(newDb,"royalInventory",marketWoman,"items"),limit(100))));
+  await assertSucceeds(marketBuy(newDb,newId,marketWoman,"gem-rr",100,"wd","12"));
+  await assertFails(getDoc(mp(newDb,marketWoman,"gem-rr")));
+  await assertSucceeds(getDocs(query(collection(womanMarketDb,"royalMarketSales"),where("seller","==",marketWoman),limit(200))));
+  await assertFails(getDocs(query(collection(newDb,"royalMarketSales"),where("seller","==",marketWoman),limit(200))));
+  await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();await deleteDoc(doc(db,"members",marketWoman));await deleteDoc(doc(db,"activeLogins",marketWoman));await deleteDoc(doc(db,"royalWallets",marketWoman));await deleteDoc(mp(db,marketWoman,"gem-rr"));await deleteDoc(marketReceipt(db,"marketTest"+"12".padStart(10,"0")));await setDoc(doc(db,"royalWallets",newId),{wd:1500,gs:0,rr:0,claimed:2});});
   // Verified generation credit: a direct inviter proof and each subsequent
   // immutable edge, with the rate capped at 10% after the fifth generation.
   const chain=[newId,"gen-child-2","gen-child-3","gen-child-4","gen-child-5","gen-child-6","gen-child-7","gen-child-8","gen-child-9","gen-child-10","gen-child-11"];

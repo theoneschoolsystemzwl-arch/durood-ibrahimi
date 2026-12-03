@@ -94,7 +94,12 @@ service cloud.firestore {
       return gem!=''?exists(royalWalletPath(uid)) && get(royalWalletPath(uid)).data.get(gem,0)>0:
         royalOwned(uid,item) && (!exists(royalProfilePath(uid)) || get(royalProfilePath(uid)).data.equipped!=item);
     }
-    function marketVisible(d) {return owner() || d.seller==request.auth.uid || d.gender==myGender();}
+    // Public to active signed-in members only: listed assets, not the seller's private profile.
+    function marketVisible(d) {return d.seller==request.auth.uid || d.active==true;}
+    function marketListedItem(uid,item) {
+      let path=marketListingPath(uid+'~'+item);
+      return exists(path) && get(path).data.active==true && get(path).data.seller==uid && get(path).data.item==item;
+    }
     match /royalMarketListings/{id} {
       allow get: if currentMember() && (id.split('~')[0]==request.auth.uid || marketVisible(resource.data));
       allow list: if currentMember() && request.query.limit!=null && request.query.limit<=200 && marketVisible(resource.data);
@@ -135,7 +140,6 @@ service cloud.firestore {
         return id.matches('^[A-Za-z0-9]{20}$') &&
           g.keys().hasOnly(['seller','buyer','item','listing','price','currency','at']) &&
           g.buyer==request.auth.uid && g.seller!=g.buyer && active(g.seller) &&
-          (owner() || matchingGender(get(memberPath(g.seller)).data)) &&
           marketItem(g.item) && g.listing==g.seller+'~'+g.item &&
           g.at==request.time && g.price is int && g.price>0 && g.price<=1000000000 &&
           g.currency in ['rs','wd','gs','rr'] &&
@@ -158,7 +162,7 @@ service cloud.firestore {
         ((uid==g.buyer && d.owned==true && !royalOwned(uid,item)) || (uid==g.seller && d.owned==false));
     }
     match /royalInventory/{uid}/items/{item} {
-      allow get: if royalVisible(uid);
+      allow get: if royalVisible(uid) || (currentMember() && marketListedItem(uid,item));
       allow list: if royalVisible(uid) && request.query.limit != null && request.query.limit <= 100;
       allow create, update: if self(uid) && currentMember() &&
         royalValidItem(item) &&
@@ -199,6 +203,16 @@ service cloud.firestore {
       let s=exists(royalGiftSettingsPath())?get(royalGiftSettingsPath()).data:{};
       return g.mode=='grant' ? owner() && s.get('ownerEnabled',true) :
         s.get('memberEnabled',true) && (owner() || s.get('crossGender',false) || genderOf(get(memberPath(g.to)).data)==myGender());
+    }
+    function royalExchangeSettingPath() {return /databases/$(database)/documents/royalSettings/exchangeRates;}
+    match /royalSettings/exchangeRates {
+      allow get: if currentMember();
+      allow create, update: if owner() &&
+        request.resource.data.keys().hasAll(['wdPerYd','ydPerRr']) &&
+        request.resource.data.keys().hasOnly(['wdPerYd','ydPerRr']) &&
+        request.resource.data.wdPerYd is int && request.resource.data.wdPerYd>=1 && request.resource.data.wdPerYd<=1000000000 &&
+        request.resource.data.ydPerRr is int && request.resource.data.ydPerRr>=1 && request.resource.data.ydPerRr<=1000000000;
+      allow list, delete: if false;
     }
     function royalGenerationSettingPath() {return /databases/$(database)/documents/royalSettings/generation;}
     function royalFirstRate() {let path=royalGenerationSettingPath();return exists(path)?get(path).data.firstPercent:50;}
@@ -406,11 +420,13 @@ service cloud.firestore {
           !exists(path) && getAfter(path).data.amount==rate && getAfter(path).data.at==request.time;
       }
       function exchange(a,b) {
+        let path=royalExchangeSettingPath();
+        let rates=exists(path)?get(path).data:{'wdPerYd':250000,'ydPerRr':2};
         return b.diff(a).affectedKeys().hasOnly(['wd','gs','rr','claimed']) && b.get('claimed',0) == a.get('claimed',0) &&
           ((b.rr == a.rr && b.gs > a.gs && b.gs-a.gs <= 90000000000 &&
-          a.wd-b.wd == (b.gs-a.gs)*250000) ||
+          a.wd-b.wd == (b.gs-a.gs)*rates.wdPerYd) ||
           (b.wd == a.wd && b.rr > a.rr && b.rr-a.rr <= 90000000000 &&
-          a.gs-b.gs == (b.rr-a.rr)*2));
+          a.gs-b.gs == (b.rr-a.rr)*rates.ydPerRr));
       }
       function claim(a,b) {
         let from=a.get('claimed',0);

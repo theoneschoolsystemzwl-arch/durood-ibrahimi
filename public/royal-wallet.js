@@ -3,7 +3,12 @@ import {doc,collection,query,limit,getDocsFromServer,getDocFromServer,runTransac
 import {SHOP} from "./royal-catalog.js?v=3";
 import {configuredMissions,historicalCertificates,dateKey} from "./royal-history.js?v=1";
 export const WD_PER_GS=250000, GS_PER_RR=2;
-export const exchangeRate=from=>from==='wd'?WD_PER_GS:GS_PER_RR;
+const exchangeRef=()=>doc(db,"royalSettings","exchangeRates");
+const checkedExchangeRate=n=>{if(!Number.isSafeInteger(n)||n<1||n>1000000000)throw Error("Invalid exchange rate");return n;};
+const exchangeRatesFrom=s=>s.exists()?{wdPerYd:checkedExchangeRate(s.data().wdPerYd),ydPerRr:checkedExchangeRate(s.data().ydPerRr)}:{wdPerYd:WD_PER_GS,ydPerRr:GS_PER_RR};
+export const exchangeRate=(from,rates)=>checkedExchangeRate(from==='wd'?rates.wdPerYd:rates.ydPerRr);
+export async function readExchangeRates(){return exchangeRatesFrom(await getDocFromServer(exchangeRef()));}
+export async function saveExchangeRates(uid,wdPerYd,ydPerRr){ref(uid);const rates={wdPerYd:checkedExchangeRate(wdPerYd),ydPerRr:checkedExchangeRate(ydPerRr)};await setDoc(exchangeRef(),rates);const result=await readExchangeRates();if(result.wdPerYd!==wdPerYd||result.ydPerRr!==ydPerRr)throw Error("Exchange rates not confirmed");return result;}
 export const MILESTONES=Object.freeze([100,1000,10000,100000,1000000,10000000].map(target=>Object.freeze({target})));
 export const RS_TICKS_PER_RUPEE=10;
 export const CURRENCIES=Object.freeze([{code:"wd",name:"White Diamond",symbol:"💎",color:"#cceaff"},{code:"gs",name:"Yellow Diamond",symbol:"◆",color:"#f0c43e"},{code:"rr",name:"Red Ruby",symbol:"♦",color:"#f47b9a"}]);
@@ -85,8 +90,8 @@ export async function buyGem(uid,unit,expectedPrice,expectedCurrency="rs"){
  const next=charge(d,currency,price,c.exists()?c.data():null);next[unit]++;const result=verified({...next,gemItem:unit,gemAt:serverTimestamp()});tx.set(r,result);return result;});
 }
 export async function initializeWallet(uid){const r=ref(uid);return runTransaction(db,async tx=>{const s=await tx.get(r);if(s.exists())return verified(s.data());const d={wd:0,gs:0,rr:0,claimed:0};tx.set(r,d);return d;});}
-export async function exchange(uid,from,amount){if(!["wd","gs"].includes(from)||!Number.isSafeInteger(amount)||amount<=0||amount>90000000000)throw Error("Invalid amount");const to=from==="wd"?"gs":"rr",cost=amount*exchangeRate(from),r=ref(uid);
-return runTransaction(db,async tx=>{const s=await tx.get(r);if(!s.exists())throw Error("Initialize wallet first");const d=verified(s.data());if(d[from]<cost)throw Error("Insufficient balance");const next=verified({...d,[from]:d[from]-cost,[to]:d[to]+amount});tx.set(r,next);return next;});}
+export async function exchange(uid,from,amount,expectedRate){if(!["wd","gs"].includes(from)||!Number.isSafeInteger(amount)||amount<=0||amount>90000000000)throw Error("Invalid amount");const to=from==="wd"?"gs":"rr",r=ref(uid);
+return runTransaction(db,async tx=>{const [s,config]=await Promise.all([tx.get(r),tx.get(exchangeRef())]);if(!s.exists())throw Error("Initialize wallet first");const rate=exchangeRate(from,exchangeRatesFrom(config));if(rate!==expectedRate)throw Error("Exchange rate changed");const cost=amount*rate;if(!Number.isSafeInteger(cost))throw Error("Invalid exchange cost");const d=verified(s.data());if(d[from]<cost)throw Error("Insufficient balance");const next=verified({...d,[from]:d[from]-cost,[to]:d[to]+amount});tx.set(r,next);return next;});}
 
 export async function readRecordedTotal(uid){if(!auth.currentUser||!uid)throw Error("Sign in");const s=await getDocFromServer(doc(db,"wazaifGroupStats","main","members",uid));const n=s.exists()?s.data().total:0;if(!Number.isSafeInteger(n)||n<0)throw Error("Invalid group total");return n;}
 const achievementRef=()=>doc(db,"royalSettings","achievementRewards");
@@ -276,12 +281,33 @@ const marketRef=id=>doc(db,"royalMarketListings",id);
 const marketId=(uid,item)=>uid+"~"+item;
 const marketGem=item=>item.startsWith("gem-")?item.slice(4):"";
 function marketBasis(d){return {...(d.paidWd?{paidWd:d.paidWd}:{}),...(d.paidPrice?{paidPrice:d.paidPrice,paidUnit:d.paidUnit}:{})};}
+function marketRows(rows){return rows.map(x=>({id:x.id,...x.data()})).filter(x=>listingKey(x.item)&&SHOP_CURRENCIES.includes(x.currency)&&Number.isSafeInteger(x.price)&&x.price>0&&x.price<=1000000000);}
+function availableMarket(rows,uid){return marketRows(rows).filter(x=>x.seller!==uid&&x.active).sort((a,b)=>(b.updatedAt?.toMillis?.()??0)-(a.updatedAt?.toMillis?.()??0));}
 export async function readMemberMarket(uid){
- ref(uid);const me=await getDocFromServer(doc(db,"members",uid));if(!me.exists())throw Error("Member unavailable");
- const p=me.data(),rows=await allRewardDocs(collection(db,"royalMarketListings"),p.role==="owner"?[]:[where("gender","==",p.gender??"male")]);
- const all=rows.map(x=>({id:x.id,...x.data()})).filter(x=>listingKey(x.item)&&SHOP_CURRENCIES.includes(x.currency)&&Number.isSafeInteger(x.price)&&x.price>0);
- return {own:all.filter(x=>x.seller===uid),available:all.filter(x=>x.seller!==uid&&x.active).sort((a,b)=>(b.updatedAt?.toMillis?.()??0)-(a.updatedAt?.toMillis?.()??0))};
+ ref(uid);const path=collection(db,"royalMarketListings");
+ const [own,available]=await Promise.all([allRewardDocs(path,[where("seller","==",uid)]),allRewardDocs(path,[where("active","==",true)])]);
+ return {own:marketRows(own),available:availableMarket(available,uid)};
 }
+// Watch every bounded query page. Rebuild subsequent pages if a boundary changes;
+// never publish partial results or cache-only snapshots.
+function watchRewardPages(path,clauses,callback,onError){
+ let stopped=false;const pages=[],stops=[],tokens=[];
+ function clearAfter(index){while(stops.length>index+1){stops.pop()?.();tokens.pop();}pages.length=Math.min(pages.length,index+1);}
+ function subscribe(i,after){
+  const token={};tokens[i]=token;
+  stops[i]=onSnapshot(query(path,...clauses,...(after?[startAfter(after)]:[]),limit(200)),{includeMetadataChanges:true},snap=>{
+   if(stopped||tokens[i]!==token||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+   const previous=pages[i]?.at(-1)?.id;pages[i]=snap.docs;
+   if(snap.docs.length===200){
+    if(stops[i+1]&&previous===snap.docs.at(-1).id){if(pages.length===stops.length&&pages.at(-1)?.length<200)callback(pages.flat());return;}
+    clearAfter(i);subscribe(i+1,snap.docs.at(-1));
+   }else{clearAfter(i);callback(pages.flat());}
+  },onError);
+ }
+ subscribe(0,null);return ()=>{stopped=true;stops.forEach(stop=>stop?.());};
+}
+export function watchMemberMarket(uid,callback,onError){ref(uid);return watchRewardPages(collection(db,"royalMarketListings"),[where("active","==",true)],rows=>callback(availableMarket(rows,uid)),onError);}
+export function watchMemberSales(uid,callback,onError){ref(uid);return watchRewardPages(collection(db,"royalMarketSales"),[where("seller","==",uid)],rows=>callback(rows.map(x=>({id:x.id,...x.data()})).filter(x=>x.seller===uid&&listingKey(x.item)&&Number.isSafeInteger(x.price)&&SHOP_CURRENCIES.includes(x.currency))),onError);}
 export async function saveMemberListing(uid,item,price,currency,active){
  ref(uid);item=String(item);
  if(!listingKey(item)||!SHOP_CURRENCIES.includes(currency)||!Number.isSafeInteger(price)||price<1||price>1000000000||typeof active!=="boolean")throw Error("Invalid listing");
