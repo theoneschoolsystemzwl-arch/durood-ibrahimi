@@ -222,9 +222,9 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,deleteDo
   const sell=(balance)=>runTransaction(newDb,async tx=>{tx.update(w,{wd:balance,shopItem:"1",shopAction:"sell",shopAt:serverTimestamp()});tx.set(item,{owned:false,at:serverTimestamp(),paidWd:1000});});
   await assertFails(sell(1500));
   await assertSucceeds(setDoc(dress,{equipped:""}));
-  await assertFails(sell(2000));
-  await assertSucceeds(sell(1500));
-  await assertFails(sell(2000));
+  await assertFails(sell(1500));
+  await assertSucceeds(sell(2000));
+  await assertFails(sell(3000));
   await assertFails(setDoc(dress,{equipped:"1"}));
   // Published listings apply the exact discount at payment time; withdrawn items cannot be bought.
   const listing=doc(ownerDb,"royalPrices","1");
@@ -237,14 +237,14 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,deleteDo
   await assertFails(buyOffer(1200,300));await assertFails(buyOffer(0,1500));
   await assertSucceeds(setDoc(listing,offer(true)));
   await assertFails(buyOffer(1000,500));await assertFails(buyOffer(1500,0));
-  await assertSucceeds(buyOffer(1200,300));
+  await assertSucceeds(buyOffer(1200,800));
   await assertSucceeds(setDoc(listing,{price:2000,listPrice:2500,discount:20,active:false}));
   const refundOffer=(balance)=>runTransaction(newDb,async tx=>{tx.update(w,{wd:balance,shopItem:"1",shopAction:"sell",shopAt:serverTimestamp()});tx.set(item,{owned:false,at:serverTimestamp(),paidWd:1200});});
-  await assertFails(refundOffer(1300));await assertSucceeds(refundOffer(900));
+  await assertFails(refundOffer(1400));await assertSucceeds(refundOffer(2000));
   await assertSucceeds(setDoc(whitePrice,{price:5,listPrice:10,discount:50,active:false}));
-  await assertFails(updateDoc(w,{rsSpent:50,wd:901}));
+  await assertFails(updateDoc(w,{rsSpent:50,wd:2001}));
   await assertSucceeds(setDoc(whitePrice,{price:5,listPrice:10,discount:50,active:true}));
-  await assertFails(updateDoc(w,{rsSpent:100,wd:901}));await assertSucceeds(updateDoc(w,{rsSpent:50,wd:901}));
+  await assertFails(updateDoc(w,{rsSpent:100,wd:2001}));await assertSucceeds(updateDoc(w,{rsSpent:50,wd:2001}));
   await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"royalWallets",newId),{wd:1500,gs:0,rr:0,claimed:2});});
   await assertSucceeds(setDoc(whitePrice,{price:10}));
   await assertSucceeds(setDoc(listing,{price:2000}));
@@ -260,22 +260,62 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,deleteDo
   await assertFails(buyCurrency("gs",10,{gs:0}));await assertFails(buyCurrency("rs",10,{rsSpent:90}));
   await assertSucceeds(buyCurrency("rs",10,{rsSpent:100}));
   await assertSucceeds(setDoc(listing,offerCurrency("rr",2,false)));
-  await assertFails(sellCurrency("rs",10,{rsSpent:0}));await assertSucceeds(sellCurrency("rs",10,{rsSpent:50}));
+  await assertFails(sellCurrency("rs",10,{rsSpent:50}));await assertSucceeds(sellCurrency("rs",10,{rsSpent:0}));
   await assertFails(buyCurrency("rr",2,{rr:3}));
   await assertSucceeds(setDoc(listing,offerCurrency("rr",2,true)));
   await assertFails(buyCurrency("rr",2,{rr:4}));await assertSucceeds(buyCurrency("rr",2,{rr:3}));
-  await assertFails(sellCurrency("rr",2,{rr:5}));await assertSucceeds(sellCurrency("rr",2,{rr:4}));
+  await assertFails(sellCurrency("rr",2,{rr:4}));await assertSucceeds(sellCurrency("rr",2,{rr:5}));
   await assertSucceeds(setDoc(listing,offerCurrency("gs",3)));
   await assertSucceeds(buyCurrency("gs",3,{gs:2}));
-  await assertSucceeds(sellCurrency("gs",3,{gs:3,wd:130000}));
+  await assertFails(sellCurrency("gs",3,{gs:3,wd:130000}));await assertSucceeds(sellCurrency("gs",3,{gs:5}));
   await assertSucceeds(setDoc(whitePrice,offerCurrency("rr",2)));
-  await assertFails(updateDoc(w,{wd:130001,rsSpent:70}));
-  await assertFails(updateDoc(w,{wd:130001,rr:3,gemItem:"wd",gemAt:serverTimestamp()}));
-  await assertSucceeds(updateDoc(w,{wd:130001,rr:2,gemItem:"wd",gemAt:serverTimestamp()}));
+  await assertFails(updateDoc(w,{wd:5001,rsSpent:70}));
+  await assertFails(updateDoc(w,{wd:5001,rr:4,gemItem:"wd",gemAt:serverTimestamp()}));
+  await assertSucceeds(updateDoc(w,{wd:5001,rr:3,gemItem:"wd",gemAt:serverTimestamp()}));
   await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"royalWallets",newId),{wd:1500,gs:0,rr:0,claimed:2});});
   await assertSucceeds(setDoc(whitePrice,{price:10}));await assertSucceeds(setDoc(listing,{price:2000}));
   const ow=doc(ownerDb,"royalWallets",ownerId);
   await assertSucceeds(setDoc(ow,{wd:0,gs:0,rr:0}));
+  // Member market: full price, original cost basis, immutable atomic receipt.
+  const mp=(db,seller,key)=>doc(db,"royalMarketListings",seller+"~"+key);
+  await assertSucceeds(getDoc(mp(newDb,newId,"1")));
+  const marketListing=(seller,key,price,currency,active=true)=>({seller,item:key,gender:"male",price,currency,active,updatedAt:serverTimestamp()});
+  const ownerItem=doc(ownerDb,"royalInventory",ownerId,"items","1");
+  const marketReceipt=(db,id)=>doc(db,"royalMarketSales",id);
+  await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();await setDoc(doc(db,"royalWallets",ownerId),{wd:0,gs:2,rr:1});await setDoc(doc(db,"royalInventory",ownerId,"items","1"),{owned:true,paidWd:700,at:new Date()});});
+  await assertFails(setDoc(mp(newDb,ownerId,"1"),marketListing(ownerId,"1",300,"wd")));
+  await assertFails(setDoc(mp(newDb,newId,"2"),marketListing(newId,"2",300,"wd")));
+  await assertSucceeds(setDoc(mp(ownerDb,ownerId,"1"),marketListing(ownerId,"1",300,"wd")));
+  await assertSucceeds(getDocs(query(collection(newDb,"royalMarketListings"),where("gender","==","male"),limit(200))));
+  const marketBuy=(db,buyer,seller,key,price,currency,tag,opts={})=>{
+    const id="marketTest"+tag.padStart(10,"0"),b=writeBatch(db),gem=key.startsWith("gem-")?key.slice(4):"",meta={giftId:"market:"+id,giftAt:serverTimestamp()},bp={...meta},sp={...meta};
+    for(const unit of ["wd","gs","rr"]){const delta=(gem===unit?1:0)-(currency===unit?price:0);if(delta){bp[unit]=increment(delta);sp[unit]=increment(-delta);}}
+    if(currency==="rs"){bp.rsSpent=increment(price*10);sp.rsBonusMilli=increment(price*1000);}
+    Object.assign(sp,opts.sellerPatch??{});b.update(doc(db,"royalWallets",buyer),bp);if(!opts.noSeller)b.update(doc(db,"royalWallets",seller),sp);
+    if(!gem&&!opts.noInventory){b.set(doc(db,"royalInventory",seller,"items",key),{owned:false,paidWd:700,at:serverTimestamp()});b.set(doc(db,"royalInventory",buyer,"items",key),{owned:true,paidWd:opts.basis??700,at:serverTimestamp()});}
+    b.set(marketReceipt(db,id),{seller,buyer,item:key,listing:seller+"~"+key,price,currency,at:serverTimestamp()});
+    b.update(mp(db,seller,key),{active:false,saleId:id,updatedAt:serverTimestamp()});return b.commit();
+  };
+  await assertFails(marketBuy(newDb,newId,ownerId,"1",301,"wd","1"));
+  await assertFails(marketBuy(newDb,newId,ownerId,"1",300,"wd","2",{sellerPatch:{wd:increment(299)}}));
+  await assertFails(marketBuy(newDb,newId,ownerId,"1",300,"wd","3",{noInventory:true}));
+  await assertFails(marketBuy(newDb,newId,ownerId,"1",300,"wd","4",{basis:99999}));
+  await assertFails(marketBuy(newDb,newId,ownerId,"1",300,"wd","5",{noSeller:true}));
+  await assertSucceeds(marketBuy(newDb,newId,ownerId,"1",300,"wd","6"));
+  if((await getDoc(w)).data().wd!==1200||(await getDoc(ow)).data().wd!==300||(await getDoc(item)).data().paidWd!==700)throw Error("market fee or ownership basis incorrect");
+  await assertFails(marketBuy(newDb,newId,ownerId,"1",300,"wd","7"));
+  await assertSucceeds(setDoc(mp(newDb,newId,"1"),marketListing(newId,"1",250,"wd")));
+  await assertSucceeds(setDoc(mp(newDb,newId,"1"),marketListing(newId,"1",250,"wd",false)));
+  await assertFails(marketBuy(ownerDb,ownerId,newId,"1",250,"wd","8"));
+  await assertSucceeds(setDoc(mp(newDb,newId,"1"),marketListing(newId,"1",250,"wd")));
+  await assertSucceeds(marketBuy(ownerDb,ownerId,newId,"1",250,"wd","9"));
+  await assertSucceeds(setDoc(mp(ownerDb,ownerId,"gem-gs"),marketListing(ownerId,"gem-gs",12,"rs")));
+  await assertSucceeds(marketBuy(newDb,newId,ownerId,"gem-gs",12,"rs","10"));
+  if((await getDoc(ow)).data().rsBonusMilli!==12000||(await getDoc(w)).data().rsSpent!==120||(await getDoc(w)).data().gs!==1)throw Error("market RS/gem fee or asset transfer incorrect");
+  await assertSucceeds(setDoc(mp(newDb,newId,"gem-gs"),marketListing(newId,"gem-gs",1,"rr")));
+  await assertSucceeds(marketBuy(ownerDb,ownerId,newId,"gem-gs",1,"rr","11"));
+  if((await getDoc(w)).data().rr!==1||(await getDoc(ow)).data().gs!==2)throw Error("gem-for-gem sale lost value");
+  await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();await setDoc(doc(db,"royalWallets",ownerId),{wd:0,gs:0,rr:0});await setDoc(doc(db,"royalWallets",newId),{wd:1500,gs:0,rr:0,claimed:2});await deleteDoc(doc(db,"royalInventory",ownerId,"items","1"));await deleteDoc(doc(db,"royalInventory",newId,"items","1"));});
   // Verified generation credit: a direct inviter proof and each subsequent
   // immutable edge, with the rate capped at 10% after the fifth generation.
   const chain=[newId,"gen-child-2","gen-child-3","gen-child-4","gen-child-5","gen-child-6","gen-child-7","gen-child-8","gen-child-9","gen-child-10","gen-child-11"];

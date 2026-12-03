@@ -4,16 +4,14 @@ service cloud.firestore {
     // Authenticated server-time calibration, isolated per member.
     // Private wallet. Milestone claims are sequential and use group-only wazaif totals,
     // not a client-supplied count. Recorded recitations are not proof of physical activity.
-    // Fixed catalog economics: unit, purchase price, exact half-price refund (WD, GS, RR).
+    // Fixed catalog economics: unit, purchase price, full original-price refund.
     function royalValidItem(item) {return item is string && item.matches('^([1-9][0-9]?|100)$');}
     function royalPrice(item) {return royalValidItem(item)?royalPriceNumber(int(item)):[];}
     function royalPriceNumber(i) {
       let k=(i-1)%10;
-      return i==12?['wd',50000,25000,0,0]:
-        i>=21&&i<=30&&i!=26?(i<=22?['rr',1,0,1,0]:i==30?['rr',5,0,1,2]:['rr',2,0,0,1]):
-        [['wd',1000,500,0,0],['wd',5000,2500,0,0],['wd',10000,5000,0,0],
-         ['wd',25000,12500,0,0],['wd',50000,25000,0,0],['gs',1,125000,0,0],
-         ['gs',5,125000,2,0],['gs',25,125000,12,0],['gs',100,0,50,0],['rr',1,0,1,0]][k];
+      return i==12?['wd',50000]:
+        i>=21&&i<=30&&i!=26?(i<=22?['rr',1]:i==30?['rr',5]:['rr',2]):
+        [['wd',1000],['wd',5000],['wd',10000],['wd',25000],['wd',50000],['gs',1],['gs',5],['gs',25],['gs',100],['rr',1]][k];
     }
     // App-only RS: one tenth of a rupee per verified group recitation.
     // Store only spent tenths, never a client-provided earned balance.
@@ -41,15 +39,18 @@ service cloud.firestore {
         d.get('paidWd',0)==price && d.get('paidWd',0) is int && !d.keys().hasAny(['paidUnit','paidPrice']) :
         d.get('paidUnit','')==unit && d.get('paidPrice',0)==price && d.get('paidPrice',0) is int && !('paidWd' in d));
     }
+    function fullRefund(u,n) {
+      return [u,n,u=='wd'?n:0,u=='gs'?n:0,u=='rr'?n:0,u=='rs'?n*10:0];
+    }
+    function legacyRefund(item) {
+      let p=royalPrice(item);
+      return fullRefund(p[0],p[1]);
+    }
     function royalRefund(uid,item) {
       let d=get(royalItemPath(uid,item)).data;
       let p=d.get('paidWd',0);
       let n=d.get('paidPrice',0);
-      let u=d.get('paidUnit','');
-      let half=int(n / 2);
-      let odd=n % 2;
-      return p>0?['wd',p,int(p / 2),0,0,0]:n>0?
-        [u,n,u=='gs'?odd*125000:0,u=='gs'?half:u=='rr'?odd:0,u=='rr'?half:0,u=='rs'?n*5:0]:royalPrice(item);
+      return p>0?fullRefund('wd',p):n>0?fullRefund(d.paidUnit,n):legacyRefund(item);
     }
     function royalValidListing(d) {
       let adjusted=d.get('listPrice',0)*(100-d.get('discount',0));
@@ -76,6 +77,86 @@ service cloud.firestore {
     function royalProfilePath(uid) {return /databases/$(database)/documents/royalProfiles/$(uid);}
     function royalOwned(uid,item) {return exists(royalItemPath(uid,item)) && get(royalItemPath(uid,item)).data.owned == true;}
     function royalVisible(uid) {return currentMember() && (self(uid) || owner() || (active(uid) && matchingGender(get(memberPath(uid)).data)));}
+    function marketGem(item) {return item=='gem-wd'?'wd':item=='gem-gs'?'gs':item=='gem-rr'?'rr':'';}
+    function marketItem(item) {return royalValidItem(item) || marketGem(item)!='';}
+    function marketListingPath(id) {return /databases/$(database)/documents/royalMarketListings/$(id);}
+    function marketSalePath(id) {return /databases/$(database)/documents/royalMarketSales/$(id);}
+    function marketMarker(id) {return 'market:'+id;}
+    function marketWalletChanged(uid,id) {
+      return getAfter(royalWalletPath(uid)).data.get('giftId','')==marketMarker(id) &&
+        getAfter(royalWalletPath(uid)).data.get('giftAt',null)==request.time;
+    }
+    function marketSameBasis(a,b) {
+      return a.get('paidWd',0)==b.get('paidWd',0) && a.get('paidUnit','')==b.get('paidUnit','') && a.get('paidPrice',0)==b.get('paidPrice',0);
+    }
+    function marketOwns(uid,item) {
+      let gem=marketGem(item);
+      return gem!=''?exists(royalWalletPath(uid)) && get(royalWalletPath(uid)).data.get(gem,0)>0:
+        royalOwned(uid,item) && (!exists(royalProfilePath(uid)) || get(royalProfilePath(uid)).data.equipped!=item);
+    }
+    function marketVisible(d) {return owner() || d.seller==request.auth.uid || d.gender==myGender();}
+    match /royalMarketListings/{id} {
+      allow get: if currentMember() && (id.split('~')[0]==request.auth.uid || marketVisible(resource.data));
+      allow list: if currentMember() && request.query.limit!=null && request.query.limit<=200 && marketVisible(resource.data);
+      function sellerListing(d) {
+        return d.keys().hasOnly(['seller','item','gender','currency','price','active','updatedAt']) &&
+          d.seller==request.auth.uid && marketItem(d.item) && id==d.seller+'~'+d.item &&
+          d.gender==myGender() && d.currency in ['rs','wd','gs','rr'] &&
+          d.price is int && d.price>0 && d.price<=1000000000 && d.active is bool && d.updatedAt==request.time &&
+          (!d.active || (exists(royalWalletPath(d.seller)) && marketOwns(d.seller,d.item)));
+      }
+      function sold(a,b) {
+        let sale=b.get('saleId','');
+        let g=getAfter(marketSalePath(sale)).data;
+        return a.active==true && b.active==false && b.updatedAt==request.time &&
+          b.diff(a).affectedKeys().hasOnly(['active','updatedAt','saleId']) &&
+          sale is string && sale.matches('^[A-Za-z0-9]{20}$') &&
+          !exists(marketSalePath(sale)) && g.buyer==request.auth.uid && g.listing==id &&
+          g.seller==a.seller && g.item==a.item && g.price==a.price && g.currency==a.currency && g.at==request.time;
+      }
+      allow create: if currentMember() && sellerListing(request.resource.data);
+      allow update: if currentMember() && (sellerListing(request.resource.data) || sold(resource.data,request.resource.data));
+      allow delete: if false;
+    }
+    function marketInventoryForWallet(g,uid,buyer) {
+      let item=g.item;
+      let path=royalItemPath(uid,item);
+      let next=getAfter(path).data;
+      return next.owned==buyer && next.at==request.time &&
+        (buyer ? !royalOwned(uid,item) :
+          royalOwned(uid,item) && (!existsAfter(royalProfilePath(uid)) || getAfter(royalProfilePath(uid)).data.equipped!=item));
+    }
+    match /royalMarketSales/{id} {
+      allow get: if currentMember() && (resource.data.buyer==request.auth.uid || resource.data.seller==request.auth.uid);
+      allow list: if currentMember() && request.query.limit!=null && request.query.limit<=200 && (resource.data.buyer==request.auth.uid || resource.data.seller==request.auth.uid);
+      function validSale(g) {
+        let listing=get(marketListingPath(g.listing)).data;
+        let after=getAfter(marketListingPath(g.listing)).data;
+        return id.matches('^[A-Za-z0-9]{20}$') &&
+          g.keys().hasOnly(['seller','buyer','item','listing','price','currency','at']) &&
+          g.buyer==request.auth.uid && g.seller!=g.buyer && active(g.seller) &&
+          (owner() || matchingGender(get(memberPath(g.seller)).data)) &&
+          marketItem(g.item) && g.listing==g.seller+'~'+g.item &&
+          g.at==request.time && g.price is int && g.price>0 && g.price<=1000000000 &&
+          g.currency in ['rs','wd','gs','rr'] &&
+          listing.active==true && listing.seller==g.seller && listing.item==g.item &&
+          listing.price==g.price && listing.currency==g.currency && after.active==false && after.saleId==id &&
+          marketWalletChanged(g.buyer,id) && marketWalletChanged(g.seller,id);
+      }
+      allow create: if currentMember() && validSale(request.resource.data);
+      allow update, delete: if false;
+    }
+    function validMarketInventory(uid,item,d) {
+      let marker=getAfter(royalWalletPath(uid)).data.get('giftId','');
+      let id=marker.split(':')[1];
+      let g=getAfter(marketSalePath(id)).data;
+      let basis=get(royalItemPath(g.seller,item)).data;
+      return marker.matches('^market:[A-Za-z0-9]{20}$') && !exists(marketSalePath(id)) &&
+        marketWalletChanged(uid,id) && g.item==item && g.at==request.time && g.buyer==request.auth.uid &&
+        d.keys().hasOnly(['owned','at','paidWd','paidUnit','paidPrice']) && d.at==request.time &&
+        marketSameBasis(basis,d) && basis.owned==true &&
+        ((uid==g.buyer && d.owned==true && !royalOwned(uid,item)) || (uid==g.seller && d.owned==false));
+    }
     match /royalInventory/{uid}/items/{item} {
       allow get: if royalVisible(uid);
       allow list: if royalVisible(uid) && request.query.limit != null && request.query.limit <= 100;
@@ -94,6 +175,9 @@ service cloud.firestore {
           request.resource.data.get('paidWd',0)==resource.data.get('paidWd',0) &&
           request.resource.data.get('paidUnit','')==resource.data.get('paidUnit','') &&
           request.resource.data.get('paidPrice',0)==resource.data.get('paidPrice',0)));
+      allow create, update: if getAfter(royalWalletPath(uid)).data.get('giftId','').matches('^market:[A-Za-z0-9]{20}$') &&
+        getAfter(royalWalletPath(uid)).data.get('giftAt',null)==request.time &&
+        currentMember() && royalValidItem(item) && validMarketInventory(uid,item,request.resource.data);
       allow delete: if false;
     }
     match /royalProfiles/{uid} {
@@ -373,21 +457,23 @@ service cloud.firestore {
       function shopBuy(a,b,item,n) {
         let price=royalPurchasePrice(item);
         let unit=royalPayUnit(item);
-        return !royalOwned(uid,item) && n.owned==true && royalPaid(n,unit,price) && payment(a,b,unit,price,'');
+        return !royalOwned(uid,item) && n.owned==true && royalPaid(n,unit,price) && b.get('rsBonusMilli',0)==a.get('rsBonusMilli',0) && payment(a,b,unit,price,'');
       }
       function shopSell(a,b,item,n) {
         let p=royalRefund(uid,item);
+        let spent=a.get('rsSpent',0);
+        let restore=p[5]<spent?p[5]:spent;
         return royalOwned(uid,item) && n.owned==false &&
           (!existsAfter(royalProfilePath(uid)) || getAfter(royalProfilePath(uid)).data.equipped!=item) &&
           b.wd==a.wd+p[2] && b.gs==a.gs+p[3] && b.rr==a.rr+p[4] &&
-          b.get('rsSpent',0)==a.get('rsSpent',0)-(p.size()>5?p[5]:0);
+          b.get('rsSpent',0)==spent-restore && b.get('rsBonusMilli',0)==a.get('rsBonusMilli',0)+(p[5]-restore)*100;
       }
       function shop(a,b) {
         let item=b.get('shopItem','');
         let action=b.get('shopAction','');
         let n=getAfter(royalItemPath(uid,item)).data;
         return royalValidItem(item) && b.get('shopAt',null)==request.time &&
-          b.diff(a).affectedKeys().hasOnly(['wd','gs','rr','rsSpent','claimed','shopItem','shopAction','shopAt']) &&
+          b.diff(a).affectedKeys().hasOnly(['wd','gs','rr','rsSpent','rsBonusMilli','claimed','shopItem','shopAction','shopAt']) &&
           b.get('claimed',0)==a.get('claimed',0) && n.at==request.time &&
           (action=='buy'?shopBuy(a,b,item,n):action=='sell' && shopSell(a,b,item,n));
       }
@@ -428,6 +514,25 @@ service cloud.firestore {
           b.gs==a.gs+(g.unit=='gs'?sign*g.amount:0) &&
           b.rr==a.rr+(g.unit=='rr'?sign*g.amount:0);
       }
+      function marketWallet(a,b) {
+        let marker=b.get('giftId','');
+        let id=marker.split(':')[1];
+        let path=marketSalePath(id);
+        let g=getAfter(path).data;
+        let gem=marketGem(g.item);
+        let buyer=g.buyer==uid;
+        return marker.matches('^market:[A-Za-z0-9]{20}$') && !exists(path) && b.giftAt==request.time &&
+          g.at==request.time && g.buyer==request.auth.uid && (buyer || g.seller==uid) &&
+          b.diff(a).affectedKeys().hasOnly(['wd','gs','rr','rsSpent','rsBonusMilli','giftId','giftAt']) &&
+          (gem!='' || marketInventoryForWallet(g,uid,buyer)) &&
+          (buyer ? b.get('rsBonusMilli',0)==a.get('rsBonusMilli',0) && payment(a,b,g.currency,g.price,gem) :
+            b.wd==a.wd+(g.currency=='wd'?g.price:0)-(gem=='wd'?1:0) &&
+            b.gs==a.gs+(g.currency=='gs'?g.price:0)-(gem=='gs'?1:0) &&
+            b.rr==a.rr+(g.currency=='rr'?g.price:0)-(gem=='rr'?1:0) &&
+            b.get('rsSpent',0)==a.get('rsSpent',0) &&
+            b.get('rsBonusMilli',0)==a.get('rsBonusMilli',0)+(g.currency=='rs'?g.price*1000:0) &&
+            (gem=='' || a.get(gem,0)>=1));
+      }
       function gifting(a,b) {
         let id=b.get('giftId','');
         let g=getAfter(royalGiftPath(id)).data;
@@ -438,9 +543,9 @@ service cloud.firestore {
            (uid==g.from && g.mode=='transfer' && giftDelta(a,b,g,-1)));
       }
       allow update: if currentMember() && validWallet(request.resource.data) && validWallet(resource.data) &&
-        (request.resource.data.get('giftId','')!=resource.data.get('giftId','') ? gifting(resource.data,request.resource.data) :
-          self(uid) && ((request.resource.data.get('rsBonusMilli',0)!=resource.data.get('rsBonusMilli',0) || request.resource.data.get('rsCreditAt',null)!=resource.data.get('rsCreditAt',null)) ? generationCredit(resource.data,request.resource.data) :
-          (request.resource.data.get('shopAt',null)!=resource.data.get('shopAt',null)?shop(resource.data,request.resource.data):
+        (request.resource.data.get('giftId','')!=resource.data.get('giftId','') ? (request.resource.data.get('giftId','').matches('^market:[A-Za-z0-9]{20}$')?marketWallet(resource.data,request.resource.data):gifting(resource.data,request.resource.data)) :
+          self(uid) && ((request.resource.data.get('shopAt',null)!=resource.data.get('shopAt',null)) ? shop(resource.data,request.resource.data) :
+          ((request.resource.data.get('rsBonusMilli',0)!=resource.data.get('rsBonusMilli',0) || request.resource.data.get('rsCreditAt',null)!=resource.data.get('rsCreditAt',null)) ? generationCredit(resource.data,request.resource.data) :
           (request.resource.data.get('gemAt',null)!=resource.data.get('gemAt',null)?buyGemV2(resource.data,request.resource.data):
           (request.resource.data.get('rsSpent',0)!=resource.data.get('rsSpent',0)?buyGem(resource.data,request.resource.data):
           (request.resource.data.get('claimed',0)==resource.data.get('claimed',0)?(request.resource.data.get('memberRewardAt',null)!=resource.data.get('memberRewardAt',null)?(historyKey(request.resource.data.get('memberRewardSource',''))?historicalReward(resource.data,request.resource.data):directMemberReward(resource.data,request.resource.data)):exchange(resource.data,request.resource.data)):
