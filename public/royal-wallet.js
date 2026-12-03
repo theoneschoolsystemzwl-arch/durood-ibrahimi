@@ -16,12 +16,26 @@ export const itemPrice=(item,prices={})=>prices[String(item.id)]??defaultItemPri
 export const gemPrice=(unit,prices={})=>prices["gem-"+unit]??defaultGemPrice(unit);
 export async function readPrices(){const snap=await getDocsFromServer(query(collection(db,"royalPrices"),limit(110)));return Object.fromEntries(snap.docs.map(x=>[x.id,x.data().price]).filter(([,n])=>Number.isSafeInteger(n)&&n>0&&n<=1000000000));}
 export async function savePrice(uid,key,price){ref(uid);if(!/^(?:[1-9][0-9]?|100|gem-(?:wd|gs|rr))$/.test(key)||!Number.isSafeInteger(price)||price<1||price>1000000000)throw Error("Invalid price");await setDoc(doc(db,"royalPrices",key),{price});}
+export const defaultGroupRate=()=>({count:1000,rupees:100});
+function checkedGroupRate(count,rupees){if(!Number.isSafeInteger(count)||count<1||count>1000000000||!Number.isSafeInteger(rupees)||rupees<0||rupees>1000000)throw Error("Invalid group earning rate");return {count,rupees};}
+function groupRateRef(id){if(!/^G[1-9][0-9]{0,5}$/.test(id))throw Error("Invalid group ID");return doc(db,"royalGroupRates",id);}
+export async function readGroupRate(id="G1"){const s=await getDocFromServer(groupRateRef(id));return s.exists()?checkedGroupRate(s.data().count,s.data().rupees):defaultGroupRate();}
+export async function readGroupRateSettings(){
+ if(!auth.currentUser)throw Error("Sign in");
+ const groups=await getDocsFromServer(query(collection(db,"wazaifSettings"),limit(100)));
+ const entries=new Map([["G1",{id:"G1",title:""}]]);
+ for(const g of groups.docs){const d=g.data(),id=g.id==="group"?"G1":g.id;if(d.kind==="group"&&/^G[1-9][0-9]{0,5}$/.test(id))entries.set(id,{id,title:d.title||""});}
+ return Promise.all([...entries.values()].sort((a,b)=>Number(a.id.slice(1))-Number(b.id.slice(1))).map(async g=>({...g,...await readGroupRate(g.id)})));
+}
+export async function saveGroupRate(uid,id,count,rupees){ref(uid);await setDoc(groupRateRef(id),checkedGroupRate(count,rupees));}
+export function groupEarnedMilli(data){const n=data?.rsEarnedMilli??(data?.total??0)*100;if(!Number.isSafeInteger(n)||n<0)throw Error("Invalid group earning");return n;}
+export async function readRecordedEarnings(uid){if(!auth.currentUser||!uid)throw Error("Sign in");const s=await getDocFromServer(doc(db,"wazaifGroupStats","main","members",uid));return groupEarnedMilli(s.exists()?s.data():null);}
 export async function buyGem(uid,unit,expectedPrice){
  if(!["wd","gs","rr"].includes(unit))throw Error("Unknown gem");
  const r=ref(uid),count=doc(db,"wazaifGroupStats","main","members",uid),pr=doc(db,"royalPrices","gem-"+unit);
  await initializeWallet(uid);
  return runTransaction(db,async tx=>{const [s,c,p]=await Promise.all([tx.get(r),tx.get(count),tx.get(pr)]);const d=verified(s.data()),price=p.exists()?p.data().price:defaultGemPrice(unit),spent=(d.rsSpent??0)+price*10;
- if(price!==expectedPrice||!Number.isSafeInteger(price)||price<1||!Number.isSafeInteger(spent)||!Number.isSafeInteger(c.exists()?c.data().total:0)||(c.exists()?c.data().total:0)*100+(d.rsBonusCents??0)*10+(d.rsBonusMilli??0)<spent*100)throw Error("Price not set or insufficient RS");
+ if(price!==expectedPrice||!Number.isSafeInteger(price)||price<1||!Number.isSafeInteger(spent)||!Number.isSafeInteger(c.exists()?c.data().total:0)||groupEarnedMilli(c.exists()?c.data():null)+(d.rsBonusCents??0)*10+(d.rsBonusMilli??0)<spent*100)throw Error("Price not set or insufficient RS");
  const next=verified({...d,[unit]:d[unit]+1,rsSpent:spent});tx.set(r,next);return next;});
 }
 export async function initializeWallet(uid){const r=ref(uid);return runTransaction(db,async tx=>{const s=await tx.get(r);if(s.exists())return verified(s.data());const d={wd:0,gs:0,rr:0,claimed:0};tx.set(r,d);return d;});}
@@ -100,9 +114,13 @@ export function watchGenerationEarnings(uid,onError=()=>{}){
    if(!old||!Number.isSafeInteger(n)||n<0)throw Error("Invalid generation record");
    if(n<=old.count)return old.count;
    if(old.version!==2)throw Error('Generation proof needs upgrade');
-   const bonus=(verified(wallet.data()).rsBonusMilli??0)+(n-old.count)*generationRate(old.depth,firstFrom(setting));
+   const baseMilli=groupEarnedMilli(record.exists()?record.data():null),priorBase=old.baseMilli??old.count*100;
+   const delta=baseMilli-priorBase,rate=generationRate(old.depth,firstFrom(setting)),carry=old.remainder??0;
+   if(!Number.isSafeInteger(delta)||delta<0)throw Error("Invalid generation earning base");
+   const fraction=(delta%100)*rate+carry;
+   const bonus=(verified(wallet.data()).rsBonusMilli??0)+Math.floor(delta/100)*rate+Math.floor(fraction/100);
    if(!Number.isSafeInteger(bonus)||bonus>9000000000000000)throw Error("Generation balance limit");
-   tx.update(c,{count:n,at:serverTimestamp()});
+   tx.update(c,{count:n,baseMilli,remainder:fraction%100,at:serverTimestamp()});
    tx.update(r,{rsBonusMilli:bonus,rsCreditSource:source,rsCreditAt:serverTimestamp()});
    return n;
   });
