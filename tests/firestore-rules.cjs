@@ -1,5 +1,6 @@
 // Firebase Firestore emulator security tests: no cloud credentials or billing.
 const fs=require("node:fs");
+const assert=require("node:assert/strict");
 const {initializeTestEnvironment,assertSucceeds,assertFails}=require("@firebase/rules-unit-testing");
 const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,deleteDoc,runTransaction,serverTimestamp,increment,writeBatch}=require("firebase/firestore");
 (async()=>{
@@ -351,6 +352,20 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,deleteDo
   await assertFails(setDoc(sacred,{equipped:"",sacredLeft:"gs"}));
   await assertSucceeds(setDoc(mp(newDb,newId,"gem-rr"),{...marketListing(newId,"gem-rr",10,"wd",false),quantity:1}));
   await assertSucceeds(setDoc(sacred,{equipped:""}));
+  // Actual system conversion: quantity * owner rate credits virtual RS,
+  // without requiring another buyer or any market receipt.
+  await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();await setDoc(doc(db,"royalWallets",newId),{wd:6008,gs:0,rr:0,claimed:2});});
+  await assertSucceeds(setDoc(whitePrice,{price:10,listPrice:10,discount:0,active:false,currency:"rs"}));
+  await assertSucceeds(setDoc(mp(newDb,newId,"gem-wd"),{...marketListing(newId,"gem-wd",10,"rs"),quantity:1}));
+  await assertFails(updateDoc(w,{wd:6007,rsBonusMilli:100000000,redeemUnit:"wd",redeemQuantity:1,redeemRate:10,redeemAt:serverTimestamp()}));
+  await assert.rejects(walletApi.redeemCollectible(newId,"wd",6009,10));
+  await assert.rejects(walletApi.redeemCollectible(newId,"wd",1,11));
+  const redeemed=await walletApi.redeemCollectible(newId,"wd",6008,10);
+  if(redeemed.wd!==0||redeemed.rsBonusMilli!==60080000||(await getDoc(mp(newDb,newId,"gem-wd"))).data().active)throw Error("Direct conversion failed or stale listing stayed active");
+  if((await getDoc(w)).data().rsBonusMilli!==60080000)throw Error("Conversion not persisted");
+  await assert.rejects(walletApi.redeemCollectible(newId,"wd",1,10));
+  await assertSucceeds(setDoc(whitePrice,{price:10}));
+
 
   await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();await setDoc(doc(db,"royalWallets",ownerId),{wd:0,gs:0,rr:0});await setDoc(doc(db,"royalWallets",newId),{wd:1500,gs:0,rr:0,claimed:2});});
   // Cross-gender public market: active listings and only explicitly listed items

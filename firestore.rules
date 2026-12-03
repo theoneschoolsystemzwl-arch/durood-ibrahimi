@@ -29,6 +29,10 @@ service cloud.firestore {
       let path=royalPricePath('gem-'+unit);
       return exists(path)?(get(path).data.get('active',true)?get(path).data.price:0):(unit=='rr'?1000000:0);
     }
+    function royalRedemptionRate(unit) {
+      let path=royalPricePath('gem-'+unit);
+      return exists(path)?get(path).data.price:(unit=='rr'?1000000:0);
+    }
     function royalPayUnit(item) {
       let path=royalPricePath(item);
       let fallback=item.matches('^gem-.*')?'rs':'wd';
@@ -417,7 +421,7 @@ service cloud.firestore {
     }
     match /royalWallets/{uid} {
       function validWallet(d) {
-        return d.keys().hasAll(['wd','gs','rr']) && d.keys().hasOnly(['wd','gs','rr','claimed','shopItem','shopAction','shopAt','gemItem','gemAt','giftId','giftAt','rsSpent','rsBonusCents','rsBonusMilli','rsCreditSource','rsCreditAt','firstRewardReversed','achievementConfigured','memberRewardSource','memberRewardAt']) &&
+        return d.keys().hasAll(['wd','gs','rr']) && d.keys().hasOnly(['wd','gs','rr','claimed','shopItem','shopAction','shopAt','gemItem','gemAt','giftId','giftAt','rsSpent','rsBonusCents','rsBonusMilli','rsCreditSource','rsCreditAt','firstRewardReversed','achievementConfigured','memberRewardSource','memberRewardAt','redeemUnit','redeemQuantity','redeemRate','redeemAt']) &&
           d.wd is int && d.gs is int && d.rr is int &&
           d.wd >= 0 && d.gs >= 0 && d.rr >= 0 &&
           d.wd <= 9000000000000000 && d.gs <= 9000000000000000 && d.rr <= 9000000000000000 &&
@@ -521,6 +525,17 @@ service cloud.firestore {
           b.diff(a).affectedKeys().hasOnly(['wd','gs','rr','rsSpent','claimed','gemItem','gemAt']) &&
           b.get('claimed',0)==a.get('claimed',0) && payment(a,b,unit,cost,gem);
       }
+      function redeemCollectible(a,b) {
+        let unit=b.get('redeemUnit','');
+        let qty=b.get('redeemQuantity',0);
+        let rate=royalRedemptionRate(unit);
+        return unit in ['wd','gs','rr'] && qty is int && qty>0 && qty<=1000000000 &&
+          rate is int && rate>0 && rate<=1000000000 && b.get('redeemRate',0)==rate && b.redeemAt==request.time &&
+          b.diff(a).affectedKeys().hasOnly([unit,'rsBonusMilli','redeemUnit','redeemQuantity','redeemRate','redeemAt']) &&
+          b.get(unit,0)==a.get(unit,0)-qty &&
+          b.get('rsBonusMilli',0)==a.get('rsBonusMilli',0)+qty*rate*1000 &&
+          b.get(unit,0)>=(unit=='wd'?0:sacredReserveAfter(uid,unit))+sacredListingStock(uid,unit);
+      }
       function generationCredit(a,b) {
         let source=b.get('rsCreditSource','');
         let path=royalCreditPath(uid,source);
@@ -575,7 +590,7 @@ service cloud.firestore {
       allow update: if currentMember() && validWallet(request.resource.data) && validWallet(resource.data) &&
         (request.resource.data.get('giftId','')!=resource.data.get('giftId','') ? (request.resource.data.get('giftId','').matches('^market:[A-Za-z0-9]{20}$')?marketWallet(resource.data,request.resource.data):gifting(resource.data,request.resource.data)) :
           self(uid) && ((request.resource.data.get('shopAt',null)!=resource.data.get('shopAt',null)) ? shop(resource.data,request.resource.data) :
-          ((request.resource.data.get('rsBonusMilli',0)!=resource.data.get('rsBonusMilli',0) || request.resource.data.get('rsCreditAt',null)!=resource.data.get('rsCreditAt',null)) ? generationCredit(resource.data,request.resource.data) :
+          ((request.resource.data.get('rsBonusMilli',0)!=resource.data.get('rsBonusMilli',0) || request.resource.data.get('rsCreditAt',null)!=resource.data.get('rsCreditAt',null)) ? (request.resource.data.get('redeemAt',null)!=resource.data.get('redeemAt',null)?redeemCollectible(resource.data,request.resource.data):generationCredit(resource.data,request.resource.data)) :
           (request.resource.data.get('gemAt',null)!=resource.data.get('gemAt',null)?buyGemV2(resource.data,request.resource.data):
           (request.resource.data.get('rsSpent',0)!=resource.data.get('rsSpent',0)?buyGem(resource.data,request.resource.data):
           (request.resource.data.get('claimed',0)==resource.data.get('claimed',0)?(request.resource.data.get('memberRewardAt',null)!=resource.data.get('memberRewardAt',null)?(historyKey(request.resource.data.get('memberRewardSource',''))?historicalReward(resource.data,request.resource.data):directMemberReward(resource.data,request.resource.data)):exchange(resource.data,request.resource.data)):

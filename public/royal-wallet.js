@@ -11,7 +11,7 @@ export async function readExchangeRates(){return exchangeRatesFrom(await getDocF
 export async function saveExchangeRates(uid,wdPerYd,ydPerRr){ref(uid);const rates={wdPerYd:checkedExchangeRate(wdPerYd),ydPerRr:checkedExchangeRate(ydPerRr)};await setDoc(exchangeRef(),rates);const result=await readExchangeRates();if(result.wdPerYd!==wdPerYd||result.ydPerRr!==ydPerRr)throw Error("Exchange rates not confirmed");return result;}
 export const MILESTONES=Object.freeze([100,1000,10000,100000,1000000,10000000].map(target=>Object.freeze({target})));
 export const RS_TICKS_PER_RUPEE=10;
-export const CURRENCIES=Object.freeze([{code:"wd",name:"Golden Tasbeeh",symbol:"📿",color:"#ffdf72"},{code:"gs",name:"Kaaba Sharif",symbol:"🕋",color:"#f0c43e"},{code:"rr",name:"Roza-e-Rasool ﷺ",symbol:"🕌",color:"#87e9ad"}]);
+export const CURRENCIES=Object.freeze([{code:"wd",name:"Tasbeeh",symbol:"📿",color:"#ffdf72"},{code:"gs",name:"Kaaba Sharif",symbol:"🕋",color:"#f0c43e"},{code:"rr",name:"Roza-e-Rasool ﷺ",symbol:"🕌",color:"#87e9ad"}]);
 function ref(uid){if(!uid||auth.currentUser?.uid!==uid)throw Error("Sign in again");return doc(db,"royalWallets",uid);}
 function verified(d){if(!d||!["wd","gs","rr"].every(k=>Number.isSafeInteger(d[k])&&d[k]>=0&&d[k]<=9000000000000000))throw Error("Invalid wallet");const claimed=d.claimed??0;if(!Number.isInteger(claimed)||claimed<0||claimed>MILESTONES.length)throw Error("Invalid claim index");const spent=d.rsSpent??0;if(!Number.isSafeInteger(spent)||spent<0||spent>9000000000000000)throw Error("Invalid RS spending");const bonus=d.rsBonusCents??0;if(!Number.isSafeInteger(bonus)||bonus<0||bonus>9000000000000000)throw Error('Invalid generation earnings');const milli=d.rsBonusMilli??0;if(!Number.isSafeInteger(milli)||milli<0||milli>9000000000000000)throw Error('Invalid generation earnings');return {...d,claimed};}
 export async function readWallet(uid){const r=ref(uid),s=await getDocFromServer(r);return s.exists()?verified(s.data()):null;}
@@ -24,6 +24,30 @@ export const listingCurrency=(key,prices={})=>prices[String(key)]?.currency??(St
 function listingPrice(entry,fallback){if(typeof entry==="number")return entry;return entry?.active===false?0:entry?.price??fallback;}
 export const itemPrice=(item,prices={})=>listingPrice(prices[String(item.id)],defaultItemPrice(item));
 export const gemPrice=(unit,prices={})=>listingPrice(prices["gem-"+unit],defaultGemPrice(unit));
+// The owner-set effective price is the system's RS conversion rate, even when
+// the shop listing is withdrawn or uses another purchase currency.
+export function redemptionRate(unit,prices={}){const rate=prices["gem-"+unit]?.price??defaultGemPrice(unit);return Number.isSafeInteger(rate)&&rate>0&&rate<=1000000000?rate:0;}
+export async function redeemCollectible(uid,unit,quantity,expectedRate){
+ const r=ref(uid);if(!["wd","gs","rr"].includes(unit)||!Number.isSafeInteger(quantity)||quantity<1||quantity>1000000000)throw Error("Invalid quantity");
+ const priceRef=doc(db,"royalPrices","gem-"+unit),profileRef=doc(db,"royalProfiles",uid),listingRef=marketRef(marketId(uid,"gem-"+unit));
+ return runTransaction(db,async tx=>{
+  const [w,p,profile,listed]=await Promise.all([tx.get(r),tx.get(priceRef),tx.get(profileRef),tx.get(listingRef)]);
+  if(!w.exists())throw Error("Wallet unavailable");
+  const d=verified(w.data()),rate=redemptionRate(unit,p.exists()?{["gem-"+unit]:p.data()}:{}),decor=profile.exists()?profile.data():{};
+  if(!rate||rate!==expectedRate)throw Error("Rate changed");
+  const reserved=unit==="wd"?0:Number(decor.sacredLeft===unit)+Number(decor.sacredRight===unit);
+  const remaining=d[unit]-quantity;if(remaining<reserved)throw Error("Insufficient available balance");
+  const milli=BigInt(rate)*BigInt(quantity)*1000n+BigInt(d.rsBonusMilli??0);
+  if(milli>9000000000000000n)throw Error("Wallet limit exceeded");
+  const patch={[unit]:remaining,rsBonusMilli:Number(milli),redeemUnit:unit,redeemQuantity:quantity,redeemRate:rate,redeemAt:serverTimestamp()};
+  tx.update(r,patch);
+  if(listed.exists()&&listed.data().active&&marketQuantity(listed.data())>remaining-reserved){
+   const old=listed.data();tx.set(listingRef,{seller:uid,item:"gem-"+unit,gender:old.gender,price:old.price,currency:old.currency,active:false,quantity:marketQuantity(old),updatedAt:serverTimestamp()});
+  }
+  return verified({...d,...patch});
+ });
+}
+
 function listingKey(key){return /^(?:[1-9][0-9]?|100|gem-(?:wd|gs|rr))$/.test(key);}
 function normalizeListings(snap){return Object.fromEntries(snap.docs.filter(x=>listingKey(x.id)&&Number.isSafeInteger(x.data().price)&&x.data().price>0&&x.data().price<=1000000000).map(x=>{const d=x.data();return [x.id,{price:d.price,listPrice:d.listPrice??d.price,discount:d.discount??0,active:d.active!==false,currency:d.currency??(x.id.startsWith("gem-")?"rs":"wd"),publishedAt:d.publishedAt?.toMillis?.()??0}];}));}
 const shopQuery=()=>query(collection(db,"royalPrices"),limit(110));

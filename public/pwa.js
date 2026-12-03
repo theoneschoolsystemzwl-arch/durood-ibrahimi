@@ -1,4 +1,4 @@
-const RELEASE="royal-golden-tasbeeh-fireworks-20261203-v33";
+const RELEASE="royal-direct-rs-redemption-20261203-v34";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}
