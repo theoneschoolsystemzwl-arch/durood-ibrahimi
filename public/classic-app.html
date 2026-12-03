@@ -1304,17 +1304,21 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 /* Header controls belong to the account/name corner; no detached top row. */
 .app-head{padding-top:4px}
 .profile-card{position:relative}
-.profile-card>.top-corners{position:absolute;left:9px;top:7px;right:auto;direction:ltr;display:flex;justify-content:flex-start;align-items:center;gap:5px;padding:0;max-width:calc(100% - 18px);margin:0;flex-wrap:nowrap;z-index:2}
+.profile-card>.top-corners{position:relative;direction:ltr;display:grid;justify-items:start;gap:5px;padding:0;max-width:100%;margin:0;z-index:2}
+.profile-card>.top-corners .profile-language-row{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0;max-width:100%}
+.profile-card>.top-corners>[data-action="switch-side"]{min-height:28px;padding:3px 8px;font-size:.73rem;line-height:1.4;border-radius:10px;justify-self:start}
 .profile-card>.top-corners .corner-link{font:700 .74rem/1.5 system-ui,sans-serif;min-height:28px;padding:4px 8px;color:#e2fff1;border-color:#4db990;background:#064f3e}
 /* Profile portraits are exactly 3x the former 42px mobile size (126px).
    Keep About/English inside the card's upper-left and give both the
    picture and the account actions their own responsive rows. */
-.app-head .profile-card{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:9px;padding:44px 12px 12px}
+.app-head .profile-card{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:9px;padding:8px 12px 12px}
 .app-head .profile-card>.profile-greeting{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;min-width:0;gap:12px}
 .app-head .profile-card .profile-greeting .avatar{box-sizing:border-box;width:126px;height:126px;min-width:126px;min-height:126px;flex:0 0 126px;border:3px solid var(--gold-light);border-radius:50%;font-size:2.35rem;box-shadow:0 0 0 2px #8be9be55,0 6px 18px #001f1555}
 .app-head .profile-card .profile-greeting .avatar img{width:100%;height:100%;object-fit:cover}
 .app-head .profile-card .profile-copy{flex:1;min-width:0;overflow-wrap:anywhere}
-.app-head .profile-card>.profile-card-foot{display:flex;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px;padding-top:0;min-width:0}
+.app-head .profile-card>.profile-card-foot{display:flex;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px;padding-top:0;min-width:0}
+.profile-card-foot .royal-rs-label{margin:0 auto;gap:3px;padding:4px 6px;justify-content:center;font-size:clamp(10px,2.7vw,14px)}
+.profile-card-foot .royal-rs-label bdi{white-space:nowrap}
 @media(max-width:350px){
   .app-head .profile-card{padding-inline:8px}
   .app-head .profile-card>.profile-greeting{gap:8px}
@@ -2414,9 +2418,8 @@ function profileCard(person) {
   const role = person.id === 1 ? tr("Owner", 'مالک') : tr("Member", 'رکن');
   const inviteCount = groupMemberCount(person);
   return tr("<header class=\"app-head\"><section class=\"profile-card\" aria-label=\"Your account\">", '<header class="app-head"><section class="profile-card" aria-label="آپ کا اکاؤنٹ">') +
-    topCornerControls() + '<div class="profile-greeting">' + photoWithWird(person,true) + '<div class="profile-copy">' +
+    topCornerControls(person) + '<div class="profile-greeting">' + photoWithWird(person,true) + '<div class="profile-copy">' +
     '<strong dir="auto">' + esc(memberName(person)) + '</strong>' +
-    '<span class="royal-rs-label" dir="ltr">Balance: <bdi data-royal-rs aria-live="polite">—</bdi> RS</span>' +
     '<small class="muted direct-invites">'+tr('All-time Durood recited','تمام اراکین کا مجموعی ورد')+': <bdi data-profile-community-wird>'+dashboardTotalText()+'</bdi></small>' +
     '<small class="muted direct-invites">' + ((person.isOwner||person.isFoundingSpouse)?tr('Group members (including founder): ','بانی سمیت گروپ کے ارکان: '):tr('Your member count: ', 'آپ کے شامل کردہ ممبرز: ')) +
     '<bdi data-profile-member-count>'+formatNumber(inviteCount)+'</bdi></small>' +
@@ -2425,7 +2428,7 @@ function profileCard(person) {
     '<small class="muted">'+tr("Login ID","لاگ اِن آئی ڈی")+' <bdi>'+esc(person.username)+'</bdi></small>' +
     ur(tr("Member since <bdi>", 'رکنیت کی تاریخ <bdi>') + esc(membershipDateLabel(person)) + '</bdi>','small','join-date') + '</div></div>' +
     tr("<div class=\"profile-card-foot\"><span class=\"profile-logout-controls\"><button class=\"button secondary logout\" data-action=\"logout\">Log out</button>", '<div class="profile-card-foot"><span class="profile-logout-controls"><button class="button secondary logout" data-action="logout">لاگ آؤٹ</button>') + pendingBellMarkup() + '</span>' +
-    sectionSwitch(person) + '<span class="pill account-id">' + displayId(person.id) + '<span aria-hidden="true">·</span>' + role +
+    '<span class="royal-rs-label" dir="ltr">My Earning: <bdi data-royal-rs aria-live="polite">—</bdi> RS</span>' + '<span class="pill account-id">' + displayId(person.id) + '<span aria-hidden="true">·</span>' + role +
     '<span aria-hidden="true">·</span>' + tr('Level','لیول') + ' <bdi data-profile-member-level>' + formatNumber(memberLevel(person)) + '</bdi>' +
     '</span></div></section></header>';
 }
@@ -5316,10 +5319,10 @@ function sectionSwitch(person) {
 }
 
 function pendingBellMarkup(){return '<button type="button" class="wz-profile-bell" data-wz-toggle-notice aria-controls="wz-dashboard-pending" aria-expanded="false" aria-label="'+tr("Pending recitations","باقی وظائف")+'"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span data-wz-notice-count hidden></span><span data-recovery-notice-count hidden></span></button>';}
-function topCornerControls(){
-  return '<div class="top-corners">'+duroodLocale.menuMarkup(language)+
+function topCornerControls(person){
+  return '<div class="top-corners"><div class="profile-language-row">'+duroodLocale.menuMarkup(language)+
     '<button type="button" class="corner-link" data-durood-refresh aria-label="'+tr("Refresh","ریفریش")+'">↻ '+tr("Refresh","ریفریش")+'</button>'+
-    '<button type="button" class="corner-link" data-action="nav" data-value="about">'+tr("About","تعارف")+'</button></div>';
+    '<button type="button" class="corner-link" data-action="nav" data-value="about">'+tr("About","تعارف")+'</button></div>'+sectionSwitch(person)+'</div>';
 }
 function nextPrayerCountdown(person,now=Date.now()){
  if(!person)return "";
@@ -5365,13 +5368,13 @@ function appFooter(person) {
 
 function womenSectionCard(person) {
   const founder = visibleMembers().find(member => member.isFoundingSpouse);
-  return '<header class="app-head"><section class="profile-card">' + topCornerControls() + '<div class="profile-greeting">' +
+  return '<header class="app-head"><section class="profile-card">' + topCornerControls(person) + '<div class="profile-greeting">' +
     (founder ? photoWithWird(founder,true) : '') + '<div class="profile-copy"><strong dir="auto">' +
     (founder ? esc(memberName(founder)) : tr('Women’s section','خواتین کا سیکشن')) + '</strong>' +
     '<small class="muted direct-invites">' + tr('Members (including founder): ', 'بانی سمیت گروپ کے ارکان: ') +
     '<bdi data-profile-member-count>'+(founder?formatNumber(groupMemberCount(founder)):"—")+'</bdi></small>'+
     '<small class="muted">'+tr("Level ","لیول ")+'<bdi data-profile-member-level>'+(founder?formatNumber(memberLevel(founder)):"—")+'</bdi></small></div></div>' +
-    '<div class="profile-card-foot">' + pendingBellMarkup() + sectionSwitch(person) + (founder?'<span class="pill account-id">'+displayId(founder.id)+'</span>':'') + '</div></section></header>';
+    '<div class="profile-card-foot">' + pendingBellMarkup() + (founder?'<span class="pill account-id">'+displayId(founder.id)+'</span>':'') + '</div></section></header>';
 }
 
 function changeLanguage(value) {
