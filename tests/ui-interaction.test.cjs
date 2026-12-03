@@ -68,8 +68,10 @@ async function achievementEntry(app,owner=false){
  assert.equal(board.querySelectorAll(".royal-shop-grid svg").length,103);
  assert(board.querySelector(".royal-shop-grid .royal-tile:nth-child(3)").textContent.includes("1,000,000 RS"));
  assert.equal(board.querySelector("[data-royal-rs]").textContent,"9.7");
+ assert.equal(profile.querySelector(".royal-rs-label").textContent,"Balance: 9.7 RS");
  app.window.duroodRoyalSavedGroup(app.document.querySelector(".app-head [data-avatar-uid]").dataset.avatarUid,103);
  assert.equal(board.querySelector("[data-royal-rs]").textContent,"10");
+ assert.equal(profile.querySelector(".royal-rs-label").textContent,"Balance: 10 RS");
  assert.equal(app.window.getComputedStyle(board.querySelector(".royal-shop-grid")).gridTemplateColumns,"repeat(4,minmax(0,1fr))");
  click(app,".royal-close");
  assert(!app.document.querySelector(".royal-dashboard"));

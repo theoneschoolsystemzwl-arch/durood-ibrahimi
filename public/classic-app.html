@@ -2416,7 +2416,7 @@ function profileCard(person) {
   return tr("<header class=\"app-head\"><section class=\"profile-card\" aria-label=\"Your account\">", '<header class="app-head"><section class="profile-card" aria-label="آپ کا اکاؤنٹ">') +
     topCornerControls() + '<div class="profile-greeting">' + photoWithWird(person,true) + '<div class="profile-copy">' +
     '<strong dir="auto">' + esc(memberName(person)) + '</strong>' +
-    '<span class="royal-rs-label">RS <bdi data-royal-rs>—</bdi></span>' +
+    '<span class="royal-rs-label" dir="ltr">Balance: <bdi data-royal-rs aria-live="polite">—</bdi> RS</span>' +
     '<small class="muted direct-invites">'+tr('All-time Durood recited','تمام اراکین کا مجموعی ورد')+': <bdi data-profile-community-wird>'+dashboardTotalText()+'</bdi></small>' +
     '<small class="muted direct-invites">' + ((person.isOwner||person.isFoundingSpouse)?tr('Group members (including founder): ','بانی سمیت گروپ کے ارکان: '):tr('Your member count: ', 'آپ کے شامل کردہ ممبرز: ')) +
     '<bdi data-profile-member-count>'+formatNumber(inviteCount)+'</bdi></small>' +
@@ -7575,6 +7575,6 @@ ui.addEventListener("submit",event=>{
   window.addEventListener('pagehide',()=>stop());
 })();
 </script>
-<script src="./royal-showcase.js?v=20261203-v10"></script>
+<script src="./royal-showcase.js?v=20261203-v11"></script>
 </body>
 </html>
