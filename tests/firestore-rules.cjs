@@ -150,8 +150,10 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,deleteDo
   const historyReceipt=(db,uid,id)=>doc(db,"royalAchievementClaims",uid,"items",id);
   const certData={rowId:"11",category:"Daily",period:"2026-11-22",target:100,count:2400,amount:200};
   await assertFails(setDoc(historyCert(newDb,newId,historyId),certData));
-  await assertFails(setDoc(historyCert(ownerDb,ownerId,historyId),certData));
-  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(historyCert(ctx.firestore(),ownerId,historyId),certData);});
+  await assertFails(setDoc(historyCert(ownerDb,ownerId,historyId),certData)); // count greater than verified total
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"wazaifGroupStats","main","members",ownerId),{total:2400,uid:ownerId});});
+  await assertSucceeds(setDoc(historyCert(ownerDb,ownerId,historyId),certData));
+  await assertFails(setDoc(historyCert(ownerDb,ownerId,historyId),certData)); // immutable
   await assertFails(getDoc(historyCert(newDb,ownerId,historyId)));
   await assertSucceeds(getDocs(query(collection(ownerDb,"royalAchievementEntitlements",ownerId,"items"),limit(200))));
   const historyClaim=(db,uid,id,amount)=>{
@@ -168,6 +170,7 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,deleteDo
   if((await getDoc(reversalWallet)).data().wd!==1675)throw Error("wrong historical payout");
   await assertFails(historyClaim(ownerDb,ownerId,historyId,200));
   await assertFails(deleteDoc(historyReceipt(ownerDb,ownerId,historyId)));
+  await env.withSecurityRulesDisabled(async ctx=>{await deleteDoc(doc(ctx.firestore(),"wazaifGroupStats","main","members",ownerId));});
   await assertFails(deleteDoc(rewardProof(ownerDb,ownerId,newId)));
   await assertFails(getDoc(rewardProof(newDb,ownerId,newId)));
   await assertSucceeds(getDocs(query(collection(ownerDb,"royalMemberRewards",ownerId,"members"),limit(200))));

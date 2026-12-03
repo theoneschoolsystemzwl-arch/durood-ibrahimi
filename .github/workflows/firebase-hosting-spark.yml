@@ -80,10 +80,6 @@ jobs:
         run: bash scripts/guard-firebase-rules.sh
       - name: Deploy tested Firestore rules with Firebase Rules API
         run: bash scripts/deploy-firestore-rules.sh
-      - name: Match all saved group histories to achievements
-        run: |
-          export ACCESS_TOKEN="$(gcloud auth print-access-token)"
-          node scripts/sync-achievement-history.mjs
       - name: Deploy verified Wazaif website
         run: |
           npm install -g firebase-tools@15.22.1

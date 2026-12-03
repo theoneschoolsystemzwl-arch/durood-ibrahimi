@@ -262,10 +262,22 @@ service cloud.firestore {
         d.count is int && d.target is int && d.target>0 && d.count>=d.target ? d.amount : 0;
     }
     match /royalAchievementEntitlements/{uid}/items/{id} {
-      allow get: if self(uid) && currentMember();
-      allow list: if self(uid) && currentMember() && request.query.limit!=null && request.query.limit<=200;
-      // Only the trusted historical accounting synchronizer may create evidence.
-      allow write: if false;
+      allow get: if owner() || (self(uid) && currentMember());
+      allow list: if (owner() || (self(uid) && currentMember())) && request.query.limit!=null && request.query.limit<=200;
+      // The existing authorized owner can match historical group records, but
+      // cannot edit/delete earned certificates or directly credit other wallets.
+      function validCertifiedHistory(d) {
+        return historyKey(id) && exists(memberPath(uid)) && exists(wzMemberPath(uid)) &&
+          d.keys().hasOnly(['rowId','category','period','count','target','amount']) &&
+          d.rowId is string && d.period is string && id=='mission:'+d.rowId+':'+d.period &&
+          !(d.rowId in ['51','52','53','54','55','56','101','102']) &&
+          d.category in ['Daily','Weekly','Monthly','Annual','Lifetime','Group'] &&
+          d.target is int && d.target>0 && d.count is int && d.count>=d.target &&
+          d.count<=get(wzMemberPath(uid)).data.total &&
+          d.amount is int && d.amount>0 && d.amount<=1000000000;
+      }
+      allow create: if owner() && validCertifiedHistory(request.resource.data);
+      allow update, delete: if false;
     }
     match /royalAchievementClaims/{uid}/items/{id} {
       allow get: if self(uid) && currentMember();

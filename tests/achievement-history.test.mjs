@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {configuredMissions,historicalCertificates} from "../scripts/sync-achievement-history.mjs";
+import {configuredMissions,historicalCertificates} from "../public/royal-history.js";
 const rewards=Array(102).fill(0);rewards[10]=100;rewards[20]=200;rewards[50]=500;rewards[51]=1000;
 const missions=configuredMissions({rewards,layout:[
 {id:"Daily",rows:[{id:11,target:100}]},

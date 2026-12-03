@@ -1,6 +1,7 @@
 import {auth,db} from "./firebase-client.js";
 import {doc,collection,query,limit,getDocsFromServer,getDocFromServer,runTransaction,serverTimestamp,setDoc,writeBatch,increment,where,startAfter,onSnapshot} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import {SHOP} from "./royal-catalog.js?v=3";
+import {configuredMissions,historicalCertificates,dateKey} from "./royal-history.js?v=1";
 export const WD_PER_GS=250000, GS_PER_RR=2;
 export const exchangeRate=from=>from==='wd'?WD_PER_GS:GS_PER_RR;
 export const MILESTONES=Object.freeze([100,1000,10000,100000,1000000,10000000].map(target=>Object.freeze({target})));
@@ -183,6 +184,28 @@ const historyKey=id=>typeof id==="string"&&/^mission:([1-9][0-9]{0,2}|row-[a-z0-
 function checkedHistory(id,d){
  if(!historyKey(id)||!d||!Number.isSafeInteger(d.amount)||d.amount<=0||d.amount>1000000000||!Number.isSafeInteger(d.count)||!Number.isSafeInteger(d.target)||d.target<1||d.count<d.target)throw Error("Invalid achievement evidence");
  return {id,...d};
+}
+export async function syncHistoricalAchievementsAsOwner(uid){
+ ref(uid);
+ const profile=await getDocFromServer(doc(db,"members",uid));if(!profile.exists()||profile.data().role!=="owner")throw Error("Owner required");
+ const settings=await getDocFromServer(achievementRef()),missions=configuredMissions(settings.exists()?settings.data():null);
+ const members=await allRewardDocs(collection(db,"members")),today=dateKey(new Date());
+ const result={checked:0,created:0,issues:0,groupRead:0,eligible:0,members:[]};
+ for(const m of members){
+  const p=m.data();if(!["owner","member"].includes(p.role))continue;
+  try{
+   const [summary,days,existing,durood]=await Promise.all([getDocFromServer(doc(db,"wazaifGroupStats","main","members",m.id)),allRewardDocs(collection(db,"wazaifGroupStats","main","members",m.id,"days")),allRewardDocs(collection(db,"royalAchievementEntitlements",m.id,"items")),getDocFromServer(doc(db,"memberCounts",m.id))]);
+   const group=summary.exists()?summary.data():null;
+   result.checked++;result.groupRead+=group?.total??0;
+   const joined=p.createdAt?.toDate?.();const certs=historicalCertificates({summary:group,rows:days.map(x=>({id:x.id,...x.data()})),joined:joined?dateKey(joined):null,today,missions});
+   result.eligible+=certs.length;const known=new Set(existing.map(x=>x.id));
+   // Each write uses the existing owner role; small batches respect the rules access limit.
+   const additions=certs.filter(x=>!known.has(x.id));
+   result.members.push({name:p.name??p.username??p.serial??"Member",serial:p.serial??"",durood:durood.exists()?durood.data().total??0:0,group:group?.total??0,eligible:certs.length+MILESTONES.filter((x,i)=>x.target<=(group?.total??0)&&(settings.exists()?settings.data().rewards?.[50+i]??0:0)>0).length});
+   for(let i=0;i<additions.length;i+=8){const batch=writeBatch(db);const items=additions.slice(i,i+8);for(const {id,...d} of items)batch.set(historyRef(m.id,id),d);await batch.commit();result.created+=items.length;}
+  }catch(e){result.issues++;}
+ }
+ return result;
 }
 export async function readHistoricalAchievements(uid){
  ref(uid);
