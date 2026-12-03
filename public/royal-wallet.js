@@ -324,10 +324,14 @@ export async function buyMemberListing(uid,listing){
  await initializeWallet(uid);
  const gem=marketGem(item),sellerItem=doc(db,"royalInventory",seller,"items",item),buyerItem=doc(db,"royalInventory",uid,"items",item);
  const receipt=doc(collection(db,"royalMarketSales")),marker="market:"+receipt.id;
- return runTransaction(db,async tx=>{
+ // Rules can reject stale decrements before Firestore returns an ABORTED
+ // transaction error. Retry only if a different sale actually changed stock.
+ for(let attempt=0;attempt<5;attempt++){
+ let observedQuantity;
+ try{return await runTransaction(db,async tx=>{
   const [listed,owned]=await Promise.all([tx.get(marketRef(id)),gem?Promise.resolve(null):tx.get(sellerItem)]);
   if(!listed.exists()||!listed.data().active||listed.data().price!==price||listed.data().currency!==currency)throw Error("Listing changed");
-  const quantity=marketQuantity(listed.data());if(!Number.isSafeInteger(quantity)||quantity<1||quantity>1000000000)throw Error("Sold out");
+  const quantity=marketQuantity(listed.data());observedQuantity=quantity;if(!Number.isSafeInteger(quantity)||quantity<1||quantity>1000000000)throw Error("Sold out");
   if(!gem&&(!owned.exists()||!owned.data().owned))throw Error("Item no longer available");
   const meta={giftId:marker,giftAt:serverTimestamp()},buyerDelta={...meta},sellerDelta={...meta};
   for(const unit of ["wd","gs","rr"]){const d=(gem===unit?1:0)-(currency===unit?price:0);if(d){buyerDelta[unit]=increment(d);sellerDelta[unit]=increment(-d);}}
@@ -337,7 +341,12 @@ export async function buyMemberListing(uid,listing){
   tx.set(receipt,{seller,buyer:uid,item,listing:id,price,currency,at:serverTimestamp()});
   tx.update(marketRef(id),{quantity:quantity-1,active:quantity>1,saleId:receipt.id,updatedAt:serverTimestamp()});
   return receipt.id;
- });
+ });}catch(error){
+  if(error.code!=="permission-denied"||attempt===4||observedQuantity===undefined)throw error;
+  const fresh=await getDocFromServer(marketRef(id));
+  if(!fresh.exists()||!fresh.data().active||fresh.data().price!==price||fresh.data().currency!==currency||marketQuantity(fresh.data())>=observedQuantity)throw error;
+ }
+ }
 }
 
 export async function giftSettings(){const s=await getDocFromServer(doc(db,"royalSettings","gifts"));return {ownerEnabled:true,memberEnabled:true,crossGender:false,...(s.exists()?s.data():{})};}
