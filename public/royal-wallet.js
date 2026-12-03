@@ -90,11 +90,16 @@ return runTransaction(db,async tx=>{const s=await tx.get(r);if(!s.exists())throw
 export async function readRecordedTotal(uid){if(!auth.currentUser||!uid)throw Error("Sign in");const s=await getDocFromServer(doc(db,"wazaifGroupStats","main","members",uid));const n=s.exists()?s.data().total:0;if(!Number.isSafeInteger(n)||n<0)throw Error("Invalid group total");return n;}
 const achievementRef=()=>doc(db,"royalSettings","achievementRewards");
 const defaultRewards=()=>Array(102).fill(0);
+function memberRewardRate(s){
+ const n=s.exists()?s.data().memberRate??1000:1000;
+ if(!Number.isSafeInteger(n)||n<0||n>1000000000)throw Error("Invalid direct member reward");
+ return n;
+}
 function verifiedRewards(s){
- if(!s.exists())return defaultRewards();
+ if(!s.exists()){const values=defaultRewards();values[100]=memberRewardRate(s);return values;}
  const values=s.data().rewards;
  if(!Array.isArray(values)||values.length!==102||!values.every(v=>Number.isSafeInteger(v)&&v>=0&&v<=1000000000))throw Error("Invalid achievement rewards");
- return [...values];
+ const result=[...values];result[100]=memberRewardRate(s);return result;
 }
 export async function readAchievementRewards(){return verifiedRewards(await getDocFromServer(achievementRef()));}
 // Layout ids are stable; built-in mission ids remain bound to their original claim rules.
@@ -123,7 +128,7 @@ export async function readAchievementEditor(){return achievementEditorFrom(await
 export async function saveAchievementEditor(uid,layout,expectedRevision){
  ref(uid);const checked=checkedAchievementLayout(layout),r=achievementRef(),rewards=defaultRewards();
  for(const c of checked)for(const m of c.rows)if(typeof m.id==="number")rewards[m.id-1]=m.reward;
- await runTransaction(db,async tx=>{const old=achievementEditorFrom(await tx.get(r));if(old.revision!==expectedRevision)throw Error("Settings changed elsewhere. Reopen settings.");tx.set(r,{rewards,layout:checked,revision:old.revision+1});});
+ await runTransaction(db,async tx=>{const old=achievementEditorFrom(await tx.get(r));if(old.revision!==expectedRevision)throw Error("Settings changed elsewhere. Reopen settings.");tx.set(r,{rewards,layout:checked,revision:old.revision+1,memberRate:rewards[100]});});
  const saved=await readAchievementEditor();
  if(saved.revision!==expectedRevision+1||JSON.stringify(saved.layout)!==JSON.stringify(checked)||JSON.stringify(saved.rewards)!==JSON.stringify(rewards))throw Error("Achievement layout not confirmed");
  return saved;
@@ -132,8 +137,45 @@ export async function saveAchievementRewards(uid,updates){
  ref(uid);const entries=Object.entries(updates);
  if(!entries.length||entries.some(([id,n])=>!Number.isInteger(Number(id))||Number(id)<1||Number(id)>102||!Number.isSafeInteger(n)||n<0||n>1000000000))throw Error("Invalid achievement reward");
  const r=achievementRef();
- await runTransaction(db,async tx=>{const old=achievementEditorFrom(await tx.get(r)),values=old.rewards;for(const [id,n] of entries){if(old.layout&&!old.layout.some(c=>c.rows.some(m=>m.id===Number(id))))throw Error("Deleted achievement");values[Number(id)-1]=n;}tx.set(r,old.layout?{rewards:values,layout:old.layout,revision:old.revision+1}:{rewards:values});});
+ await runTransaction(db,async tx=>{const old=achievementEditorFrom(await tx.get(r)),values=old.rewards;for(const [id,n] of entries){if(old.layout&&!old.layout.some(c=>c.rows.some(m=>m.id===Number(id))))throw Error("Deleted achievement");values[Number(id)-1]=n;}tx.set(r,old.layout?{rewards:values,layout:old.layout,revision:old.revision+1,memberRate:values[100]}:{rewards:values,memberRate:values[100]});});
  const values=await readAchievementRewards();if(entries.some(([id,n])=>values[Number(id)-1]!==n))throw Error("Achievement rewards not confirmed");return values;
+}
+// A direct referral is a registered member with an immutable inviterUid.
+const memberRewardRef=(uid,source)=>doc(db,"royalMemberRewards",uid,"members",source);
+async function allRewardDocs(path,clauses=[]){
+ const docs=[];let cursor=null;
+ do{const page=await getDocsFromServer(query(path,...clauses,...(cursor?[startAfter(cursor)]:[]),limit(200)));docs.push(...page.docs);cursor=page.docs.length===200?page.docs.at(-1):null;}while(cursor);
+ return docs;
+}
+export async function readMemberRewardProgress(uid){
+ ref(uid);
+ const [profile,settings]=await Promise.all([getDocFromServer(doc(db,"members",uid)),getDocFromServer(achievementRef())]);
+ if(!profile.exists())throw Error("Member not found");
+ const me=profile.data(),rate=memberRewardRate(settings);
+ const [members,receipts]=await Promise.all([
+  allRewardDocs(collection(db,"members"),[where("inviterUid","==",uid),...(me.role==="owner"?[]:[where("gender","==",me.gender??"male")])]),
+  allRewardDocs(collection(db,"royalMemberRewards",uid,"members"))
+ ]);
+ const claimed=new Map(receipts.map(r=>[r.id,r.data().amount]));
+ const sources=members.filter(m=>m.id!==uid&&m.data().role==="member"&&m.data().inviterUid===uid).map(m=>m.id);
+ const pending=sources.filter(source=>!claimed.has(source));
+ return {rate,total:sources.length,claimed:sources.length-pending.length,pending,earned:sources.reduce((n,id)=>n+(claimed.get(id)??0),0)};
+}
+export async function claimInvitedMember(uid,source){
+ const wallet=ref(uid);
+ if(typeof source!=="string"||!source||source===uid||source.includes("/"))throw Error("Invalid direct member");
+ await initializeWallet(uid);
+ return runTransaction(db,async tx=>{
+  const receipt=memberRewardRef(uid,source);
+  const [w,s,m,proof]=await Promise.all([tx.get(wallet),tx.get(achievementRef()),tx.get(doc(db,"members",source)),tx.get(receipt)]);
+  if(proof.exists())return false;
+  if(!m.exists()||m.data().role!=="member"||m.data().inviterUid!==uid)throw Error("Not a direct registered member");
+  const rate=memberRewardRate(s);if(!rate)throw Error("Member reward disabled");
+  const d=verified(w.data());
+  tx.set(wallet,verified({...d,wd:d.wd+rate,memberRewardSource:source,memberRewardAt:serverTimestamp()}));
+  tx.set(receipt,{amount:rate,at:serverTimestamp()});
+  return true;
+ });
 }
 export function nextConfiguredMilestone(rewards,claimed){
  for(let i=claimed;i<MILESTONES.length;i++)if(rewards[50+i]>0)return i;

@@ -140,7 +140,8 @@ service cloud.firestore {
       allow get: if currentMember();
       function validAchievementSettings() {
         let d=request.resource.data;
-        return d.keys().hasOnly(['rewards','layout','revision']) && d.rewards is list && d.rewards.size()==102 &&
+        return d.keys().hasOnly(['rewards','layout','revision','memberRate']) &&
+          d.get('memberRate',1000) is int && d.get('memberRate',1000)>=0 && d.get('memberRate',1000)<=1000000000 && d.rewards is list && d.rewards.size()==102 &&
           ((!('layout' in d) && !('revision' in d)) ||
             (d.layout is list && d.layout.size()<=32 && d.revision is int && d.revision>=1));
       }
@@ -223,9 +224,32 @@ service cloud.firestore {
           get(royalWalletPath(uid)).data.get('rsBonusMilli',0)));
       allow list, delete: if false;
     }
+    function memberRewardRate() {
+      let path=achievementRewardsPath();
+      return exists(path)?get(path).data.get('memberRate',1000):1000;
+    }
+    function memberRewardPath(uid,source) {
+      return /databases/$(database)/documents/royalMemberRewards/$(uid)/members/$(source);
+    }
+    function directRewardSource(uid,source) {
+      let m=get(memberPath(source)).data;
+      return source!=uid && m.role=='member' && m.inviterUid==uid && (owner() || matchingGender(m));
+    }
+    match /royalMemberRewards/{uid}/members/{source} {
+      allow get: if self(uid) && currentMember();
+      allow list: if self(uid) && currentMember() && request.query.limit!=null && request.query.limit<=200;
+      allow create: if self(uid) && currentMember() && directRewardSource(uid,source) &&
+        request.resource.data.keys().hasOnly(['amount','at']) &&
+        request.resource.data.amount==memberRewardRate() && request.resource.data.amount>0 &&
+        request.resource.data.at==request.time &&
+        getAfter(royalWalletPath(uid)).data.memberRewardSource==source &&
+        getAfter(royalWalletPath(uid)).data.memberRewardAt==request.time &&
+        getAfter(royalWalletPath(uid)).data.wd==get(royalWalletPath(uid)).data.wd+request.resource.data.amount;
+      allow update, delete: if false;
+    }
     match /royalWallets/{uid} {
       function validWallet(d) {
-        return d.keys().hasAll(['wd','gs','rr']) && d.keys().hasOnly(['wd','gs','rr','claimed','shopItem','shopAction','shopAt','gemItem','gemAt','giftId','giftAt','rsSpent','rsBonusCents','rsBonusMilli','rsCreditSource','rsCreditAt','firstRewardReversed','achievementConfigured']) &&
+        return d.keys().hasAll(['wd','gs','rr']) && d.keys().hasOnly(['wd','gs','rr','claimed','shopItem','shopAction','shopAt','gemItem','gemAt','giftId','giftAt','rsSpent','rsBonusCents','rsBonusMilli','rsCreditSource','rsCreditAt','firstRewardReversed','achievementConfigured','memberRewardSource','memberRewardAt']) &&
           d.wd is int && d.gs is int && d.rr is int &&
           d.wd >= 0 && d.gs >= 0 && d.rr >= 0 &&
           d.wd <= 9000000000000000 && d.gs <= 9000000000000000 && d.rr <= 9000000000000000 &&
@@ -233,6 +257,16 @@ service cloud.firestore {
           d.get('rsBonusCents',0) is int && d.get('rsBonusCents',0)>=0 && d.get('rsBonusCents',0)<=9000000000000000 &&
           d.get('rsBonusMilli',0) is int && d.get('rsBonusMilli',0)>=0 && d.get('rsBonusMilli',0)<=9000000000000000 &&
           d.get('claimed',0) is int && d.get('claimed',0) >= 0 && d.get('claimed',0) <= 6;
+      }
+      function directMemberReward(a,b) {
+        let source=b.get('memberRewardSource','');
+        let path=memberRewardPath(uid,source);
+        let rate=memberRewardRate();
+        return source is string && source.size()>0 && directRewardSource(uid,source) &&
+          rate is int && rate>0 && rate<=1000000000 &&
+          b.diff(a).affectedKeys().hasOnly(['wd','memberRewardSource','memberRewardAt']) &&
+          b.memberRewardAt==request.time && b.wd==a.wd+rate &&
+          !exists(path) && getAfter(path).data.amount==rate && getAfter(path).data.at==request.time;
       }
       function exchange(a,b) {
         return b.diff(a).affectedKeys().hasOnly(['wd','gs','rr','claimed']) && b.get('claimed',0) == a.get('claimed',0) &&
@@ -344,7 +378,7 @@ service cloud.firestore {
           (request.resource.data.get('shopAt',null)!=resource.data.get('shopAt',null)?shop(resource.data,request.resource.data):
           (request.resource.data.get('gemAt',null)!=resource.data.get('gemAt',null)?buyGemV2(resource.data,request.resource.data):
           (request.resource.data.get('rsSpent',0)!=resource.data.get('rsSpent',0)?buyGem(resource.data,request.resource.data):
-          (request.resource.data.get('claimed',0)==resource.data.get('claimed',0)?exchange(resource.data,request.resource.data):
+          (request.resource.data.get('claimed',0)==resource.data.get('claimed',0)?(request.resource.data.get('memberRewardAt',null)!=resource.data.get('memberRewardAt',null)?directMemberReward(resource.data,request.resource.data):exchange(resource.data,request.resource.data)):
             (request.resource.data.get('claimed',0)>resource.data.get('claimed',0)?claim(resource.data,request.resource.data):reverseLegacyReward(resource.data,request.resource.data))))))));
       allow list, delete: if false;
     }

@@ -129,6 +129,25 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,deleteDo
   await assertSucceeds(setDoc(editorRef,{rewards:achievementRewards,layout,revision:3}));
   await env.withSecurityRulesDisabled(async ctx=>{await deleteDoc(doc(ctx.firestore(),"wazaifGroupStats","main","members",ownerId));});
 
+  // Historical referral payout: immutable direct member, atomic one-time receipt.
+  const rewardProof=(db,uid,source)=>doc(db,"royalMemberRewards",uid,"members",source);
+  const rewardClaim=(db,uid,source,amount=1000)=>{
+    const batch=writeBatch(db);
+    batch.update(doc(db,"royalWallets",uid),{wd:increment(amount),memberRewardSource:source,memberRewardAt:serverTimestamp()});
+    batch.set(rewardProof(db,uid,source),{amount,at:serverTimestamp()});
+    return batch.commit();
+  };
+  await assertFails(setDoc(rewardProof(ownerDb,ownerId,newId),{amount:1000,at:serverTimestamp()}));
+  await assertFails(updateDoc(reversalWallet,{wd:1475,memberRewardSource:newId,memberRewardAt:serverTimestamp()}));
+  await assertFails(rewardClaim(ownerDb,ownerId,newId,1001));
+  await assertFails(rewardClaim(ownerDb,ownerId,ownerId));
+  await assertFails(rewardClaim(newDb,newId,ownerId));
+  await assertSucceeds(rewardClaim(ownerDb,ownerId,newId));
+  if((await getDoc(reversalWallet)).data().wd!==1475)throw Error("wrong member payout");
+  await assertFails(rewardClaim(ownerDb,ownerId,newId));
+  await assertFails(deleteDoc(rewardProof(ownerDb,ownerId,newId)));
+  await assertFails(getDoc(rewardProof(newDb,ownerId,newId)));
+  await assertSucceeds(getDocs(query(collection(ownerDb,"royalMemberRewards",ownerId,"members"),limit(200))));
   await env.withSecurityRulesDisabled(async ctx=>{await deleteDoc(doc(ctx.firestore(),"royalWallets",ownerId));});
   // RS is denominated in tenths, earned only from saved group recitations.
   const whitePrice=doc(ownerDb,"royalPrices","gem-wd");

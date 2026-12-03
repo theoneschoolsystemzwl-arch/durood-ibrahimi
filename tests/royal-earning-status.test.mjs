@@ -6,13 +6,16 @@ let rejectWrite=false,ignoreWrite=false;
 globalThis.__royalStatusTest={
  auth:{currentUser:{uid:"owner"}},db:{},SHOP:[],
  doc:(_db,...path)=>path.join("/"),
+ collection:(_db,...path)=>path.join("/"),where:(...args)=>args,limit:n=>n,startAfter:s=>s.id,
+ query:(path,...clauses)=>({path,clauses}),
+ getDocsFromServer:async({path,clauses})=>({docs:[...records.entries()].filter(([key,d])=>key.startsWith(path+"/")&&key.split("/").length===path.split("/").length+1&&clauses.filter(Array.isArray).every(([field,op,value])=>d[field]===value)).map(([key,d])=>({id:key.split("/").at(-1),data:()=>d}))}),
  getDocFromServer:async path=>({exists:()=>records.has(path),data:()=>records.get(path)}),
  setDoc:async(path,data)=>{if(rejectWrite)throw Error("denied");if(!ignoreWrite)records.set(path,data);},
  runTransaction:async(_db,fn)=>fn({get:async path=>({exists:()=>records.has(path),data:()=>records.get(path)}),set:(path,data)=>{if(rejectWrite)throw Error("denied");if(!ignoreWrite)records.set(path,data);}}),
  serverTimestamp:()=>({toMillis:()=>123})
 };
 const source=fs.readFileSync("public/royal-wallet.js","utf8").replace(/^import .*;$/gm,"");
-const api=await import("data:text/javascript;base64,"+Buffer.from("const {auth,db,SHOP,doc,getDocFromServer,setDoc,runTransaction,serverTimestamp}=globalThis.__royalStatusTest;\n"+source).toString("base64"));
+const api=await import("data:text/javascript;base64,"+Buffer.from("const {auth,db,SHOP,doc,getDocFromServer,setDoc,runTransaction,serverTimestamp,collection,where,limit,startAfter,query,getDocsFromServer}=globalThis.__royalStatusTest;\n"+source).toString("base64"));
 assert.deepEqual(await api.readGenerationRateStatus(),{firstPercent:50,saved:false});
 assert.deepEqual(await api.readGroupRateStatus(),{count:1000,rupees:100,saved:false,active:true,supported:true});
 assert.deepEqual(await api.saveGenerationRate("owner",75),{firstPercent:75,saved:true});
@@ -51,6 +54,18 @@ records.set("wazaifGroupStats/main/members/owner",{total:100});
 assert.equal((await api.claimNext("owner")).wd,25);
 await assert.rejects(api.reverseLegacyFirstReward("owner"),/No eligible/);
 
+// Six existing direct registrations, including a disabled historical record.
+records.set("members/owner",{role:"owner"});
+for(let i=1;i<=6;i++)records.set("members/ref"+i,{role:"member",inviterUid:"owner",gender:i%2?"male":"female",disabled:i===6});
+records.set("members/grandchild",{role:"member",inviterUid:"ref1"});
+assert.equal((await api.readMemberRewardProgress("owner")).total,6);
+assert.equal((await api.readMemberRewardProgress("owner")).rate,1000);
+for(const source of (await api.readMemberRewardProgress("owner")).pending)assert.equal(await api.claimInvitedMember("owner",source),true);
+assert.equal((await api.readMemberRewardProgress("owner")).earned,6000);
+assert.equal((await api.readMemberRewardProgress("owner")).pending.length,0);
+assert.equal(await api.claimInvitedMember("owner","ref1"),false);
+assert.equal(records.get("royalWallets/owner").wd,6025);
+await assert.rejects(api.claimInvitedMember("owner","grandchild"),/Not a direct/);
 const editor=await api.readAchievementEditor();
 assert.equal(editor.layout,null);
 const custom=[{id:"Daily",name:"Daily",nameUr:"روزانہ",rows:[{id:11,title:"Edited",target:100,reward:77},{id:"row-copy",title:"Edited",target:100,reward:77}]},{id:"cat-custom",name:"Custom",nameUr:"Custom",rows:[]},{id:"Lifetime",name:"Lifetime",nameUr:"مجموعی",rows:[{id:52,title:"1000",target:1000,reward:45}]}];

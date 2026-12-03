@@ -14,7 +14,7 @@ const GEM_TYPES=Object.freeze([
 const unitLabel=unit=>String(unit).toLowerCase()==="gs"?"YD":String(unit).toUpperCase();
 const gemName=g=>T(g.name,g.ur);
 const missionCategories=[["Hourly","گھنٹہ وار"],["Daily","روزانہ"],["Weekly","ہفتہ وار"],["Monthly","ماہانہ"],["Annual","سالانہ"],["Lifetime","مجموعی"],["Group","گروپ"],["Members","ممبرز"]];
-const memberMissions=[{id:101,category:"Members",title:"1 ممبر شامل کریں",target:1},{id:102,category:"Members",title:"10 ممبر شامل کریں",target:10}];
+const memberMissions=[{id:101,category:"Members",title:"ہر براہ راست شامل ممبر",target:1},{id:102,category:"Members",title:"10 ممبر شامل کریں",target:10}];
 function defaultAchievementLayout(cat,rewards=[]){
  return missionCategories.map(([id,nameUr])=>({id,name:id,nameUr,rows:[...cat.MISSIONS,...memberMissions].filter(m=>m.category===id).map(m=>({id:m.id,title:m.title,target:m.target,reward:rewards[m.id-1]??0}))}));
 }
@@ -44,7 +44,7 @@ function connectRs(uid,generation){
  const still=()=>rsViewer===uid&&rsGeneration===generation;
  if(!still())return;
  const retry=()=>{if(!still()||rsRetry!==null)return;rsRetry=setTimeout(()=>{rsRetry=null;if(!still())return;rsStop?.();rsStop=null;connectRs(uid,generation);},2500);};
- void import("./royal-wallet.js?v=16").then(async api=>{
+ void import("./royal-wallet.js?v=17").then(async api=>{
   if(!still())return;
   rsStop=api.watchWallet(uid,w=>{if(!still())return;rsSpent=w?.rsSpent??0;rsBonus=(w?.rsBonusCents??0)*10+(w?.rsBonusMilli??0);refreshRs();},retry);
   if(!rsGenerationStop)rsGenerationStop=api.watchGenerationEarnings(uid,e=>{if(still()){rsGenerationHealth="error";refreshRateLights();}console.warn('Generation earnings sync',e.code||e);},()=>{if(still()){rsGenerationHealth="active";refreshRateLights();}});
@@ -66,7 +66,7 @@ function total(p){
 async function refreshGroupTotal(uid){
  const viewer=currentUser()?.uid;if(!viewer||!allowed(uid))return;
  if(groupViewer!==viewer){groupTotals.clear();groupViewer=viewer;}
- try{const api=await import("./royal-wallet.js?v=16"),n=await api.readRecordedTotal(uid);if(currentUser()?.uid!==viewer||groupViewer!==viewer)return;groupTotals.set(uid,n);if(dialog&&selectedUid===uid&&viewerUid===viewer&&["showcase","records"].includes(tab))render();decorate();}catch{}
+ try{const api=await import("./royal-wallet.js?v=17"),n=await api.readRecordedTotal(uid);if(currentUser()?.uid!==viewer||groupViewer!==viewer)return;groupTotals.set(uid,n);if(dialog&&selectedUid===uid&&viewerUid===viewer&&["showcase","records"].includes(tab))render();decorate();}catch{}
 }
 function periodGroupCount(category){
  const today=globalDateKey();
@@ -179,19 +179,37 @@ async function walletStrip(host,uid){
  const rs=node("div",undefined,"royal-wallet-unit royal-rs-unit");const amount=node("strong",formatRs(rsBalance()));amount.dataset.royalRs="";rs.append(node("span","RS"),amount);host.append(rs);
  const units=GEM_TYPES,values={};
  for(const g of units){const code=g.gem,part=node("div",undefined,"royal-wallet-unit "+code);part.title=gemName(g);part.append(artwork(g),node("span",g.short),values[code]=node("strong","—"));values[code].dataset.royalBalance=code;host.append(part);}
- try{const api=await import("./royal-wallet.js?v=16"),w=await api.readWallet(uid);if(!host.isConnected||currentUser()?.uid!==uid)return;for(const {gem:code} of units)values[code].textContent=w?w[code].toLocaleString("en-US"):"—";}catch{}
+ try{const api=await import("./royal-wallet.js?v=17"),w=await api.readWallet(uid);if(!host.isConnected||currentUser()?.uid!==uid)return;for(const {gem:code} of units)values[code].textContent=w?w[code].toLocaleString("en-US"):"—";}catch{}
 }
 async function showMissions(body,p){
  const cat=await import("./royal-catalog.js?v=3");if(!body.isConnected)return;
- const api=await import("./royal-wallet.js?v=16").catch(()=>null);
- const [wallet,config]=api?await Promise.all([api.readWallet(p.uid).catch(()=>null),api.readAchievementEditor().catch(()=>null)]):[null,null];if(!body.isConnected)return;const rewards=config?.rewards??[],categories=config?.layout??defaultAchievementLayout(cat,rewards);
- body.append(node("h3",T("Achievement Missions","اچیومنٹ مشنز")),node("small",T("Group Wazaif only · same rules for men and women","صرف گروپ وظائف · مرد و خواتین کے یکساں قواعد"),"royal-muted"));
+ const api=await import("./royal-wallet.js?v=17").catch(()=>null);
+ const [wallet,config,memberProgress]=api?await Promise.all([api.readWallet(p.uid).catch(()=>null),api.readAchievementEditor().catch(()=>null),api.readMemberRewardProgress(p.uid).catch(()=>null)]):[null,null,null];if(!body.isConnected)return;const rewards=config?.rewards??[],categories=config?.layout??defaultAchievementLayout(cat,rewards);
+ body.append(node("h3",T("Achievement Missions","اچیومنٹ مشنز")),node("small",T("Group Wazaif and direct registered members","گروپ وظائف اور براہ راست رجسٹرڈ ممبرز"),"royal-muted"));
  function row(title,n,target,reward,action,enabled){
  const card=node("article",undefined,"royal-mission royal-compact-mission"),info=node("div",undefined,"royal-mission-info");
  const progress=node("progress");progress.max=target;progress.value=n===null?0:Math.min(n,target);
  const caption=node("div",undefined,"royal-mission-caption");caption.append(node("span",title),node("small",n===null?"— / "+target.toLocaleString("en-US"):Math.min(n,target).toLocaleString("en-US")+" / "+target.toLocaleString("en-US")));
  info.append(caption,progress);const prize=node("small",reward===null?"—":"💎 "+reward.toLocaleString("en-US"),"royal-mission-prize");const b=button(T("Collect","کلیکٹ"),async()=>{if(!enabled||b.disabled)return;b.disabled=true;try{await action?.();}finally{if(b.isConnected)b.disabled=false;}});b.disabled=!enabled;card.append(info,prize,b);return card;
  }
+ const founder=node("section",undefined,"royal-mission royal-member-achievement");founder.dataset.royalMemberAchievement="";
+ founder.append(node("h4",T("Founder · Member achievements","فاؤنڈر · ممبر اچیومنٹ")));
+ const memberMessage=node("small","","royal-muted");
+ const fmt=n=>n.toLocaleString("en-US");
+ if(memberProgress){
+  const {rate,total,claimed,pending,earned}=memberProgress;
+  founder.append(node("strong",T("Each registered member: ","ہر رجسٹرڈ ممبر: ")+"💎 "+fmt(rate)),
+   node("span",T("Total: ","کل شامل: ")+fmt(total)+"  ·  "+T("Collected: ","کلیکٹ شدہ: ")+fmt(claimed)),
+   node("span",T("Available: ","باقی قابل وصول: ")+fmt(pending.length)+"  ·  💎 "+fmt(pending.length*rate)),
+   node("small",T("Collected diamonds: ","وصول شدہ ڈائمنڈ: ")+fmt(earned)));
+  let refreshOnly=false;const collect=button(T("Collect all","تمام کلیکٹ کریں"),async()=>{
+   if(refreshOnly){render();return;}if(collect.disabled)return;collect.disabled=true;let done=0;
+   try{for(const source of pending){if(await api.claimInvitedMember(p.uid,source))done++;memberMessage.textContent=T("Collected ","کلیکٹ شدہ ")+done+" / "+pending.length;}}
+   catch{memberMessage.textContent=T("Some claims could not be confirmed. Reopen to retry safely.","کچھ انعامات کی تصدیق نہیں ہوئی۔ دوبارہ کھول کر وصول کریں۔");collect.textContent=T("Refresh progress","پیش رفت تازہ کریں");collect.disabled=false;refreshOnly=true;return;}
+   if(body.isConnected)render();
+  });collect.dataset.royalMemberCollect="";collect.disabled=!rate||!pending.length;founder.append(collect,memberMessage);
+ }else founder.append(node("small",T("Member progress unavailable. Reopen online.","ممبرز کا ریکارڈ دستیاب نہیں۔ انٹرنیٹ سے دوبارہ کھولیں۔"),"royal-muted"));
+ body.append(founder);
  const index=wallet?.claimed??0,nextIndex=api?.nextConfiguredMilestone(rewards,index)??-1;
  const next=nextIndex>=0?categories.flatMap(c=>c.rows).find(m=>m.id===51+nextIndex):null;
  const n=total(p);
@@ -200,12 +218,13 @@ async function showMissions(body,p){
  const list=node("div",undefined,"royal-missions");body.append(list);
  function draw(){list.replaceChildren();
  for(const m of categories.find(c=>c.id===selected)?.rows??[]){
- let value=["Lifetime","Group"].includes(selected)?total(p):periodGroupCount(selected);
+ let value=selected==="Members"?memberProgress?.total??null:["Lifetime","Group"].includes(selected)?total(p):periodGroupCount(selected);
+ if(m.id===101){list.append(node("small",T("Repeatable: use Founder → Collect all for every registered direct member.","ہر براہ راست رجسٹرڈ ممبر کا انعام اوپر فاؤنڈر میں کلیکٹ کریں۔"),"royal-muted"));continue;}
  if(!Number.isSafeInteger(value)||value<0)value=null;
  const eligible=selected==="Lifetime"&&m.id===51+nextIndex&&nextIndex>=0&&!!wallet&&m.reward>0&&value!==null&&value>=m.target;
  list.append(row(m.title,value,m.target,m.reward,async()=>{try{await api.claimNext(p.uid);}catch{}finally{if(body.isConnected)render();}},eligible));
  }}draw();
- body.append(node("small",T("Rewards are set by the owner. Currently only the first six lifetime milestones have verified payout rules; other configured rewards cannot be collected yet.","انعامات اونر مقرر کرتا ہے۔ ابھی صرف پہلے چھ مجموعی سنگ میل کے لیے تصدیق شدہ ادائیگی کا نظام ہے؛ باقی کے انعامات فی الحال وصول نہیں ہو سکتے۔"),"royal-muted"));
+ body.append(node("small",T("Rewards are set by the owner. Direct member rewards and the first six lifetime milestones have verified payout rules; other configured rewards cannot be collected yet.","انعامات اونر مقرر کرتا ہے۔ براہ راست ممبرز اور پہلے چھ مجموعی سنگ میل کے انعام وصول ہو سکتے ہیں؛ باقی فی الحال وصول نہیں ہو سکتے۔"),"royal-muted"));
 
 }
 async function showHub(body,p){
@@ -217,13 +236,13 @@ async function showHub(body,p){
 const equipCache=new Map();let cacheViewer=null;
 function paintItem(el,item){if(!el.isConnected)return;el.querySelector(".royal-equipped-icon")?.remove();if(!item){if(el.dataset.royalEquipped){delete el.dataset.royalEquipped;el.style.removeProperty("box-shadow");}return;}
  el.dataset.royalEquipped=String(item.id);el.style.boxShadow="0 0 0 3px "+({WD:"#bdeaff",GS:"#eac338",RR:"#e3385b"}[item.unit])+",0 0 12px #e7c76c";const mark=node("span",item.icon,"royal-equipped-icon");mark.title=item.name;el.append(mark);}
-async function paintEquipped(uid,el){const me=currentUser()?.uid;if(!me)return;if(cacheViewer!==me){equipCache.clear();cacheViewer=me;}try{let c=equipCache.get(uid);if(!c||Date.now()-c.at>120000){if(equipCache.size>=100&&!equipCache.has(uid))return;const api=await import("./royal-wallet.js?v=16");if(cacheViewer!==me)return;c={at:Date.now(),promise:api.readEquipped(uid)};equipCache.set(uid,c);}const item=await c.promise;if(cacheViewer===me&&currentUser()?.uid===me)paintItem(el,item);}catch{}}
+async function paintEquipped(uid,el){const me=currentUser()?.uid;if(!me)return;if(cacheViewer!==me){equipCache.clear();cacheViewer=me;}try{let c=equipCache.get(uid);if(!c||Date.now()-c.at>120000){if(equipCache.size>=100&&!equipCache.has(uid))return;const api=await import("./royal-wallet.js?v=17");if(cacheViewer!==me)return;c={at:Date.now(),promise:api.readEquipped(uid)};equipCache.set(uid,c);}const item=await c.promise;if(cacheViewer===me&&currentUser()?.uid===me)paintItem(el,item);}catch{}}
 async function showItems(body,p,mode){
  const status=node("p",T("Loading…","لوڈ ہو رہا ہے…"),"royal-muted");body.append(status);
  const self=p.uid===currentUser()?.uid;
  if(mode!=="collection"&&!self)return;
  try{
- const api=await import("./royal-wallet.js?v=16"),cat=await import("./royal-catalog.js?v=3");
+ const api=await import("./royal-wallet.js?v=17"),cat=await import("./royal-catalog.js?v=3");
  let [items,wallet,equipped,prices]=await Promise.all([mode==="shop"?api.readCollection(p.uid).catch(()=>null):api.readCollection(p.uid),(mode==="shop"||mode==="collection"&&self||mode==="selling")?api.readWallet(p.uid).catch(()=>null):Promise.resolve(null),mode==="shop"?api.readEquipped(p.uid).catch(()=>null):api.readEquipped(p.uid),mode==="shop"?api.readShopListings().catch(()=>null):Promise.resolve(null)]);if(!body.isConnected)return;
  body.replaceChildren();body.append(node("h3",({shop:T("Official Shop","آفیشل شاپ"),selling:T("Selling Shop","فروخت"),dressing:T("Profile Dressing Room","پروفائل سیٹنگ"),collection:T("My Collection","کلیکشن")})[mode]));
  const owned=new Set((items||[]).map(x=>x.id));const list=node("div",undefined,mode==="shop"?"royal-grid royal-shop-grid":"royal-grid");let selected="";
@@ -270,7 +289,7 @@ async function showItems(body,p,mode){
 async function showGifts(body,p){
  const status=node("p",T("Loading Gift Centre…","گفٹ سینٹر کھل رہا ہے…"),"royal-muted");body.append(status);
  try{
- const api=await import("./royal-wallet.js?v=16");
+ const api=await import("./royal-wallet.js?v=17");
  const [wallet,settings,history]=await Promise.all([api.readWallet(p.uid),api.giftSettings(),api.giftHistory(p.uid)]);if(!body.isConnected)return;
  body.replaceChildren();body.append(node("h3","🎁 "+T("Royal Gift Centre","رائل گفٹ سینٹر")));
  const members=visibleMembers().filter(x=>x.uid&&x.uid!==p.uid&&!x.disabled&&!x.deleted&&(p.isOwner||settings.crossGender||x.gender===p.gender));
@@ -290,7 +309,7 @@ async function showOwnerSettings(body,p){
  if(!p.isOwner||currentUser()?.uid!==p.uid)return;
  body.append(node("h3",T("Owner Settings","اونر سیٹنگ")),node("small",T("Manage generation earnings, shop prices and gifts.","جنریشن ارننگ، شاپ ریٹ اور گفٹ سیٹنگز"),"royal-muted"));
  const msg=node("p","","royal-muted");body.append(msg);
- try{const api=await import("./royal-wallet.js?v=16"),[settings,firstRate]=await Promise.all([api.giftSettings(),api.readGenerationRateStatus()]);if(!body.isConnected)return;
+ try{const api=await import("./royal-wallet.js?v=17"),[settings,firstRate]=await Promise.all([api.giftSettings(),api.readGenerationRateStatus()]);if(!body.isConnected)return;
  const generationPanel=node("section",undefined,"royal-price-panel royal-generation-compact"),rate=node("input"),preview=node("div",undefined,"royal-generation-row"),rateMessage=node("small","","royal-muted");
  generationPanel.dataset.royalGenerationSettings="";
  generationPanel.title=T("Each next generation decreases by 10 percentage points, minimum 10%. Own group recitations stay at 100%; previously credited earnings stay unchanged.","ہر اگلی جنریشن کا فیصد 10 پوائنٹ کم، کم از کم 10%۔ اپنی گروپ تسبیح 100% اور پہلے جمع شدہ ارننگ برقرار رہے گی۔");
@@ -367,7 +386,7 @@ async function showAchievementSettings(panel,p,api){
   catch(e){status.textContent=T("Not confirmed. If changed elsewhere, reopen settings.","تصدیق نہیں ہوئی۔ اگر دوسری جگہ تبدیلی ہوئی ہے تو سیٹنگ دوبارہ کھولیں۔");status.className="royal-muted";}
   finally{saving=false;draw();}
  });save.dataset.royalAchievementSave="";
- panel.append(tabsHost,addCat,list,save,node("small",T("Only the original six Lifetime targets have verified payout rules; other rows are configurable previews.","صرف پہلے چھ Lifetime اہداف کی ادائیگی تصدیق شدہ ہے؛ دیگر قطاریں قابل ترتیب پیش نظارہ ہیں۔"),"royal-muted"));
+ panel.append(tabsHost,addCat,list,save,node("small",T("Direct member reward (row 101) is per registered member. The original six Lifetime targets also pay; other rows are configurable previews.","قطار 101 کا انعام ہر براہ راست رجسٹرڈ ممبر کا ہے۔ پہلے چھ Lifetime اہداف بھی وصول ہو سکتے ہیں؛ دیگر قطاریں پیش نظارہ ہیں۔"),"royal-muted"));
  const totalRows=()=>categories.reduce((n,c)=>n+c.rows.length,0);
  function valid(){return categories.length>0&&categories.every(c=>c.name.trim()&&c.nameUr.trim()&&c.rows.every(m=>m.title.trim()&&Number.isSafeInteger(m.target)&&m.target>=1&&m.target<=1000000000000&&Number.isSafeInteger(m.reward)&&m.reward>=0&&m.reward<=1000000000));}
  function markDirty(){dirty=true;status.textContent="";status.className="royal-muted";}
@@ -383,7 +402,7 @@ async function showAchievementSettings(panel,p,api){
   for(const [index,m] of c.rows.entries()){
    const row=node("div",undefined,"royal-achievement-edit-row");row.dataset.royalAchievementRow=String(m.id);
    const title=node("textarea");title.rows=2;title.maxLength=200;title.value=m.title;title.dataset.royalAchievementTitle=String(m.id);title.setAttribute("aria-label",T("Achievement title","اچیومنٹ کا عنوان"));title.addEventListener("input",()=>{m.title=title.value;markDirty();update();});
-   const target=node("input");target.type="number";target.min="1";target.max="1000000000000";target.step="1";target.inputMode="numeric";target.value=String(m.target);target.dataset.royalAchievementTarget=String(m.id);target.setAttribute("aria-label",T("Target count","ہدف کی تعداد"));if(typeof m.id==="number"&&m.id>=51&&m.id<=56){target.dataset.fixed="true";target.title=T("Verified lifetime target is fixed","تصدیق شدہ Lifetime ہدف مقرر ہے");}target.addEventListener("input",()=>{m.target=target.value===""?NaN:Number(target.value);markDirty();update();});
+   const target=node("input");target.type="number";target.min="1";target.max="1000000000000";target.step="1";target.inputMode="numeric";target.value=String(m.target);target.dataset.royalAchievementTarget=String(m.id);target.setAttribute("aria-label",T("Target count","ہدف کی تعداد"));if(m.id===101){target.dataset.fixed="true";target.title=T("Each direct member","ہر براہ راست ممبر");}else if(typeof m.id==="number"&&m.id>=51&&m.id<=56){target.dataset.fixed="true";target.title=T("Verified lifetime target is fixed","تصدیق شدہ Lifetime ہدف مقرر ہے");}target.addEventListener("input",()=>{m.target=target.value===""?NaN:Number(target.value);markDirty();update();});
    const reward=node("input");reward.type="number";reward.min="0";reward.max="1000000000";reward.step="1";reward.inputMode="numeric";reward.value=String(m.reward);reward.dataset.royalAchievementReward=String(m.id);reward.setAttribute("aria-label",m.title+" WD");reward.addEventListener("input",()=>{m.reward=reward.value===""?NaN:Number(reward.value);markDirty();update();});
    const actions=node("div",undefined,"royal-achievement-actions"),copy=button("+",()=>addRow(c,index)),remove=button("×",()=>{if(saving)return;c.rows.splice(index,1);markDirty();draw();});copy.dataset.royalAchievementAddRow="";copy.setAttribute("aria-label",T("Copy this row below","یہ قطار نیچے کاپی کریں"));remove.dataset.royalAchievementDeleteRow="";remove.setAttribute("aria-label",T("Delete row","قطار حذف کریں"));actions.append(copy,remove);row.append(title,target,reward,actions);list.append(row);
   }
@@ -441,7 +460,7 @@ async function showShopManager(body,p){
  body.append(node("h3",T("My Shop — Owner Manager","میری شاپ — اونر مینیجر")),button(T("← Owner settings","← اونر سیٹنگ"),()=>{tab="settings";render();}));
  const status=node("p",T("Loading all shop icons…","تمام شاپ آئیکن لوڈ ہو رہے ہیں…"),"royal-muted");body.append(status);
  try{
-  const api=await import("./royal-wallet.js?v=16"),cat=await import("./royal-catalog.js?v=3"),listings=await api.readShopListings();if(!body.isConnected)return;
+  const api=await import("./royal-wallet.js?v=17"),cat=await import("./royal-catalog.js?v=3"),listings=await api.readShopListings();if(!body.isConnected)return;
   const gems=GEM_TYPES;
   const products=[...gems,...cat.SHOP],base=x=>x.gem?api.defaultGemPrice(x.gem):api.defaultItemPrice(x),listing=x=>listings[String(x.id)]??{listPrice:base(x),price:base(x),discount:0,active:base(x)>0,currency:x.gem?"rs":"wd",publishedAt:0};
   status.remove();
@@ -490,7 +509,7 @@ async function showWallet(body,uid){
  const active=()=>body.isConnected&&currentUser()?.uid===uid&&selectedUid===uid&&tab==="wallet";
  const status=node("p",T("Loading secure wallet…","محفوظ والٹ کھل رہا ہے…"),"royal-muted");body.append(status);
  try{
- const api=await import("./royal-wallet.js?v=16");if(!active())return;
+ const api=await import("./royal-wallet.js?v=17");if(!active())return;
  let [data,recorded,firstRate,groupRate,rewardSettings]=await Promise.all([api.readWallet(uid),api.readRecordedTotal(uid),api.readGenerationRate(),api.readGroupRate(),api.readAchievementRewards()]);if(!active())return;
  function draw(){
  if(!active())return;body.replaceChildren();
@@ -516,7 +535,7 @@ async function showWallet(body,uid){
  function preview(){const n=Number(input.value);const ok=Number.isSafeInteger(n)&&n>0&&n<=Math.floor(data[from]/api.exchangeRate(from));b.disabled=!ok;msg.textContent=Number.isSafeInteger(n)&&n>0&&n<=90000000000?((n*api.exchangeRate(from)).toLocaleString("en-US")+" "+unitLabel(from)):"—";}
  input.addEventListener("input",preview);line.append(input,msg,b);body.append(line);preview();
  }
- body.append(node("small",T("Private balance. Only saved group Wazaif count toward achievements; personal Wazaif are excluded.","نجی بیلنس۔ صرف محفوظ گروپ وظائف اچیومنٹس میں شمار ہوں گے؛ ذاتی وظائف شامل نہیں۔"),"royal-muted"));
+ body.append(node("small",T("Private balance. Saved group Wazaif and registered direct members count toward achievements; personal Wazaif are excluded.","نجی بیلنس۔ محفوظ گروپ وظائف اور براہ راست رجسٹرڈ ممبر اچیومنٹس میں شمار ہوں گے؛ ذاتی وظائف شامل نہیں۔"),"royal-muted"));
  }
  draw();
  }catch(e){if(active())status.textContent=T("Wallet unavailable. Connect to the internet and try again.","والٹ دستیاب نہیں۔ انٹرنیٹ سے منسلک ہو کر دوبارہ کوشش کریں۔");}
