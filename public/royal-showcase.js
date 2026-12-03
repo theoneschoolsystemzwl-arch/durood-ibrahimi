@@ -616,7 +616,7 @@ async function showAchievementSettings(panel,p,api){
 }
 async function showGemRates(panel,p,api,selling=false){
  panel.dataset.royalGemRates="";
- panel.append(node("h3",selling?T("Sell Diamonds & Ruby","ڈائمنڈ اور روبی فروخت کریں"):T("Diamond & Ruby Price Rates","ڈائمنڈ اور روبی کے ریٹ")),node("small",T("Price per 1 gem · linked to My Shop","ایک جیم کی قیمت · میری شاپ سے منسلک"),"royal-muted"));
+ panel.append(node("h3",selling?T("Sell Diamond & Sacred Collectibles","ڈائمنڈ اور مقدس تحائف فروخت کریں"):T("Diamond & Sacred Collectible Rates","ڈائمنڈ اور مقدس تحائف کے ریٹ")),node("small",T("Price per 1 gem · linked to My Shop","ایک جیم کی قیمت · میری شاپ سے منسلک"),"royal-muted"));
  const list=node("div",undefined,"royal-gem-rate-list");panel.append(list);
  list.textContent=T("Loading rates…","ریٹ لوڈ ہو رہے ہیں…");
  try{
