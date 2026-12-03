@@ -1,7 +1,7 @@
 import {auth,db} from "./firebase-client.js";
 import {doc,collection,query,limit,getDocsFromServer,getDocFromServer,runTransaction,serverTimestamp,setDoc,writeBatch,increment,where,startAfter,onSnapshot} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import {SHOP} from "./royal-catalog.js?v=3";
-import {configuredMissions,historicalCertificates,dateKey} from "./royal-history.js?v=1";
+import {configuredMissions,historicalCertificates,dateKey,missingManualGroupCount,effectiveGroupHistory,LEGACY_MANUAL_CUTOFF} from "./royal-history.js?v=2";
 export const WD_PER_GS=250000, GS_PER_RR=2;
 const exchangeRef=()=>doc(db,"royalSettings","exchangeRates");
 const checkedExchangeRate=n=>{if(!Number.isSafeInteger(n)||n<1||n>1000000000)throw Error("Invalid exchange rate");return n;};
@@ -117,7 +117,11 @@ export async function initializeWallet(uid){const r=ref(uid);return runTransacti
 export async function exchange(uid,from,amount,expectedRate){if(!["wd","gs"].includes(from)||!Number.isSafeInteger(amount)||amount<=0||amount>90000000000)throw Error("Invalid amount");const to=from==="wd"?"gs":"rr",r=ref(uid);
 return runTransaction(db,async tx=>{const [s,config]=await Promise.all([tx.get(r),tx.get(exchangeRef())]);if(!s.exists())throw Error("Initialize wallet first");const rate=exchangeRate(from,exchangeRatesFrom(config));if(rate!==expectedRate)throw Error("Exchange rate changed");const cost=amount*rate;if(!Number.isSafeInteger(cost))throw Error("Invalid exchange cost");const d=verified(s.data());if(d[from]<cost)throw Error("Insufficient balance");const next=verified({...d,[from]:d[from]-cost,[to]:d[to]+amount});tx.set(r,next);return next;});}
 
-export async function readRecordedTotal(uid){if(!auth.currentUser||!uid)throw Error("Sign in");const s=await getDocFromServer(doc(db,"wazaifGroupStats","main","members",uid));const n=s.exists()?s.data().total:0;if(!Number.isSafeInteger(n)||n<0)throw Error("Invalid group total");return n;}
+const groupSummaryRef=uid=>doc(db,"wazaifGroupStats","main","members",uid);
+const manualCreditRef=uid=>doc(db,"royalManualGroupCredits",uid);
+const manualDayRef=(uid,day)=>doc(manualCreditRef(uid),"days",day);
+const groupTotal=(s,c)=>{const n=(s.exists()?s.data().total:0)+(c.exists()?c.data().total:0);if(!Number.isSafeInteger(n)||n<0)throw Error("Invalid group total");return n;};
+export async function readRecordedTotal(uid){if(!auth.currentUser||!uid)throw Error("Sign in");return groupTotal(...await Promise.all([getDocFromServer(groupSummaryRef(uid)),getDocFromServer(manualCreditRef(uid))]));}
 const achievementRef=()=>doc(db,"royalSettings","achievementRewards");
 const defaultRewards=()=>Array(102).fill(0);
 function memberRewardRate(s){
@@ -214,34 +218,71 @@ function checkedHistory(id,d){
  if(!historyKey(id)||!d||!Number.isSafeInteger(d.amount)||d.amount<=0||d.amount>1000000000||!Number.isSafeInteger(d.count)||!Number.isSafeInteger(d.target)||d.target<1||d.count<d.target)throw Error("Invalid achievement evidence");
  return {id,...d};
 }
+// Scan the existing dated source records as the authenticated owner, never
+// using estimates, personal Wazaif, or an unverified wallet adjustment.
+const legacyGroupSettingsRef=()=>doc(db,"wazaifSettings","group");
+function legacyWindow(cfg,day){
+ const created=cfg?.createdAt?.toDate?.();
+ return cfg?.countAsDurood===true&&typeof cfg.startDate==="string"&&day>=cfg.startDate&&day<=LEGACY_MANUAL_CUTOFF&&(!created||day>dateKey(created));
+}
+async function restoreManualCredit(uid,gender,day){
+ return runTransaction(db,async tx=>{
+  const readerRef=doc(db,"genderStats",gender,"days",day,"readers",uid),groupDay=doc(groupSummaryRef(uid),"days",day);
+  const credit=manualDayRef(uid,day),sum=manualCreditRef(uid);
+  const [cfg,reader,group,dated,prior,aggregate]=await Promise.all([tx.get(legacyGroupSettingsRef()),tx.get(readerRef),tx.get(groupSummaryRef(uid)),tx.get(groupDay),tx.get(credit),tx.get(sum)]);
+  if(prior.exists()||!cfg.exists()||!legacyWindow(cfg.data(),day)||!reader.exists())return 0;
+  const d=group.data(),count=dated.exists()?dated.data().count:d?.day===day?d.today:0;
+  const gap=missingManualGroupCount(reader.data(),count);
+  if(gap===null)return null;if(!gap)return 0;
+  const total=(aggregate.data()?.total??0)+gap;if(!Number.isSafeInteger(total))throw Error("Invalid credit total");
+  tx.set(credit,{count:gap,at:serverTimestamp()});
+  tx.set(sum,{total,lastDay:day,lastAmount:gap,at:serverTimestamp()});
+  return gap;
+ });
+}
+async function groupEvidence(uid){
+ const [summary,days,credit,creditDays]=await Promise.all([getDocFromServer(groupSummaryRef(uid)),allRewardDocs(collection(groupSummaryRef(uid),"days")),getDocFromServer(manualCreditRef(uid)),allRewardDocs(collection(manualCreditRef(uid),"days"))]);
+ return effectiveGroupHistory(summary.data(),days.map(x=>({id:x.id,...x.data()})),creditDays.map(x=>({id:x.id,...x.data()})),credit.data()?.total??0);
+}
 export async function syncHistoricalAchievementsAsOwner(uid){
  ref(uid);
  const profile=await getDocFromServer(doc(db,"members",uid));if(!profile.exists()||profile.data().role!=="owner")throw Error("Owner required");
  const settings=await getDocFromServer(achievementRef()),missions=configuredMissions(settings.exists()?settings.data():null);
  const members=await allRewardDocs(collection(db,"members")),today=dateKey(new Date());
- const result={checked:0,created:0,issues:0,groupRead:0,eligible:0,members:[]};
+ const result={checked:0,created:0,issues:0,groupRead:0,eligible:0,members:[],restored:0,ambiguous:0};
+ const cfg=(await getDocFromServer(legacyGroupSettingsRef())).data(),candidates=new Map();
+ if(cfg?.countAsDurood===true){
+  for(const gender of ["male","female"]){
+   const dates=await allRewardDocs(collection(db,"genderStats",gender,"days"));
+   for(const day of dates.filter(x=>legacyWindow(cfg,x.id))){
+    const readers=await allRewardDocs(collection(day.ref,"readers"));
+    for(const r of readers)if(r.data().manualTotal>0){const arr=candidates.get(r.id)??[];arr.push({gender,day:day.id});candidates.set(r.id,arr);}
+   }
+  }
+ }
+
  for(const m of members){
   const p=m.data();if(!["owner","member"].includes(p.role))continue;
   try{
-   const [summary,days,existing,durood]=await Promise.all([getDocFromServer(doc(db,"wazaifGroupStats","main","members",m.id)),allRewardDocs(collection(db,"wazaifGroupStats","main","members",m.id,"days")),allRewardDocs(collection(db,"royalAchievementEntitlements",m.id,"items")),getDocFromServer(doc(db,"memberCounts",m.id))]);
-   const group=summary.exists()?summary.data():null;
-   result.checked++;result.groupRead+=group?.total??0;
-   const joined=p.createdAt?.toDate?.();const certs=historicalCertificates({summary:group,rows:days.map(x=>({id:x.id,...x.data()})),joined:joined?dateKey(joined):null,today,missions});
+   // Credits already recorded are ignored; unresolved differences are not guessed.
+   for(const x of candidates.get(m.id)??[]){if(x.gender!==(p.gender??"male"))continue;const n=await restoreManualCredit(m.id,x.gender,x.day);if(n===null)result.ambiguous++;else result.restored+=n;}
+   const [evidence,existing,durood]=await Promise.all([groupEvidence(m.id),allRewardDocs(collection(db,"royalAchievementEntitlements",m.id,"items")),getDocFromServer(doc(db,"memberCounts",m.id))]);
+   const group=evidence.summary;
+   result.checked++;result.groupRead+=group.total;
+   const joined=p.createdAt?.toDate?.();const certs=historicalCertificates({...evidence,joined:joined?dateKey(joined):null,today,missions});
    result.eligible+=certs.length;const known=new Set(existing.map(x=>x.id));
    // Each write uses the existing owner role; small batches respect the rules access limit.
    const additions=certs.filter(x=>!known.has(x.id));
    result.members.push({name:p.name??p.username??p.serial??"Member",serial:p.serial??"",durood:durood.exists()?durood.data().total??0:0,group:group?.total??0,eligible:certs.length+MILESTONES.filter((x,i)=>x.target<=(group?.total??0)&&(settings.exists()?settings.data().rewards?.[50+i]??0:0)>0).length});
-   for(let i=0;i<additions.length;i+=8){const batch=writeBatch(db);const items=additions.slice(i,i+8);for(const {id,...d} of items)batch.set(historyRef(m.id,id),d);await batch.commit();result.created+=items.length;}
+   for(let i=0;i<additions.length;i+=4){const batch=writeBatch(db);const items=additions.slice(i,i+4);for(const {id,...d} of items)batch.set(historyRef(m.id,id),d);await batch.commit();result.created+=items.length;}
   }catch(e){result.issues++;}
  }
  return result;
 }
 export async function readHistoricalAchievements(uid){
  ref(uid);
- const [items,receipts,summary,days]=await Promise.all([allRewardDocs(collection(db,"royalAchievementEntitlements",uid,"items")),allRewardDocs(collection(db,"royalAchievementClaims",uid,"items")),getDocFromServer(doc(db,"wazaifGroupStats","main","members",uid)),allRewardDocs(collection(db,"wazaifGroupStats","main","members",uid,"days"))]);
- const d=summary.exists()?summary.data():{},total=d.total??0;
- if(!Number.isSafeInteger(total)||total<0)throw Error("Invalid group total");
- const dated=new Map(days.map(x=>[x.id,x.data().count]));if(d.day&&!dated.has(d.day))dated.set(d.day,d.today);
+ const [items,receipts,evidence]=await Promise.all([allRewardDocs(collection(db,"royalAchievementEntitlements",uid,"items")),allRewardDocs(collection(db,"royalAchievementClaims",uid,"items")),groupEvidence(uid)]);
+ const total=evidence.summary.total,dated=new Map(evidence.rows.map(x=>[x.id,x.count]));
  const periods={Daily:{},Weekly:{},Monthly:{},Annual:{}};
  for(const [day,count] of dated){if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isSafeInteger(count)||count<0)continue;const date=new Date(day+"T00:00:00Z");if(!Number.isFinite(date.getTime()))continue;date.setUTCDate(date.getUTCDate()-(date.getUTCDay()+6)%7);for(const [kind,key] of [["Daily",day],["Weekly",date.toISOString().slice(0,10)],["Monthly",day.slice(0,7)],["Annual",day.slice(0,4)]])periods[kind][key]=(periods[kind][key]??0)+count;}
  if([...dated.values()].filter(Number.isSafeInteger).reduce((a,b)=>a+b,0)>total)for(const k of Object.keys(periods))periods[k]={};
@@ -273,7 +314,7 @@ export async function reverseLegacyFirstReward(uid){
 }
 export async function claimNext(uid){const r=ref(uid),count=doc(db,"wazaifGroupStats","main","members",uid);
 await initializeWallet(uid);
-return runTransaction(db,async tx=>{const [s,c,config]=await Promise.all([tx.get(r),tx.get(count),tx.get(achievementRef())]);if(!s.exists())throw Error("Initialize wallet first");const d=verified(s.data()),rewards=verifiedRewards(config),i=nextConfiguredMilestone(rewards,d.claimed),m=MILESTONES[i],reward=rewards[50+i];if(!m||!reward||!c.exists()||!Number.isSafeInteger(c.data().total)||c.data().total<m.target)throw Error("Milestone not reached or reward not configured");const next=verified({...d,wd:d.wd+reward,claimed:i+1,achievementConfigured:true});tx.set(r,next);return next;});}
+return runTransaction(db,async tx=>{const [s,c,config,credit]=await Promise.all([tx.get(r),tx.get(count),tx.get(achievementRef()),tx.get(manualCreditRef(uid))]);if(!s.exists())throw Error("Initialize wallet first");const d=verified(s.data()),rewards=verifiedRewards(config),i=nextConfiguredMilestone(rewards,d.claimed),m=MILESTONES[i],reward=rewards[50+i];if(!m||!reward||groupTotal(c,credit)<m.target)throw Error("Milestone not reached or reward not configured");const next=verified({...d,wd:d.wd+reward,claimed:i+1,achievementConfigured:true});tx.set(r,next);return next;});}
 
 
 function itemFor(id){const item=SHOP.find(x=>String(x.id)===String(id));if(!item)throw Error("Unknown item");return item;}

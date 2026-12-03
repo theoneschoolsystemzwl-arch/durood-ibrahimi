@@ -31,3 +31,22 @@ export function historicalCertificates({summary,rows,joined,today,missions}){
  for(const m of missions){for(const [period,count] of by[m.category])if(count>=m.target)out.push({id:"mission:"+m.id+":"+period,rowId:String(m.id),category:m.category,period,count,target:m.target,amount:m.reward});}
  return out;
 }
+
+// Historical manual counts are credited separately from the original Durood/RS
+// ledger. The dated credit can be created only once, even on repeated audits.
+export const LEGACY_MANUAL_CUTOFF="2026-12-03";
+export function missingManualGroupCount(reader,group){
+ const taps=reader?.total??0,manual=reader?.manualTotal??0;
+ if(![taps,manual,group].every(valid)||group<taps||group>taps+manual)return null;
+ return taps+manual-group;
+}
+export function effectiveGroupHistory(summary,rows,credits,creditTotal){
+ const total=summary?.total??0;if(!valid(total)||!valid(creditTotal))throw Error("Invalid group evidence");
+ const days=new Map(rows.map(r=>[r.date??r.id,r.count]));
+ if(summary?.day&&!days.has(summary.day))days.set(summary.day,summary.today);
+ if([...days.values()].some(n=>!valid(n))||[...days.values()].reduce((a,b)=>a+b,0)>total)throw Error("Invalid dated group evidence");
+ if(credits.some(r=>!valid(r.count)||!validDay(r.id))||credits.reduce((a,r)=>a+r.count,0)!==creditTotal)throw Error("Invalid manual credit evidence");
+ for(const r of credits)days.set(r.id,(days.get(r.id)??0)+r.count);
+ if(!valid(total+creditTotal))throw Error("Invalid combined total");
+ return {summary:{total:total+creditTotal},rows:[...days].map(([id,count])=>({id,count}))};
+}

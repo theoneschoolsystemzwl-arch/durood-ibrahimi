@@ -389,19 +389,68 @@ service cloud.firestore {
       return d.amount is int && d.amount>0 && d.amount<=1000000000 &&
         d.count is int && d.target is int && d.target>0 && d.count>=d.target ? d.amount : 0;
     }
+    function manualCreditPath(uid) {
+      return /databases/$(database)/documents/royalManualGroupCredits/$(uid);
+    }
+    function manualCreditDayPath(uid,day) {
+      return /databases/$(database)/documents/royalManualGroupCredits/$(uid)/days/$(day);
+    }
+    function manualCreditTotal(uid) {
+      return exists(manualCreditPath(uid))?get(manualCreditPath(uid)).data.total:0;
+    }
+    function royalAchievementCount(uid) {
+      return royalGroupCount(uid)+manualCreditTotal(uid);
+    }
+    function verifiedManualGap(uid,day,amount) {
+      let gender=genderOf(get(memberPath(uid)).data);
+      let reader=/databases/$(database)/documents/genderStats/$(gender)/days/$(day)/readers/$(uid);
+      let groupDay=/databases/$(database)/documents/wazaifGroupStats/main/members/$(uid)/days/$(day);
+      let settings=get(wzSettingsPath()).data;
+      let r=get(reader).data;
+      let count=exists(groupDay)?get(groupDay).data.count:wzLegacyDayCount(uid,day);
+      return wzDate(day) && day<= '2026-12-03' && day>=settings.startDate &&
+        settings.countAsDurood==true && r.get('lastManual',null) is timestamp &&
+        r.lastManual>=settings.get('createdAt',r.lastManual) &&
+        r.total is int && r.total>=0 && r.manualTotal is int && r.manualTotal>0 &&
+        count is int && count>=r.total && amount==r.total+r.manualTotal-count && amount>0;
+    }
+    match /royalManualGroupCredits/{uid} {
+      allow get: if royalVisible(uid);
+      allow list, delete: if false;
+      function validCreditSummary(previous) {
+        let d=request.resource.data;
+        let day=manualCreditDayPath(uid,d.lastDay);
+        return owner() && d.keys().hasOnly(['total','lastDay','lastAmount','at']) &&
+          d.total is int && d.lastAmount is int && d.lastAmount>0 && d.total==previous+d.lastAmount &&
+          d.at==request.time && !exists(day) && getAfter(day).data.count==d.lastAmount &&
+          getAfter(day).data.at==request.time;
+      }
+      allow create: if validCreditSummary(0);
+      allow update: if validCreditSummary(resource.data.total);
+      match /days/{day} {
+        allow get, list: if owner() || (self(uid) && currentMember());
+        allow create: if owner() && request.resource.data.keys().hasOnly(['count','at']) &&
+          request.resource.data.count is int && request.resource.data.at==request.time &&
+          verifiedManualGap(uid,day,request.resource.data.count) &&
+          getAfter(manualCreditPath(uid)).data.lastDay==day &&
+          getAfter(manualCreditPath(uid)).data.lastAmount==request.resource.data.count &&
+          getAfter(manualCreditPath(uid)).data.at==request.time;
+        allow update, delete: if false;
+      }
+    }
     match /royalAchievementEntitlements/{uid}/items/{id} {
       allow get: if owner() || (self(uid) && currentMember());
       allow list: if (owner() || (self(uid) && currentMember())) && request.query.limit!=null && request.query.limit<=200;
       // The existing authorized owner can match historical group records, but
       // cannot edit/delete earned certificates or directly credit other wallets.
       function validCertifiedHistory(d) {
-        return historyKey(id) && exists(memberPath(uid)) && exists(wzMemberPath(uid)) &&
+        return historyKey(id) && exists(memberPath(uid)) && (exists(wzMemberPath(uid)) || exists(manualCreditPath(uid))) &&
           d.keys().hasOnly(['rowId','category','period','count','target','amount']) &&
           d.rowId is string && d.period is string && id=='mission:'+d.rowId+':'+d.period &&
           !(d.rowId in ['51','52','53','54','55','56','101','102']) &&
           d.category in ['Daily','Weekly','Monthly','Annual','Lifetime','Group'] &&
           d.target is int && d.target>0 && d.count is int && d.count>=d.target &&
-          d.count<=get(wzMemberPath(uid)).data.total &&
+          d.count<=royalAchievementCount(uid) &&
           d.amount is int && d.amount>0 && d.amount<=1000000000;
       }
       allow create: if owner() && validCertifiedHistory(request.resource.data);
@@ -471,7 +520,7 @@ service cloud.firestore {
           (from>0 || i<=0 || rewards[50]==0) && (from>1 || i<=1 || rewards[51]==0) &&
           (from>2 || i<=2 || rewards[52]==0) && (from>3 || i<=3 || rewards[53]==0) &&
           (from>4 || i<=4 || rewards[54]==0) &&
-          exists(wzMemberPath(uid)) && get(wzMemberPath(uid)).data.total>=thresholds[i];
+          royalAchievementCount(uid)>=thresholds[i];
       }
       function reverseLegacyReward(a,b) {
         return owner() && self(uid) && a.get('claimed',0)==1 && a.wd>=100 &&

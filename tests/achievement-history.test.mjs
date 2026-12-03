@@ -21,3 +21,15 @@ assert.deepEqual(historicalCertificates(options),certs);
 assert.equal(historicalCertificates({...options,joined:"2026-12-01"}).filter(x=>x.category==="Daily").length,1);
 assert.throws(()=>historicalCertificates({...options,summary:{total:1}}),/exceed/);
 console.log("2400 historical readings: daily, weekly, monthly, annual, stable certificate IDs and no double count passed");
+
+const {missingManualGroupCount,effectiveGroupHistory}=await import("../public/royal-history.js");
+assert.equal(missingManualGroupCount({total:100,manualTotal:200},100),200);
+assert.equal(missingManualGroupCount({total:100,manualTotal:200},300),0);
+assert.equal(missingManualGroupCount({total:100,manualTotal:200},99),null);
+assert.equal(missingManualGroupCount({total:0,manualTotal:200},0),200);
+assert.equal(missingManualGroupCount({total:100,manualTotal:200},301),null);
+const evidence=effectiveGroupHistory({total:100,day:"2026-12-02",today:100},[],[{id:"2026-12-02",count:200}],200);
+assert.deepEqual(evidence,{summary:{total:300},rows:[{id:"2026-12-02",count:300}]});
+assert.equal(historicalCertificates({...evidence,missions,joined:"2026-11-01",today:"2026-12-03"}).find(x=>x.category==="Daily").count,300);
+assert.throws(()=>effectiveGroupHistory({total:100},[],[{id:"2026-12-02",count:200}],400),/credit evidence/);
+console.log("Manual historical gap, already-covered counts, and separate achievement credit validated");

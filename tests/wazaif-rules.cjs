@@ -232,6 +232,30 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
    tx.update(m,{total:ms.data().total+1,today:ms.data().today+1,lastAmount:1,updatedAt:serverTimestamp()});
    tx.update(y,{total:ys.data().total+1,lastAmount:1,updatedAt:serverTimestamp()});
   }));
+  // Historical offline addition: exactly the missing manual amount can be
+  // restored once by the owner without rewriting original counter or wallet.
+  const oldDay="2026-11-25";
+  await env.withSecurityRulesDisabled(async ctx=>{
+   const admin=ctx.firestore();
+   await updateDoc(doc(admin,"wazaifSettings","group"),{countAsDurood:true,startDate:"2026-11-01",createdAt:new Date("2026-11-01T00:00:00Z")});
+   await setDoc(doc(admin,"genderStats","male","days",oldDay,"readers",memberUid),{name:"Member A",total:0,manualTotal:200,lastManual:new Date("2026-11-25T09:00:00Z")});
+  });
+  const restore=(db,amount)=>runTransaction(db,async tx=>{
+   const root=doc(db,"royalManualGroupCredits",memberUid),dayRef=doc(root,"days",oldDay);
+   const prev=await tx.get(root);
+   tx.set(root,{total:(prev.data()?.total??0)+amount,lastDay:oldDay,lastAmount:amount,at:serverTimestamp()});
+   tx.set(dayRef,{count:amount,at:serverTimestamp()});
+  });
+  await assertFails(restore(member,200));
+  await assertFails(restore(owner,201));
+  await assertSucceeds(restore(owner,200));
+  await assertFails(restore(owner,200));
+  await assertSucceeds(getDoc(doc(member,"royalManualGroupCredits",memberUid)));
+  await assertFails(getDoc(doc(other,"royalManualGroupCredits",memberUid)));
+  if((await getDoc(personStats(member))).data().total!==106)throw Error("Historical achievement repair changed source group ledger");
+  const rewardCert=doc(owner,"royalAchievementEntitlements",memberUid,"items","mission:row-manual:all");
+  await assertSucceeds(setDoc(rewardCert,{rowId:"row-manual",category:"Group",period:"all",count:306,target:300,amount:10}));
+  await assertFails(setDoc(doc(owner,"royalAchievementEntitlements",memberUid,"items","mission:row-invented:all"),{rowId:"row-invented",category:"Group",period:"all",count:307,target:300,amount:10}));
   // Qaza dates and paid records: signed-in owner and members may write ONLY
   // their own private document. No member, including Owner, reads someone
   // else's date; this is separate from gender grouping and shared Wazaif.
