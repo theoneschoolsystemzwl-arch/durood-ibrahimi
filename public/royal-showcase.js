@@ -234,7 +234,7 @@ async function showMissions(body,p){
  const progress=node("progress");progress.max=100;progress.value=percent??0;progress.setAttribute("aria-label",percent===null?"—":percent+"%");
  card.dataset.royalProgress=String(percent??0);if(percent===100)card.classList.add("royal-mission-complete");if(done)card.classList.add("royal-mission-collected");
  const caption=node("div",undefined,"royal-mission-caption");caption.append(node("span",title),node("small",n===null?"— / "+target.toLocaleString("en-US"):Math.min(n,target).toLocaleString("en-US")+" / "+target.toLocaleString("en-US")));
- const progressLine=node("div",undefined,"royal-progress-line");progressLine.append(progress,node("strong",percent===null?"—":percent+"%"));info.append(caption,progressLine);const prize=node("small",reward===null?"—":"💎 "+reward.toLocaleString("en-US"),"royal-mission-prize");const b=button(done?T("✓ Collected","✓ وصول شدہ"):percent===100&&!enabled?T("Awaiting verification","تصدیق باقی"):T("Collect","کلیکٹ"),async()=>{if(!enabled||b.disabled)return;b.disabled=true;try{await action?.();}finally{if(b.isConnected)b.disabled=false;}});b.disabled=!enabled;card.append(info,prize,b);return card;
+ const progressLine=node("div",undefined,"royal-progress-line");progressLine.append(progress,node("strong",percent===null?"—":percent+"%"));info.append(caption,progressLine);const prize=node("small",reward===null?"—":"💎 "+reward.toLocaleString("en-US"),"royal-mission-prize");const b=button(done?T("✓ Collected","✓ وصول شدہ"):percent===100&&!enabled?T("Awaiting verification","تصدیق باقی"):percent===100?T("✓ Collect","✓ کلیکٹ"):T("Collect","کلیکٹ"),async()=>{if(!enabled||b.disabled)return;b.disabled=true;try{await action?.();}finally{if(b.isConnected)b.disabled=false;}});b.disabled=!enabled;card.append(info,prize,b);return card;
  }
  const founder=node("section",undefined,"royal-mission royal-member-achievement");founder.dataset.royalMemberAchievement="";
  founder.append(node("h4",T("Founder · Member achievements","فاؤنڈر · ممبر اچیومنٹ")));
@@ -797,7 +797,19 @@ const css=node("style",`
 .royal-gem-inventory .royal-gem-art{width:100%;max-width:118px}
 .royal-shop-grid .royal-gem-art{width:100%;max-width:100px}.royal-shop-grid:has(.royal-gem-art) .royal-gem-art{margin:0}
 .royal-gem-rate-name .royal-gem-art{width:36px;max-width:45%;flex:none}
-.royal-progress-line{display:flex;align-items:center;gap:5px;direction:ltr}.royal-progress-line progress{flex:1;min-width:0}.royal-progress-line strong{min-width:36px;font:700 11px system-ui;text-align:right}.royal-mission-complete{border-color:#49cf81!important}.royal-mission-complete progress{accent-color:#49cf81}.royal-mission-complete .royal-progress-line strong{color:#6bf4a0}.royal-mission-complete button:not(:disabled){background:#087b36!important;color:#fff!important;border-color:#50e28d!important}.royal-mission-collected button{color:#6bf4a0!important;opacity:1!important}.royal-sale-toast{position:fixed;z-index:2147483647;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;padding:12px 16px;background:#087b36;color:white;font-weight:700;border:1px solid #6bf4a0;border-radius:10px;box-shadow:0 4px 16px #0006;text-align:center;pointer-events:none}
+.royal-progress-line{display:flex;align-items:center;gap:5px;direction:ltr}
+.royal-progress-line progress{flex:1;min-width:0;appearance:none;-webkit-appearance:none;border:0;border-radius:99px;background:#102b46;accent-color:#239bff!important;--mission-fill:#239bff;--mission-glow:none}
+:root[data-theme] body .royal-progress-line progress{accent-color:var(--mission-fill)!important}
+.royal-progress-line progress::-webkit-progress-bar{background:#102b46;border-radius:99px}
+.royal-progress-line progress::-webkit-progress-value{background:var(--mission-fill);border-radius:99px;box-shadow:var(--mission-glow)}
+.royal-progress-line progress::-moz-progress-bar{background:var(--mission-fill);border-radius:99px;box-shadow:var(--mission-glow)}
+.royal-progress-line strong{min-width:36px;font:700 11px system-ui;text-align:right;color:#72c9ff}
+.royal-mission-complete{border-color:#49cf81!important}
+.royal-mission-complete .royal-progress-line progress{--mission-fill:#39ff69;--mission-glow:0 0 4px #75ff92,0 0 10px #19ff4f;accent-color:#39ff69!important;box-shadow:0 0 7px #24ff68}
+.royal-mission-complete .royal-progress-line strong{color:#79ff98;text-shadow:0 0 6px #29fb65}
+.royal-mission-complete button:not(:disabled),.royal-mission-collected button{background:#087b36!important;color:#baffc8!important;-webkit-text-fill-color:#baffc8!important;border-color:#54ff81!important;box-shadow:0 0 7px #24ff68,inset 0 0 5px #24ff6844}
+.royal-mission-collected button{opacity:1!important}
+.royal-sale-toast{position:fixed;z-index:2147483647;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;padding:12px 16px;background:#087b36;color:white;font-weight:700;border:1px solid #6bf4a0;border-radius:10px;box-shadow:0 4px 16px #0006;text-align:center;pointer-events:none}
 .royal-wallet-rate{font:700 clamp(8px,2.45vw,11px)/1.15 system-ui,sans-serif;direction:ltr;white-space:nowrap;color:#ffe3a0}.royal-market-field{display:grid;gap:2px;text-align:start}.royal-market-field>small{font-weight:700}.royal-market-quantity-row{display:flex;gap:3px;align-items:center}.royal-market-quantity-row input{flex:1;min-width:0;width:0!important}.royal-market-quantity-row button{flex:none;min-width:0;padding:4px 6px}.royal-market-stock{color:#a7f3bd;font-weight:700;font-variant-numeric:tabular-nums}
 .royal-market-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
 .royal-market-tile{min-width:0;display:grid;gap:4px;align-content:start;text-align:center}

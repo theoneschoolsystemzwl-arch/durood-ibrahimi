@@ -171,6 +171,11 @@ async function achievementEntry(app,owner=false){
  await new Promise(resolve=>setTimeout(resolve,0));
  assert.equal(board.querySelector('[data-royal-balance="wd"]').textContent,"123");
  assert(board.querySelector(".royal-compact-mission progress"));assert.equal(board.querySelector('[data-royal-mission-category="All"]').getAttribute("aria-pressed"),"true");assert(board.querySelector(".royal-progress-line strong").textContent.endsWith("%"));
+ const missionCards=[...board.querySelectorAll(".royal-compact-mission")];
+ assert(missionCards.some(card=>Number(card.dataset.royalProgress)<100));
+ assert(missionCards.some(card=>Number(card.dataset.royalProgress)===100));
+ for(const card of missionCards){const percent=Number(card.dataset.royalProgress);assert.equal(card.querySelector("progress").value,percent);assert.equal(card.classList.contains("royal-mission-complete"),percent===100);if(percent===100&&!card.querySelector("button").disabled)assert(card.querySelector("button").textContent.includes("✓"));}
+
  const founder=board.querySelector("[data-royal-member-achievement]");assert(founder);assert(founder.textContent.includes("6,000"));
  click(app,"[data-royal-member-collect]");await new Promise(resolve=>setTimeout(resolve,0));
  assert.equal((await app.window.__testRoyal.wallet.readMemberRewardProgress(app.document.querySelector(".app-head [data-avatar-uid]").dataset.avatarUid)).claimed,6);
