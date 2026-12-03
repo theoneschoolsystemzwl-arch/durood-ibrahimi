@@ -17,13 +17,25 @@ function allowed(uid){
  return p&&(p.uid===me.uid||me.isOwner||p.gender&&p.gender===me.gender)?p:null;
 }
 const groupTotals=new Map();let groupViewer=null;
-let rsViewer=null,rsCount=null,rsSpent=null,rsStop=null;
+let rsViewer=null,rsCount=null,rsSpent=null,rsStop=null,rsRetry=null,rsGeneration=0;
 const formatRs=ticks=>ticks===null?"—":(Math.floor(Math.max(0,ticks)/10).toLocaleString("en-US")+(Math.max(0,ticks)%10?"."+(Math.max(0,ticks)%10):""));
 const rsBalance=()=>rsCount===null||rsSpent===null?null:Math.max(0,rsCount-rsSpent);
 function refreshRs(){const value=formatRs(rsBalance());for(const el of document.querySelectorAll("[data-royal-rs]"))if(el.textContent!==value)el.textContent=value;for(const b of document.querySelectorAll("[data-royal-gem-cost]"))if(!b.closest("[data-royal-busy]"))b.disabled=b.dataset.royalGemReady!=="1"||rsBalance()===null||rsBalance()<Number(b.dataset.royalGemCost)*10;}
+function connectRs(uid,generation){
+ const still=()=>rsViewer===uid&&rsGeneration===generation;
+ if(!still())return;
+ const retry=()=>{if(!still()||rsRetry!==null)return;rsRetry=setTimeout(()=>{rsRetry=null;if(!still())return;rsStop?.();rsStop=null;connectRs(uid,generation);},2500);};
+ void import("./royal-wallet.js?v=6").then(async api=>{
+  if(!still())return;
+  rsStop=api.watchWallet(uid,w=>{if(!still())return;rsSpent=w?.rsSpent??0;refreshRs();},retry);
+  const n=await api.readRecordedTotal(uid);
+  if(still()&&rsCount===null&&Number.isSafeInteger(n)&&n>=0){rsCount=n;refreshRs();}
+ }).catch(retry);
+}
 function ensureRsViewer(){
- const uid=currentUser()?.uid||null;if(rsViewer===uid){refreshRs();return;}rsStop?.();rsStop=null;rsViewer=uid;rsCount=null;rsSpent=null;refreshRs();if(!uid)return;
- void import("./royal-wallet.js?v=6").then(api=>{if(rsViewer!==uid)return;rsStop=api.watchWallet(uid,w=>{if(rsViewer!==uid)return;rsSpent=w?.rsSpent??0;refreshRs();},()=>{});return api.readRecordedTotal(uid);}).then(n=>{if(rsViewer===uid&&rsCount===null&&Number.isSafeInteger(n)&&n>=0){rsCount=n;refreshRs();}}).catch(()=>{});
+ const uid=currentUser()?.uid||null;if(rsViewer===uid){refreshRs();return;}
+ if(rsRetry!==null){clearTimeout(rsRetry);rsRetry=null;}
+ rsStop?.();rsStop=null;rsViewer=uid;rsCount=null;rsSpent=null;const generation=++rsGeneration;refreshRs();if(uid)connectRs(uid,generation);
 }
 window.duroodRoyalSavedGroup=(uid,n)=>{ensureRsViewer();if(rsViewer===uid&&Number.isSafeInteger(n)&&n>=0){rsCount=n;refreshRs();}};
 function validCount(n){return Number.isSafeInteger(n)&&n>=0?n:null;}
@@ -322,7 +334,7 @@ const css=node("style",`
 .royal-shop-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.royal-shop-grid .royal-tile{padding:5px 2px;min-width:0;gap:3px;border-color:#a48a4c;background:linear-gradient(145deg,#21543b,#0c3024)}.royal-shop-grid .royal-icon{font-size:clamp(22px,7vw,42px)}.royal-shop-grid strong{font-size:10px;overflow-wrap:anywhere;line-height:1.2}.royal-shop-grid small{font-size:10px;color:#f5d781}.royal-shop-grid button{font-size:10px;padding:4px 2px;width:100%;overflow-wrap:anywhere}
 .royal-compact-mission{grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center;padding:6px 7px}.royal-mission-info{min-width:0;display:grid;gap:3px}.royal-mission-caption{display:flex;justify-content:space-between;align-items:baseline;gap:3px;font-size:11px}.royal-mission-caption small{font-size:10px;white-space:nowrap;direction:ltr}.royal-compact-mission progress{height:6px}.royal-mission-prize{white-space:nowrap;color:#d4efff;font-size:10px;direction:ltr}.royal-compact-mission button{font-size:10px;padding:5px 5px;white-space:nowrap}.royal-dashboard .royal-body h3,.royal-dashboard .royal-body h4{margin:3px 0;font-size:14px}.royal-dashboard .royal-body{padding-top:9px}
 
-.royal-rs-unit{color:#a6ffd1}.royal-art{display:block;width:min(100%,76px);height:auto;aspect-ratio:1;filter:drop-shadow(0 2px 4px #0006)}.royal-shop-grid .royal-art{width:100%;max-width:84px}.royal-price-panel{display:grid;gap:7px;padding:10px;border:1px solid #bda15c;border-radius:10px;background:#14382a}.royal-rs-label{display:inline-flex;align-items:center;gap:5px;margin-top:4px;color:#ffe4a0;font-size:13px;font-weight:800}.royal-rs-label bdi{color:#b7ffd6;font-size:15px}
+.royal-rs-unit{color:#a6ffd1}.royal-art{display:block;width:min(100%,76px);height:auto;aspect-ratio:1;filter:drop-shadow(0 2px 4px #0006)}.royal-shop-grid .royal-art{width:100%;max-width:84px}.royal-price-panel{display:grid;gap:7px;padding:10px;border:1px solid #bda15c;border-radius:10px;background:#14382a}.royal-rs-label{display:flex;width:fit-content;max-width:100%;align-items:center;gap:5px;margin:5px 0;padding:4px 9px;border:1px solid #c9a95e;border-radius:10px;background:#123f32;color:#ffe4a0;font-size:clamp(12px,3.4vw,15px);font-weight:800;line-height:1.35;font-variant-numeric:tabular-nums;flex-wrap:wrap}.royal-rs-label bdi{color:#b7ffd6;font-size:1.13em}
 
 `);
 document.head.append(css);
