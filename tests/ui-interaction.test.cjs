@@ -5,7 +5,13 @@ const fs=require("node:fs");
 const {JSDOM,VirtualConsole}=require("jsdom");
 // jsdom does not fetch external scripts by default. Inline only the local
 // UI helpers that the browser loads before the classic script; never use network.
-const html=fs.readFileSync("public/classic-app.html","utf8").replace(/<script src="\.\/(hijri-session|ui-locale|static-locale|app-theme|royal-showcase)\.js\?[^"]*"><\/script>/g,(_,name)=>"<script>"+fs.readFileSync("public/"+name+".js","utf8").replace(/<\/script/gi,"<\\/script")+"</script>");
+const catalogText=fs.readFileSync("public/royal-catalog.js","utf8");
+const catalog={MISSIONS:JSON.parse(catalogText.match(/export const MISSIONS=([\s\S]*?);\s*export const SHOP=/)[1]),SHOP:JSON.parse(catalogText.match(/export const SHOP=([\s\S]*?);\s*export const LEVELS_PER_MISSION/)[1])};
+const html=fs.readFileSync("public/classic-app.html","utf8").replace(/<script src="\.\/(hijri-session|ui-locale|static-locale|app-theme|royal-showcase)\.js\?[^"]*"><\/script>/g,(_,name)=>{
+ let code=fs.readFileSync("public/"+name+".js","utf8");
+ if(name==="royal-showcase")code=code.replace(/import\("\.\/royal-(catalog|wallet)\.js\?[^"]+"\)/g,(_,kind)=>"Promise.resolve(window.__testRoyal."+kind+")");
+ return "<script>"+code.replace(/<\/script/gi,"<\\/script")+"</script>";
+});
 
 function build(storage={}){
  const errors=[],virtualConsole=new VirtualConsole();
@@ -17,6 +23,7 @@ function build(storage={}){
      window.scrollTo=()=>{};
      window.alert=()=>{};
      window.structuredClone=global.structuredClone;
+     window.__testRoyal={catalog,wallet:{readWallet:async()=>({wd:123,gs:2,rr:1,claimed:0}),readRecordedTotal:async()=>100,readEquipped:async()=>null,readCollection:async()=>[]}};
      window.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
      window.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');};
      for(const [key,value] of Object.entries(storage))window.localStorage.setItem(key,value);
@@ -37,22 +44,33 @@ function click(app,selector){
  el.dispatchEvent(new app.window.MouseEvent("click",{bubbles:true,cancelable:true}));
  return el;
 }
-function achievementEntry(app){
+async function achievementEntry(app,owner=false){
  nav(app,"overview");
- assert.equal(app.document.querySelectorAll("[data-royal-entry]").length,0,"Achievement button must not appear on the dashboard");
+ assert.equal(app.document.querySelectorAll("[data-royal-entry]").length,0);
  nav(app,"settings");
- assert(app.document.querySelector("#profile-form"),"Profile settings did not open");
- assert.equal(app.document.querySelectorAll("#main-content [data-royal-entry]").length,1,"Expected a single achievement tab inside profile settings");
- assert.equal(app.document.querySelectorAll(".profile-card [data-royal-entry]").length,0,"Achievement button must not appear in the main header");
+ assert(app.document.querySelector("#profile-form"));
+ assert.equal(app.document.querySelectorAll("#main-content [data-royal-entry]").length,1);
+ const profile=app.document.querySelector(".app-head .profile-card");
  click(app,"#main-content [data-royal-entry]");
- const dialog=app.document.querySelector("dialog.royal-showcase[open]");
- assert(dialog,"Profile achievement tab did not open");
- const active=dialog.querySelector('.royal-nav button[aria-pressed="true"]');
- assert(active && /Achievements|کامیابیاں/.test(active.textContent),"Achievement tab did not open the achievements view");
+ const board=app.document.querySelector(".royal-dashboard");
+ assert(board,"Achievement dashboard did not open");
+ assert.equal(app.document.querySelector(".app-head .profile-card"),profile,"Original profile header must stay in place");
+ assert.equal(app.window.getComputedStyle(app.document.querySelector("#main-content")).display,"none");
+ assert.equal(app.window.getComputedStyle(app.document.querySelector(".bottom-nav")).display,"none");
+ assert(board.querySelector('.royal-dock [data-royal-tab="records"][aria-pressed="true"]'));
+ assert.equal(!!board.querySelector('[data-royal-tab="settings"]'),owner);
+ await new Promise(resolve=>setTimeout(resolve,0));
+ assert.equal(board.querySelector('[data-royal-balance="wd"]').textContent,"123");
+ assert(board.querySelector(".royal-compact-mission progress"));
+ click(app,'.royal-dock [data-royal-tab="shop"]');
+ await new Promise(resolve=>setTimeout(resolve,0));
+ assert.equal(board.querySelectorAll(".royal-shop-grid .royal-tile").length,100);
+ assert.equal(app.window.getComputedStyle(board.querySelector(".royal-shop-grid")).gridTemplateColumns,"repeat(4,minmax(0,1fr))");
  click(app,".royal-close");
- assert(!app.document.querySelector("dialog.royal-showcase"));
+ assert(!app.document.querySelector(".royal-dashboard"));
+ assert.notEqual(app.window.getComputedStyle(app.document.querySelector("#main-content")).display,"none");
  nav(app,"overview");
- assert(!app.document.querySelector("[data-royal-entry]"),"Achievement button must disappear when leaving Profile settings");
+ assert(!app.document.querySelector("[data-royal-entry]"));
 }
 function submit(app,selector){
  const form=app.document.querySelector(selector);
@@ -68,7 +86,7 @@ function nav(app,section){
  const app=build();
  try {
    enter(app);
-   achievementEntry(app);
+   await achievementEntry(app,true);
    for(const tab of ["overview","tasbih","namaz","tree","settings","ranking","messages","directory","groups"]){
      nav(app,tab);
    }
@@ -112,12 +130,12 @@ function nav(app,section){
 
    // Same browser, different member: no Owner date should leak.
    enter(app,"test-member",2,"member");
-   achievementEntry(app);
+   await achievementEntry(app);
    nav(app,"namaz");
    click(app,'button[data-action="prayer-view"][data-value="qaza"]');
    assert.notEqual(app.document.querySelector("#qaza-start").value,"2010-05-15");
    enter(app,"test-female",3,"member","female");
-   achievementEntry(app);
+   await achievementEntry(app);
    await new Promise(resolve=>setTimeout(resolve,0));
    assert.equal(app.errors.length,0,app.errors.map(String).join("\n"));
    // Re-create the app from the original locally saved browser state.
