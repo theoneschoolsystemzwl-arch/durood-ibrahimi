@@ -316,7 +316,7 @@ service cloud.firestore {
           (request.resource.data.get('shopAt',null)!=resource.data.get('shopAt',null)?shop(resource.data,request.resource.data):
           (request.resource.data.get('gemAt',null)!=resource.data.get('gemAt',null)?buyGemV2(resource.data,request.resource.data):
           (request.resource.data.get('rsSpent',0)!=resource.data.get('rsSpent',0)?buyGem(resource.data,request.resource.data):
-          (exchange(resource.data,request.resource.data) || claim(resource.data,request.resource.data))))));
+          (exchange(resource.data,request.resource.data) || claim(resource.data,request.resource.data)))))));
       allow list, delete: if false;
     }
     match /globalClock/{uid} {
