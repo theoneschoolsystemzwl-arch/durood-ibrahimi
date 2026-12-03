@@ -9,7 +9,7 @@ import {
   claimDeviceSession, watchDeviceSession, signOut, onAuthStateChanged
 } from "./member-auth.js?release=latest-device-v1";
 import "./profile-contacts.js";
-import {generatedUsername,readingsSpark} from "./spark-data.js?release=royal-group-wazifa-rates-20261203-v11";
+import {generatedUsername,readingsSpark} from "./spark-data.js?release=royal-group-wazifa-rates-20261203-v12";
 import {sendPasswordResetEmail,signOut as firebaseSignOut} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {doc,getDoc,getDocs,collection,query,where,limit,startAfter,getDocsFromServer} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
@@ -412,7 +412,7 @@ function showOriginalDashboardIfReady(){
   // Give the iframe its full viewport layout before hydration, but keep it
   // visually invisible and non-interactive until it signals readiness.
   frame.hidden=false;
-  frame.src="./classic-app.html?release=royal-tax-free-market-20261203-v22";
+  frame.src="./classic-app.html?release=royal-gift-group-manual-20261203-v36";
 }
 // A ready message can arrive while Firebase briefly reports null during its
 // initial shared-storage handoff. Remember it; reveal only on verified auth.
@@ -619,7 +619,7 @@ async function addRecitations(amount,tasbih=false){
   updateBusy(true);
   message("#reading-message","");
   try{
-    await readingsSpark(amount,undefined,tasbih);
+    await readingsSpark(amount,undefined,tasbih,true);
     await refreshCounts();
     message("#reading-message",number.format(amount)+" درود شمار میں شامل ہو گئے۔",true);
   }catch(err){message("#reading-message",errorText(err));}

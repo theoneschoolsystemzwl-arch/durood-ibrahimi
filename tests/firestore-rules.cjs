@@ -519,13 +519,40 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,deleteDo
     batch.delete(doc(db,"royalSettings","generation"));
     await batch.commit();
   });
-  const gift=(db,from,to,mode,amount,delta,tag)=>{const id="giftTest"+tag.padStart(12,"0"),batch=writeBatch(db);const p={giftId:id,giftAt:serverTimestamp()};batch.set(doc(db,"royalGifts",id),{from,to,mode,unit:"wd",amount,at:serverTimestamp()});if(mode==="transfer")batch.update(doc(db,"royalWallets",from),{...p,wd:increment(-amount)});batch.update(doc(db,"royalWallets",to),{...p,wd:increment(delta)});return batch.commit();};
+  const gift=(db,from,to,mode,amount,delta,tag)=>{const id="giftTest"+tag.padStart(12,"0"),batch=writeBatch(db);const p={giftId:id,giftAt:serverTimestamp()};batch.set(doc(db,"royalGifts",id),{from,to,mode,unit:"wd",amount,at:serverTimestamp()});if(mode==="transfer")batch.update(doc(db,"royalWallets",from),{...p,wd:increment(-amount)});batch.set(doc(db,"royalWallets",to),{...p,wd:increment(delta),gs:increment(0),rr:increment(0)},{merge:true});return batch.commit();};
   await assertFails(gift(newDb,newId,ownerId,"grant",100,100,"1"));
   await assertFails(gift(newDb,newId,ownerId,"transfer",100,101,"2"));
   await assertFails(gift(newDb,newId,ownerId,"transfer",1501,1501,"3"));
   await assertSucceeds(gift(newDb,newId,ownerId,"transfer",100,100,"4"));
   await assertFails(gift(newDb,newId,ownerId,"transfer",100,100,"4"));
   await assertSucceeds(gift(ownerDb,ownerId,newId,"grant",10,10,"5"));
+  // Owner can reach both sides, ordinary members only their own side or Owner;
+  // a gift initializes a recipient's wallet without exposing its balance.
+  const giftFemale="gift-female",giftFemale2="gift-female2",giftMale="gift-male";
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const db=ctx.firestore();
+    for(const [uid,gender] of [[giftFemale,"female"],[giftFemale2,"female"],[giftMale,"male"]]){
+      await setDoc(doc(db,"members",uid),{uid,role:"member",gender,disabled:false});
+      await setDoc(doc(db,"activeLogins",uid),{authTime:1700000000});
+    }
+  });
+  const gf=env.authenticatedContext(giftFemale,{auth_time:1700000000}).firestore();
+  await assertSucceeds(gift(ownerDb,ownerId,giftFemale,"grant",10,10,"7"));
+  await assertSucceeds(gift(gf,giftFemale,ownerId,"transfer",2,2,"8"));
+  await assertSucceeds(gift(gf,giftFemale,giftFemale2,"transfer",2,2,"9"));
+  await assertFails(gift(gf,giftFemale,newId,"transfer",1,1,"10"));
+  await assertFails(gift(newDb,newId,giftFemale,"transfer",1,1,"11"));
+  await assertSucceeds(gift(newDb,newId,giftMale,"transfer",1,1,"12"));
+  await assertSucceeds(gift(ownerDb,ownerId,giftFemale,"transfer",1,1,"13"));
+  await assertFails(setDoc(doc(ownerDb,"royalSettings","gifts"),{ownerEnabled:true,memberEnabled:true,crossGender:true}));
+  await assertFails(getDoc(doc(gf,"royalWallets",ownerId)));
+  await assertFails(setDoc(doc(gf,"royalWallets","fake-wallet"),{wd:999,gs:0,rr:0}));
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const db=ctx.firestore();
+    for(const uid of [giftFemale,giftFemale2,giftMale]){
+      await deleteDoc(doc(db,"members",uid));await deleteDoc(doc(db,"activeLogins",uid));await deleteDoc(doc(db,"royalWallets",uid));
+    }
+  });
   await assertSucceeds(setDoc(doc(ownerDb,"royalSettings","gifts"),{ownerEnabled:true,memberEnabled:false,crossGender:false}));
   await assertFails(gift(newDb,newId,ownerId,"transfer",100,100,"6"));
   await assertFails(setDoc(doc(newDb,"royalSettings","gifts"),{ownerEnabled:true,memberEnabled:true,crossGender:true}));

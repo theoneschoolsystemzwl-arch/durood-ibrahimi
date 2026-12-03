@@ -190,7 +190,7 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
   // A group Durood tap also writes its existing Durood personal/global/
   // gender/day/reader records within the SAME transaction. If this fails,
   // a production tap must not silently lose either group or global counting.
-  console.log("W1_RULE_TEST_STEP_18");await assertSucceeds(runTransaction(member,async tx=>{
+  console.log("W1_RULE_TEST_STEP_18");for(const manual of [false,true])await assertSucceeds(runTransaction(member,async tx=>{
    const person=doc(member,"memberCounts",memberUid);
    const world=doc(member,"publicStats","global");
    const side=doc(member,"genderStats","male");
@@ -200,7 +200,7 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
    const [p,sg,gs,ms,ys]=await Promise.all([
      tx.get(person),tx.get(side),tx.get(groupRef),tx.get(one),tx.get(annual)
    ]);
-   const amount=1;
+   const amount=manual?100:1;
    tx.set(person,{memberUid,gender:"male",total:Number(p.data()?.total||0)+amount,
      lastEntryAmount:amount,updatedAt:serverTimestamp()});
    tx.set(world,{totalRecitations:increment(amount),lastEntryUid:memberUid,
@@ -208,8 +208,7 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
    tx.set(side,{gender:"male",totalRecitations:Number(sg.data()?.totalRecitations||0)+amount,
      lastEntryUid:memberUid,lastEntryAmount:amount,lastEntryDay:day,updatedAt:serverTimestamp()});
    tx.set(dayRef,{day,total:increment(amount),updatedAt:serverTimestamp()},{merge:true});
-   tx.set(readerRef,{name:"Member A",total:increment(amount),lastTap:serverTimestamp(),
-     seen:serverTimestamp()},{merge:true});
+   tx.set(readerRef,manual?{name:"Member A",total:increment(0),manualTotal:increment(amount),lastManual:serverTimestamp(),seen:serverTimestamp()}:{name:"Member A",total:increment(amount),lastTap:serverTimestamp(),seen:serverTimestamp()},{merge:true});
    tx.set(groupRef,{total:gs.data().total+amount,day,year,today:gs.data().today+amount,
      lastUid:memberUid,lastAmount:amount,updatedAt:serverTimestamp()});
    tx.set(one,{uid:memberUid,total:ms.data().total+amount,day,today:ms.data().today+amount,
@@ -217,10 +216,11 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
    tx.set(annual,{year,total:ys.data().total+amount,lastUid:memberUid,
      lastAmount:amount,updatedAt:serverTimestamp()});
   }));
-  if((await getDoc(doc(member,"memberCounts",memberUid))).data().total!==1)
+  if((await getDoc(doc(member,"memberCounts",memberUid))).data().total!==101)
     throw Error("Atomic Durood personal total missing");
-  if((await getDoc(groupStats(owner))).data().total!==6)throw Error("Group total must equal member increments");
-  if((await getDoc(groupStats(other))).data().today!==6)throw Error("Group daily total not visible to female member");
+  if((await getDoc(groupStats(owner))).data().total!==106)throw Error("Group total must equal member increments");
+  if((await getDoc(groupStats(other))).data().today!==106)throw Error("Group daily total not visible to female member");
+  if((await getDoc(personStats(member))).data().total!==106)throw Error("Manual group count missing from achievement total");
   console.log("W1_RULE_TEST_STEP_19");await assertSucceeds(getDoc(yearStats(other)));
   await assertFails(getDoc(personStats(other)));
   await assertFails(updateDoc(groupStats(member),{total:100,updatedAt:serverTimestamp()}));

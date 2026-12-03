@@ -232,7 +232,7 @@ service cloud.firestore {
     function royalGiftEnabled(g) {
       let s=exists(royalGiftSettingsPath())?get(royalGiftSettingsPath()).data:{};
       return g.mode=='grant' ? owner() && s.get('ownerEnabled',true) :
-        s.get('memberEnabled',true) && (owner() || s.get('crossGender',false) || genderOf(get(memberPath(g.to)).data)==myGender());
+        s.get('memberEnabled',true) && (owner() || get(memberPath(g.to)).data.role=='owner' || genderOf(get(memberPath(g.to)).data)==myGender());
     }
     function royalExchangeSettingPath() {return /databases/$(database)/documents/royalSettings/exchangeRates;}
     match /royalSettings/exchangeRates {
@@ -283,7 +283,7 @@ service cloud.firestore {
       allow get: if currentMember();
       allow create, update: if owner() && request.resource.data.keys().hasAll(['ownerEnabled','memberEnabled','crossGender']) &&
         request.resource.data.keys().hasOnly(['ownerEnabled','memberEnabled','crossGender']) &&
-        request.resource.data.ownerEnabled is bool && request.resource.data.memberEnabled is bool && request.resource.data.crossGender is bool;
+        request.resource.data.ownerEnabled is bool && request.resource.data.memberEnabled is bool && request.resource.data.crossGender == false;
       allow list, delete: if false;
     }
     match /royalGifts/{id} {
@@ -550,9 +550,19 @@ service cloud.firestore {
           b.rsBonusMilli==a.get('rsBonusMilli',0)+int(numerator / 100);
       }
       allow get: if self(uid) && currentMember();
-      allow create: if self(uid) && currentMember() && validWallet(request.resource.data) &&
-        request.resource.data.wd == 0 && request.resource.data.gs == 0 && request.resource.data.rr == 0 &&
-        request.resource.data.get('claimed',0) == 0 && request.resource.data.keys().hasOnly(['wd','gs','rr','claimed']);
+      function firstGift(b) {
+        let id=b.get('giftId','');
+        let g=getAfter(royalGiftPath(id)).data;
+        return id is string && id.matches('^[A-Za-z0-9]{20}$') &&
+          !exists(royalGiftPath(id)) && g.at==request.time && g.from==request.auth.uid &&
+          g.to==uid && b.giftAt==request.time &&
+          b.keys().hasOnly(['wd','gs','rr','giftId','giftAt']) &&
+          giftDelta({'wd':0,'gs':0,'rr':0},b,g,1);
+      }
+      allow create: if currentMember() && validWallet(request.resource.data) &&
+        ((self(uid) && request.resource.data.wd == 0 && request.resource.data.gs == 0 && request.resource.data.rr == 0 &&
+          request.resource.data.get('claimed',0) == 0 && request.resource.data.keys().hasOnly(['wd','gs','rr','claimed'])) ||
+          firstGift(request.resource.data));
       function giftDelta(a,b,g,sign) {
         return b.diff(a).affectedKeys().hasOnly(['wd','gs','rr','giftId','giftAt']) &&
           b.wd==a.wd+(g.unit=='wd'?sign*g.amount:0) &&

@@ -6255,14 +6255,14 @@ document.addEventListener('keydown',event => {
 
 <script type="module">
 import "./profile-contacts.js";
-import "./wazaif.js?release=royal-group-wazifa-rates-20261203-v11";
+import "./wazaif.js?release=royal-group-wazifa-rates-20261203-v12";
 import {qazaReadSpark,qazaSaveSpark} from "./qaza-firebase.js?v=qaza-audit-1";
 import "./owner-recovery.js?v=recovery-bell-20261129-v4";
 import {auth,db} from "./firebase-client.js";
 import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=audit-safety-20261129-v1";
 import {loadMemberProfile,claimDeviceSession,watchDeviceSession,signOut,onAuthStateChanged,sessionId} from "./member-auth.js?release=latest-device-v1";
 import {globalDay,globalNow,globalDayEnd,globalWeekStart,syncGlobalClock} from "./global-clock.js";
-import {localReadingDate,readingsSpark,invitationSpark,memberActiveSpark,memberDeleteSpark,classifyLegacyMemberSpark,profileNameSpark,prayerSaveSpark,prayerMonthSpark,prayerHistorySpark,groupMessagesSpark,sendGroupMessageSpark,resetMemberSessionSpark} from "./spark-data.js?release=royal-group-wazifa-rates-20261203-v11";
+import {localReadingDate,readingsSpark,invitationSpark,memberActiveSpark,memberDeleteSpark,classifyLegacyMemberSpark,profileNameSpark,prayerSaveSpark,prayerMonthSpark,prayerHistorySpark,groupMessagesSpark,sendGroupMessageSpark,resetMemberSessionSpark} from "./spark-data.js?release=royal-group-wazifa-rates-20261203-v12";
 import {reauthenticateWithCredential,EmailAuthProvider,updatePassword,updateCurrentUser,signOut as firebaseSignOut} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {rollupSideGroup} from "./group-side-rollup.js";
 import {updateDoc,setDoc,onSnapshot,writeBatch,serverTimestamp,collection,doc,getDoc,getDocs,getDocFromServer,getDocsFromServer,runTransaction,query,where,limit,orderBy,startAfter} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
@@ -6766,7 +6766,7 @@ function observeCounters(side){
   const memberGroupRef=doc(db,"wazaifGroupStats","main","members",observedUid);
   const stopMemberGroup=onSnapshot(memberGroupRef,{includeMetadataChanges:true},snap=>{
     if(stillCurrent()&&(!snap.metadata.fromCache||snap.exists()))bridge.memberGroupCounts(observedUid,undefined,snap.exists()?snap.data():{});
-    if(stillCurrent()&&!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites)window.duroodRoyalSavedGroup?.(observedUid,snap.exists()?snap.data().total:0,snap.exists()?snap.data().rsEarnedMilli:0);
+    if(stillCurrent()&&!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites)window.duroodRoyalSavedGroup?.(observedUid,snap.exists()?snap.data().total:0,snap.exists()?(snap.data().rsEarnedMilli??snap.data().total*100):0);
   },err=>console.warn("Member group summary",err.code));
   const stopMemberDays=onSnapshot(collection(memberGroupRef,"days"),{includeMetadataChanges:true},snap=>{
     if(stillCurrent()&&!snap.metadata.fromCache)bridge.memberGroupCounts(observedUid,Object.fromEntries(snap.docs.filter(x=>Number.isSafeInteger(x.data().count)&&x.data().count>=0).map(x=>[x.id,x.data().count])));
@@ -7416,8 +7416,9 @@ ui.addEventListener("submit",event=>{
       bridge.status("manual-feedback","1 تا 10000 تعداد درج کریں۔");return;
     }
     const button=form.querySelector('button[type="submit"],button:not([type])');
+    if(button?.disabled)return;
     if(button)button.disabled=true;
-    readingsSpark(amount,day).then(()=>bridge.manual(form,d))
+    readingsSpark(amount,day,false,true).then(()=>bridge.manual(form,d))
       .catch(e=>bridge.status("manual-feedback",errorText(e),false))
       .finally(()=>{if(button?.isConnected)button.disabled=false;});
   }else if(form.id==="profile-form"){
@@ -7578,6 +7579,6 @@ ui.addEventListener("submit",event=>{
   window.addEventListener('pagehide',()=>stop());
 })();
 </script>
-<script src="./royal-showcase.js?v=20261203-v34"></script>
+<script src="./royal-showcase.js?v=20261203-v36"></script>
 </body>
 </html>

@@ -391,15 +391,49 @@ export async function buyMemberListing(uid,listing){
  }
 }
 
-export async function giftSettings(){const s=await getDocFromServer(doc(db,"royalSettings","gifts"));return {ownerEnabled:true,memberEnabled:true,crossGender:false,...(s.exists()?s.data():{})};}
-export async function saveGiftSettings(uid,s){ref(uid);await setDoc(doc(db,"royalSettings","gifts"),{ownerEnabled:!!s.ownerEnabled,memberEnabled:!!s.memberEnabled,crossGender:!!s.crossGender});}
+// The gift directory is independent of the currently displayed gender tab.
+export async function giftRecipients(uid){
+ ref(uid);
+ const me=await getDocFromServer(doc(db,"members",uid));
+ if(!me.exists())throw Error("Member unavailable");
+ const own=me.data(),isOwner=own.role==="owner",gender=own.gender==="female"?"female":"male",rows=[];
+ let last=null;
+ for(;;){
+  const constraints=[...(isOwner?[]:[where("gender","==",gender)]),limit(200)];
+  if(last)constraints.push(startAfter(last));
+  const page=await getDocsFromServer(query(collection(db,"members"),...constraints));
+  rows.push(...page.docs.map(d=>({...d.data(),uid:d.id})));
+  if(page.size<200)break;last=page.docs.at(-1);
+ }
+ // The globally readable membership metadata supplies only the owner's ID;
+ // no opposite-gender member profile or private wallet is exposed.
+ if(!isOwner){
+  const membership=await getDocFromServer(doc(db,"system","membership"));
+  const ownerUid=membership.data()?.ownerUid;
+  if(ownerUid&&!rows.some(x=>x.uid===ownerUid))rows.push({uid:ownerUid,role:"owner",gender:"male",sideNumber:1,memberNumber:1});
+ }
+ const result=[];
+ for(const side of ["male","female"]){
+  const members=rows.filter(x=>(x.gender==="female"?"female":"male")===side).sort((a,b)=>(Number(a.memberNumber)||0)-(Number(b.memberNumber)||0));
+  members.forEach((x,i)=>{
+   if(x.uid===uid||x.disabled===true||x.deleted===true||(!isOwner&&x.role!=="owner"&&side!==gender))return;
+   const serial=x.role==="owner"?"M1":(side==="female"?"F":"M")+(x.sideNumber??i+1);
+   result.push({uid:x.uid,label:serial+(x.role==="owner"?" A1":""),owner:x.role==="owner"});
+  });
+ }
+ return result;
+}
+export async function giftSettings(){const s=await getDocFromServer(doc(db,"royalSettings","gifts"));return {ownerEnabled:true,memberEnabled:true,...(s.exists()?s.data():{}),crossGender:false};}
+export async function saveGiftSettings(uid,s){ref(uid);await setDoc(doc(db,"royalSettings","gifts"),{ownerEnabled:!!s.ownerEnabled,memberEnabled:!!s.memberEnabled,crossGender:false});}
 export async function sendGift(uid,to,unit,amount,mode="transfer"){
  const source=ref(uid);if(typeof to!=="string"||!to||to===uid||!["wd","gs","rr"].includes(unit)||!Number.isSafeInteger(amount)||amount<1||amount>1000000000||!["transfer","grant"].includes(mode))throw Error("Invalid gift");
  const receipt=doc(collection(db,"royalGifts")),receiver=doc(db,"royalWallets",to),batch=writeBatch(db);
  batch.set(receipt,{from:uid,to,unit,amount,mode,at:serverTimestamp()});
  const patch={giftId:receipt.id,giftAt:serverTimestamp()};
  if(mode==="transfer")batch.update(source,{...patch,[unit]:increment(-amount)});
- batch.update(receiver,{...patch,[unit]:increment(amount)});
+ // Merge the three increments to safely initialize an absent recipient wallet
+ // or atomically credit an existing one without reading its private balance.
+ batch.set(receiver,{...patch,...Object.fromEntries(["wd","gs","rr"].map(k=>[k,increment(k===unit?amount:0)]))},{merge:true});
  await batch.commit();return receipt.id;
 }
 export async function giftHistory(uid){ref(uid);const coll=collection(db,"royalGifts");const results=await Promise.all(["from","to"].map(k=>getDocsFromServer(query(coll,where(k,"==",uid),limit(100)))));return results.flatMap(s=>s.docs.map(d=>({id:d.id,...d.data()}))).sort((a,b)=>(b.at?.seconds||0)-(a.at?.seconds||0));}

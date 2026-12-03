@@ -212,11 +212,10 @@ export async function readingsSpark(amount,day=null,tasbih=false,groupWazifa=fal
     const sideTotal=sideSnap.exists()?sideSnap.data().totalRecitations||0:0;
     if(!Number.isSafeInteger(sideTotal)||sideTotal<0)throw Error("Gender totals invalid.");
     if(!Number.isSafeInteger(ownTotal)||ownTotal<0)throw Error("شمار کا ڈیٹا درست نہیں۔");
-    // A group Durood tap saves the original Durood total AND its group
+    // A group Durood tap or manual addition saves the original total AND its group
     // accounting in one transaction: no double-count or partial success.
     let receiptTotals={beforeTotal:ownTotal,afterTotal:ownTotal+amount};
     if(groupWazifa){
-      if(!tasbih)throw Error("گروپ وظیفے کے لیے تسبیح ضروری ہے۔");
       receiptTotals=await addGroupCountsToTransaction(tx,uid,amount,day,{durood:true});
     }
     tx.set(personal,{memberUid:uid,gender,total:ownTotal+amount,lastEntryAmount:amount,updatedAt:serverTimestamp()});
