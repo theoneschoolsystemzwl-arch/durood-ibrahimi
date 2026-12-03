@@ -284,6 +284,9 @@ function marketBasis(d){return {...(d.paidWd?{paidWd:d.paidWd}:{}),...(d.paidPri
 const marketQuantity=d=>d.quantity??(d.active?1:0);
 function marketRows(rows){return rows.map(x=>({id:x.id,...x.data(),quantity:marketQuantity(x.data())})).filter(x=>listingKey(x.item)&&SHOP_CURRENCIES.includes(x.currency)&&Number.isSafeInteger(x.price)&&x.price>0&&x.price<=1000000000&&Number.isSafeInteger(x.quantity)&&x.quantity>=0&&x.quantity<=1000000000&&(!x.active||x.quantity>0));}
 function availableMarket(rows,uid){return marketRows(rows).filter(x=>x.seller!==uid&&x.active).sort((a,b)=>(b.updatedAt?.toMillis?.()??0)-(a.updatedAt?.toMillis?.()??0));}
+export async function readOwnMemberListings(uid){
+ ref(uid);return marketRows(await allRewardDocs(collection(db,"royalMarketListings"),[where("seller","==",uid)]));
+}
 export async function readMemberMarket(uid){
  ref(uid);const path=collection(db,"royalMarketListings");
  const [own,available]=await Promise.all([allRewardDocs(path,[where("seller","==",uid)]),allRewardDocs(path,[where("active","==",true)])]);

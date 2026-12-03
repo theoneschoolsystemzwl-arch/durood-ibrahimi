@@ -1,4 +1,4 @@
-const RELEASE="royal-achievement-blue-green-led-20261203-v30";
+const RELEASE="royal-compact-wallet-rs-sales-20261203-v31";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}
