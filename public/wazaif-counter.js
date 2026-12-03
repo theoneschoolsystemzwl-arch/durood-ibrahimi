@@ -17,8 +17,9 @@ export async function addGroupCountsToTransaction(tx,uid,amount,day,{durood=null
   const dailyRef=doc(memberRef,"days",day),groupDayRef=doc(statsRef,"days",day);
   const year=day.slice(0,4);
   const yearRef=doc(db,"wazaifGroupStats","main","years",year);
-  const [config,stats,member,yearStats,daily,groupDay]=await Promise.all([
-    tx.get(configRef),tx.get(statsRef),tx.get(memberRef),tx.get(yearRef),tx.get(dailyRef),tx.get(groupDayRef)
+  const rateRef=doc(db,"royalGroupRates","G1");
+  const [config,stats,member,yearStats,daily,groupDay,rateSnap]=await Promise.all([
+    tx.get(configRef),tx.get(statsRef),tx.get(memberRef),tx.get(yearRef),tx.get(dailyRef),tx.get(groupDayRef),tx.get(rateRef)
   ]);
   if(!config.exists()||config.data().active!==true)throw Error("گروپ وظیفہ فعال نہیں ہے۔");
   if(durood!==null && config.data().countAsDurood!==durood)throw Error("گروپ وظیفے کی قسم بدل گئی ہے۔ صفحہ تازہ کریں۔");
@@ -27,6 +28,18 @@ export async function addGroupCountsToTransaction(tx,uid,amount,day,{durood=null
   const yr=yearStats.exists()?yearStats.data():{};
   const total=Number(prev.total||0),ownTotal=Number(own.total||0),yearTotal=Number(yr.total||0);
   if(![total,ownTotal,yearTotal].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error("گروپ شمار درست نہیں۔");
+  // The rate is applied only to this saved increment; previously earned RS are never repriced.
+  let earnings={};
+  if(rateSnap.exists()||own.rsEarnedMilli!==undefined){
+    const {count,rupees}=rateSnap.exists()?rateSnap.data():{count:1000,rupees:100};
+    if(!Number.isSafeInteger(count)||count<1||count>1000000000||!Number.isSafeInteger(rupees)||rupees<0||rupees>1000000)throw Error("گروپ ریٹ درست نہیں۔");
+    const previous=own.rsEarnedMilli??ownTotal*100;
+    const carry=own.rsRateCount===count&&own.rsRateRupees===rupees?own.rsRateRemainder??0:0;
+    const numerator=amount*rupees*1000+carry,increment=Math.floor(numerator/count);
+    const earned=previous+increment;
+    if(!Number.isSafeInteger(earned)||earned<0||earned>9000000000000000)throw Error("گروپ ارننگ کی حد پوری ہو گئی۔");
+    earnings={rsEarnedMilli:earned,rsRateCount:count,rsRateRupees:rupees,rsRateRemainder:numerator%count};
+  }
   // Before the first rollover, preserve the legacy last-day summary.
   const legacyDay=own.day,legacyCount=Number(own.today||0);
   let previousDayRef=null,previousDaySnap=null;
@@ -58,7 +71,7 @@ export async function addGroupCountsToTransaction(tx,uid,amount,day,{durood=null
   });
   tx.set(memberRef,{
     uid,total:ownTotal+amount,day,today:(own.day===day?Number(own.today||0):0)+amount,
-    lastAmount:amount,updatedAt:serverTimestamp()
+    lastAmount:amount,updatedAt:serverTimestamp(),...earnings
   });
   tx.set(yearRef,{
     year,total:yearTotal+amount,lastUid:uid,lastAmount:amount,

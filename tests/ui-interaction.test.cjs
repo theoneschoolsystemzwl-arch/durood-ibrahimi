@@ -23,7 +23,7 @@ function build(storage={}){
      window.scrollTo=()=>{};
      window.alert=()=>{};
      window.structuredClone=global.structuredClone;
-     let firstRate=50;window.__testRoyal={catalog,wallet:{readGenerationRate:async()=>firstRate,saveGenerationRate:async(uid,n)=>{firstRate=n;},generationRate:(depth,first=50)=>Math.max(10,first-10*(depth-1)),giftSettings:async()=>({ownerEnabled:true,memberEnabled:true,crossGender:false}),readWallet:async()=>({wd:123,gs:2,rr:1,claimed:0}),watchWallet:(uid,cb)=>{cb({wd:123,gs:2,rr:1,claimed:0,rsSpent:3,rsBonusCents:525});return ()=>{};},watchGenerationEarnings:()=>()=>{},readRecordedTotal:async()=>100,readEquipped:async()=>null,readCollection:async()=>[],readPrices:async()=>({}),itemPrice:x=>x.price*({WD:1,GS:250000,RR:500000}[x.unit]),gemPrice:u=>u==="rr"?1000000:0}};
+     let firstRate=50,groupRate={count:1000,rupees:100};window.__testRoyal={catalog,wallet:{readGenerationRate:async()=>firstRate,saveGenerationRate:async(uid,n)=>{firstRate=n;},generationRate:(depth,first=50)=>Math.max(10,first-10*(depth-1)),giftSettings:async()=>({ownerEnabled:true,memberEnabled:true,crossGender:false}),readWallet:async()=>({wd:123,gs:2,rr:1,claimed:0}),watchWallet:(uid,cb)=>{cb({wd:123,gs:2,rr:1,claimed:0,rsSpent:3,rsBonusCents:525});return ()=>{};},watchGenerationEarnings:()=>()=>{},readRecordedTotal:async()=>100,readRecordedEarnings:async()=>10000,readGroupRate:async()=>groupRate,readGroupRateSettings:async()=>[{id:"G1",title:"Durood",...groupRate},{id:"G2",title:"Second group",count:500,rupees:25}],saveGroupRate:async(uid,id,count,rupees)=>{if(id==="G1")groupRate={count,rupees};},readEquipped:async()=>null,readCollection:async()=>[],readPrices:async()=>({}),itemPrice:x=>x.price*({WD:1,GS:250000,RR:500000}[x.unit]),gemPrice:u=>u==="rr"?1000000:0}};
      window.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
      window.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');};
      for(const [key,value] of Object.entries(storage))window.localStorage.setItem(key,value);
@@ -79,6 +79,14 @@ async function achievementEntry(app,owner=false){
    assert.equal(rate.readOnly,true);
    assert.equal(board.querySelector("[data-royal-save-rate]").textContent,"Unfreeze");
    click(app,"[data-royal-save-rate]");assert.equal(rate.readOnly,false);
+   await new Promise(resolve=>setTimeout(resolve,0));
+   const group=board.querySelector('[data-royal-group-rate="G1"]');assert(group,"Group rate settings missing");
+   assert(board.querySelector('[data-royal-group-rate="G2"]'),"New group should get a rate row");
+   const count=group.querySelector("[data-royal-group-count]"),rs=group.querySelector("[data-royal-group-rupees]");
+   assert.equal(count.value,"1000");assert.equal(rs.value,"100");rs.value="200";rs.dispatchEvent(new app.window.Event("input",{bubbles:true}));
+   click(app,'[data-royal-group-rate="G1"] [data-royal-group-save]');await new Promise(resolve=>setTimeout(resolve,0));
+   assert.deepEqual(await app.window.__testRoyal.wallet.readGroupRate(),{count:1000,rupees:200});assert(rs.readOnly);
+   click(app,'[data-royal-group-rate="G1"] [data-royal-group-save]');assert(!rs.readOnly);
    click(app,'.royal-dock [data-royal-tab="records"]');
  }
 

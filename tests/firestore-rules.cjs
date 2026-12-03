@@ -201,6 +201,49 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,runTrans
   if((await getDoc(ow)).get("rsBonusCents")!==123)throw Error("Legacy balance overwritten");
   await assertFails(updateDoc(ow,{rsBonusCents:124}));
   await assertSucceeds(setDoc(rateSetting,{firstPercent:50}));
+  // Custom G1 rate only affects newly saved group counts; old earnings stay intact.
+  const groupRate=doc(ownerDb,"royalGroupRates","G1");
+  await assertFails(setDoc(doc(newDb,"royalGroupRates","G1"),{count:1000,rupees:200}));
+  await assertFails(setDoc(groupRate,{count:0,rupees:100}));
+  await assertFails(setDoc(groupRate,{count:1000,rupees:-1}));
+  await assertFails(setDoc(groupRate,{count:1000,rupees:200,extra:true}));
+  await assertSucceeds(setDoc(groupRate,{count:1000,rupees:200}));
+  await assertSucceeds(getDoc(doc(newDb,"royalGroupRates","G1")));
+  const day="2026-12-03",year="2026";
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const db=ctx.firestore();
+    await setDoc(doc(db,"wazaifSettings","group"),{active:true,kind:"group",title:"G1"});
+    await setDoc(doc(db,"wazaifGroupStats","main"),{total:1002,day,year,today:1002,lastUid:newId,lastAmount:1,updatedAt:new Date()});
+    await setDoc(doc(db,"wazaifGroupStats","main","years",year),{year,total:1002,lastUid:newId,lastAmount:1,updatedAt:new Date()});
+    await setDoc(doc(db,"wazaifGroupStats","main","members",newId),{uid:newId,total:1002,day,today:1002,lastAmount:1,updatedAt:new Date()});
+  });
+  const saveGroupCount=(previous,amount,earnings)=>{const batch=writeBatch(newDb),total=previous+amount;
+    batch.set(doc(newDb,"wazaifGroupStats","main"),{total,day,year,today:total,lastUid:newId,lastAmount:amount,updatedAt:serverTimestamp()});
+    batch.set(doc(newDb,"wazaifGroupStats","main","members",newId),{uid:newId,total,day,today:total,lastAmount:amount,updatedAt:serverTimestamp(),...earnings});
+    batch.set(doc(newDb,"wazaifGroupStats","main","years",year),{year,total,lastUid:newId,lastAmount:amount,updatedAt:serverTimestamp()});
+    return batch.commit();
+  };
+  await assertFails(saveGroupCount(1002,10,{}));
+  await assertFails(saveGroupCount(1002,10,{rsEarnedMilli:999999,rsRateCount:1000,rsRateRupees:200,rsRateRemainder:0}));
+  await assertSucceeds(saveGroupCount(1002,10,{rsEarnedMilli:102200,rsRateCount:1000,rsRateRupees:200,rsRateRemainder:0}));
+  const customCredit=(count,baseMilli,remainder,bonus)=>{const batch=writeBatch(ownerDb);batch.update(cert(ownerDb,ownerId,newId),{count,baseMilli,remainder,at:serverTimestamp()});batch.update(ow,{rsBonusMilli:bonus,rsCreditSource:newId,rsCreditAt:serverTimestamp()});return batch.commit();};
+  await assertFails(grantCredit(newId,1012,210650)); // old rate is no longer the correct base
+  await assertFails(customCredit(1012,102201,50,211150));
+  await assertSucceeds(customCredit(1012,102200,0,211150)); // 50% of 2 RS
+  await assertSucceeds(setDoc(groupRate,{count:3,rupees:1}));
+  await assertSucceeds(saveGroupCount(1012,1,{rsEarnedMilli:102533,rsRateCount:3,rsRateRupees:1,rsRateRemainder:1}));
+  await assertSucceeds(saveGroupCount(1013,1,{rsEarnedMilli:102866,rsRateCount:3,rsRateRupees:1,rsRateRemainder:2}));
+  await assertSucceeds(saveGroupCount(1014,1,{rsEarnedMilli:103200,rsRateCount:3,rsRateRupees:1,rsRateRemainder:0}));
+  await assertSucceeds(customCredit(1015,103200,0,211650));
+  await assertSucceeds(setDoc(groupRate,{count:1000,rupees:0}));
+  await assertSucceeds(saveGroupCount(1015,10,{rsEarnedMilli:103200,rsRateCount:1000,rsRateRupees:0,rsRateRemainder:0}));
+  await assertSucceeds(customCredit(1025,103200,0,211650));
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const db=ctx.firestore(),batch=writeBatch(db);
+    batch.delete(doc(db,"royalGroupRates","G1"));batch.delete(doc(db,"wazaifSettings","group"));batch.delete(doc(db,"wazaifGroupStats","main"));batch.delete(doc(db,"wazaifGroupStats","main","years",year));
+    batch.set(doc(db,"wazaifGroupStats","main","members",newId),{uid:newId,total:1000});
+    await batch.commit();
+  });
   // The same rules work for a female inviter; a non-owner may not certify an
   // unrelated or opposite-gender source even if it has a group count.
   const femaleAncestor="gen-female-root",femaleSource="gen-female-child";

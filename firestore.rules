@@ -97,6 +97,16 @@ service cloud.firestore {
         request.resource.data.firstPercent>=10 && request.resource.data.firstPercent<=100;
       allow list, delete: if false;
     }
+    function royalGroupRatePath() {return /databases/$(database)/documents/royalGroupRates/G1;}
+    match /royalGroupRates/{id} {
+      allow get: if currentMember() && id.matches('^G[1-9][0-9]{0,5}$');
+      allow create, update: if owner() && id.matches('^G[1-9][0-9]{0,5}$') &&
+        request.resource.data.keys().hasOnly(['count','rupees']) &&
+        request.resource.data.keys().hasAll(['count','rupees']) &&
+        request.resource.data.count is int && request.resource.data.count>=1 && request.resource.data.count<=1000000000 &&
+        request.resource.data.rupees is int && request.resource.data.rupees>=0 && request.resource.data.rupees<=1000000;
+      allow list, delete: if false;
+    }
     match /royalSettings/gifts {
       allow get: if currentMember();
       allow create, update: if owner() && request.resource.data.keys().hasAll(['ownerEnabled','memberEnabled','crossGender']) &&
@@ -138,10 +148,17 @@ service cloud.firestore {
     }
     function royalRate(depth) {let rate=royalFirstRate()-10*(depth-1);return rate>=10?rate:10;}
     function royalGroupCount(uid) {return exists(wzMemberPath(uid))?get(wzMemberPath(uid)).data.total:0;}
+    function royalGroupEarned(uid) {
+      let path=wzMemberPath(uid);
+      return exists(path)?get(path).data.get('rsEarnedMilli',get(path).data.total*100):0;
+    }
     match /royalGenerationCredits/{uid}/members/{source} {
       function validProof(d) {
-        return d.keys().hasOnly(['depth','count','at','version']) && d.keys().hasAll(['depth','count','at','version']) && d.version==2 &&
-          d.depth is int && d.depth>=1 && d.depth<=10 && d.count is int && d.count>=0 && d.at==request.time;
+        return d.keys().hasOnly(['depth','count','at','version','baseMilli','remainder']) && d.keys().hasAll(['depth','count','at','version']) && d.version==2 &&
+          d.depth is int && d.depth>=1 && d.depth<=10 && d.count is int && d.count>=0 && d.at==request.time &&
+          (d.keys().hasAll(['baseMilli','remainder']) ?
+            d.baseMilli is int && d.baseMilli>=0 && d.baseMilli<=9000000000000000 && d.remainder is int && d.remainder>=0 && d.remainder<100 :
+            !d.keys().hasAny(['baseMilli','remainder']));
       }
       function eligibleSource() {
         let p=get(memberPath(source)).data;
@@ -149,14 +166,17 @@ service cloud.firestore {
       }
       allow get: if self(uid) && currentMember();
       allow create: if self(uid) && currentMember() && validProof(request.resource.data) &&
-        request.resource.data.count==0 && royalGenerationDepth(uid,source,request.resource.data.depth);
+        request.resource.data.count==0 && !request.resource.data.keys().hasAny(['baseMilli','remainder']) && royalGenerationDepth(uid,source,request.resource.data.depth);
       allow update: if self(uid) && currentMember() && validProof(request.resource.data) &&
-        ((resource.data.get('version',1)==1 && request.resource.data.count==resource.data.count && royalGenerationDepth(uid,source,request.resource.data.depth)) ||
+        ((resource.data.get('version',1)==1 && request.resource.data.count==resource.data.count && !request.resource.data.keys().hasAny(['baseMilli','remainder']) && royalGenerationDepth(uid,source,request.resource.data.depth)) ||
         (resource.data.get('version',1)==2 && request.resource.data.depth==resource.data.depth && eligibleSource() &&
         request.resource.data.count>resource.data.count && request.resource.data.count==royalGroupCount(source) &&
+        request.resource.data.get('baseMilli',request.resource.data.count*100)==royalGroupEarned(source) &&
+        request.resource.data.get('baseMilli',request.resource.data.count*100)>=resource.data.get('baseMilli',resource.data.count*100) &&
+        (!('baseMilli' in resource.data) || 'baseMilli' in request.resource.data) &&
         getAfter(royalWalletPath(uid)).data.get('rsCreditSource','')==source &&
         getAfter(royalWalletPath(uid)).data.get('rsCreditAt',null)==request.time &&
-        getAfter(royalWalletPath(uid)).data.get('rsBonusMilli',0)>
+        getAfter(royalWalletPath(uid)).data.get('rsBonusMilli',0)>=
           get(royalWalletPath(uid)).data.get('rsBonusMilli',0)));
       allow list, delete: if false;
     }
@@ -213,17 +233,20 @@ service cloud.firestore {
           b.get('rsSpent',0)==a.get('rsSpent',0)+cost*10 &&
           b.wd==a.wd+(unit=='wd'?1:0) && b.gs==a.gs+(unit=='gs'?1:0) &&
           b.rr==a.rr+(unit=='rr'?1:0) &&
-          royalGroupCount(uid)*100+b.get('rsBonusCents',0)*10+b.get('rsBonusMilli',0)>=b.rsSpent*100;
+          royalGroupEarned(uid)+b.get('rsBonusCents',0)*10+b.get('rsBonusMilli',0)>=b.rsSpent*100;
       }
       function generationCredit(a,b) {
         let source=b.get('rsCreditSource','');
         let path=royalCreditPath(uid,source);
         let old=get(path).data;
         let next=getAfter(path).data;
-        return source is string && source.size()>0 && source!=uid &&
+        let delta=next.get('baseMilli',next.count*100)-old.get('baseMilli',old.count*100);
+        let numerator=delta*royalRate(old.depth)+old.get('remainder',0);
+        return source is string && source.size()>0 && source!=uid && delta>=0 &&
           b.diff(a).affectedKeys().hasOnly(['rsBonusMilli','rsCreditSource','rsCreditAt']) && old.get('version',1)==2 && next.get('version',1)==2 &&
           b.rsCreditAt==request.time && next.at==request.time && next.count>old.count &&
-          b.rsBonusMilli==a.get('rsBonusMilli',0)+(next.count-old.count)*royalRate(old.depth);
+          next.get('remainder',0)==numerator%100 &&
+          b.rsBonusMilli==a.get('rsBonusMilli',0)+int(numerator/100);
       }
       allow get: if self(uid) && currentMember();
       allow create: if self(uid) && currentMember() && validWallet(request.resource.data) &&
@@ -246,7 +269,7 @@ service cloud.firestore {
       }
       allow update: if currentMember() && validWallet(request.resource.data) && validWallet(resource.data) &&
         (request.resource.data.get('giftId','')!=resource.data.get('giftId','') ? gifting(resource.data,request.resource.data) :
-          self(uid) && (request.resource.data.get('rsBonusMilli',0)!=resource.data.get('rsBonusMilli',0) ? generationCredit(resource.data,request.resource.data) :
+          self(uid) && ((request.resource.data.get('rsBonusMilli',0)!=resource.data.get('rsBonusMilli',0) || request.resource.data.get('rsCreditAt',null)!=resource.data.get('rsCreditAt',null)) ? generationCredit(resource.data,request.resource.data) :
           request.resource.data.get('rsSpent',0)!=resource.data.get('rsSpent',0) ? buyGem(resource.data,request.resource.data) :
           (request.resource.data.get('shopAt',null)!=resource.data.get('shopAt',null)?shop(resource.data,request.resource.data):
           (exchange(resource.data,request.resource.data) || claim(resource.data,request.resource.data)))));
@@ -1061,7 +1084,8 @@ service cloud.firestore {
       // Member reads are needed to display the public group title and
       // accounting targets. The Settings form and all writes are owner-only.
       allow get: if id == 'group' && currentMember();
-      allow list, delete: if false;
+      allow list: if owner() && request.query.limit != null && request.query.limit <= 100;
+      allow delete: if false;
       allow create: if id == 'group' && owner() && validWzGroup() &&
         request.resource.data.createdAt == request.time;
       allow update: if id == 'group' && owner() && validWzGroup() &&
@@ -1137,13 +1161,25 @@ service cloud.firestore {
       allow update: if validWzGroupDay(date,resource.data.count);
       allow delete: if false;
     }
-    function validWzMember(uid,previous,oldDay,oldToday) {
+    function validWzMemberEarning(d,old,amount) {
+      let path=royalGroupRatePath();
+      let rate=exists(path)?get(path).data:{'count':1000,'rupees':100};
+      let fields=['rsEarnedMilli','rsRateCount','rsRateRupees','rsRateRemainder'];
+      let carry=(old.get('rsRateCount',0)==rate.count && old.get('rsRateRupees',-1)==rate.rupees)?old.get('rsRateRemainder',0):0;
+      let numerator=amount*rate.rupees*1000+carry;
+      return (!exists(path) && !old.keys().hasAny(fields) && !d.keys().hasAny(fields)) ||
+        (d.keys().hasAll(fields) && d.rsEarnedMilli is int && d.rsEarnedMilli>=0 && d.rsEarnedMilli<=9000000000000000 &&
+          d.rsEarnedMilli==old.get('rsEarnedMilli',old.get('total',0)*100)+int(numerator/rate.count) &&
+          d.rsRateCount is int && d.rsRateCount==rate.count && d.rsRateRupees is int && d.rsRateRupees==rate.rupees &&
+          d.rsRateRemainder is int && d.rsRateRemainder==numerator%rate.count);
+    }
+    function validWzMember(uid,previous,oldDay,oldToday,old) {
       let d=request.resource.data;
       let amount=d.lastAmount;
       return self(uid) && wzGroupEnabled() &&
-        d.keys().hasOnly(['uid','total','day','today','lastAmount','updatedAt']) &&
+        d.keys().hasOnly(['uid','total','day','today','lastAmount','updatedAt','rsEarnedMilli','rsRateCount','rsRateRupees','rsRateRemainder']) &&
         d.keys().hasAll(['uid','total','day','today','lastAmount','updatedAt']) &&
-        d.uid == uid && wzDate(d.day) && validWzIncrement(amount) &&
+        d.uid == uid && wzDate(d.day) && validWzIncrement(amount) && validWzMemberEarning(d,old,amount) &&
         d.total is int && d.total == previous + amount &&
         d.today is int && d.today ==
           (oldDay == d.day ? oldToday : 0) + amount &&
@@ -1158,8 +1194,8 @@ service cloud.firestore {
       // Only shared group contributions, never personal Wazaif or memberCounts.
       allow get: if royalVisible(uid);
       allow list, delete: if false;
-      allow create: if validWzMember(uid,0,'',0);
-      allow update: if validWzMember(uid,resource.data.total,resource.data.day,resource.data.today);
+      allow create: if validWzMember(uid,0,'',0,{});
+      allow update: if validWzMember(uid,resource.data.total,resource.data.day,resource.data.today,resource.data);
     }
     // Immutable date identity, atomic increments and account-scoped history.
     // A legacy member's last saved date can be archived once on rollover.
