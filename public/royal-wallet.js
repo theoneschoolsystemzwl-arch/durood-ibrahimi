@@ -105,13 +105,16 @@ function charge(d,currency,price,stats){
  if(currency==="rs"){const spent=(d.rsSpent??0)+price*10;if(!Number.isSafeInteger(spent)||groupEarnedMilli(stats)+(d.rsBonusCents??0)*10+(d.rsBonusMilli??0)<spent*100)throw Error("Insufficient RS");return {...d,rsSpent:spent};}
  if(d[currency]<price)throw Error("Insufficient balance");return {...d,[currency]:d[currency]-price};
 }
-export async function buyGem(uid,unit,expectedPrice,expectedCurrency="rs"){
+export async function buyGem(uid,unit,expectedPrice,expectedCurrency="rs",quantity=1){
  if(!["wd","gs","rr"].includes(unit))throw Error("Unknown gem");
+ if(!Number.isSafeInteger(quantity)||quantity<1||quantity>1000000000||(quantity!==1&&(unit!=="wd"||expectedCurrency!=="rs")))throw Error("Invalid quantity");
  const r=ref(uid),count=doc(db,"wazaifGroupStats","main","members",uid),pr=doc(db,"royalPrices","gem-"+unit);
  await initializeWallet(uid);
  return runTransaction(db,async tx=>{const [s,c,p]=await Promise.all([tx.get(r),tx.get(count),tx.get(pr)]);const d=verified(s.data()),entry=p.exists()?p.data():null,price=listingPrice(entry,defaultGemPrice(unit)),currency=entry?.currency??"rs";
  if(price!==expectedPrice||currency!==expectedCurrency)throw Error("Price changed");
- const next=charge(d,currency,price,c.exists()?c.data():null);next[unit]++;const result=verified({...next,gemItem:unit,gemAt:serverTimestamp()});tx.set(r,result);return result;});
+ const cost=price*quantity;
+ if(currency==="rs"&&!Number.isSafeInteger(cost*1000))throw Error("Invalid total");
+ const next=charge(d,currency,cost,c.exists()?c.data():null);next[unit]+=quantity;const result=verified({...next,gemItem:unit,gemAt:serverTimestamp()});tx.set(r,result);return result;});
 }
 export async function initializeWallet(uid){const r=ref(uid);return runTransaction(db,async tx=>{const s=await tx.get(r);if(s.exists())return verified(s.data());const d={wd:0,gs:0,rr:0,claimed:0};tx.set(r,d);return d;});}
 export async function exchange(uid,from,amount,expectedRate){if(!["wd","gs"].includes(from)||!Number.isSafeInteger(amount)||amount<=0||amount>90000000000)throw Error("Invalid amount");const to=from==="wd"?"gs":"rr",r=ref(uid);
