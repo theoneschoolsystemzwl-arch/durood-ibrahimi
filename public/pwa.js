@@ -1,4 +1,4 @@
-const RELEASE="royal-direct-rs-redemption-20261203-v34";
+const RELEASE="tasbeeh-shop-quantity-20261204-v35";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}

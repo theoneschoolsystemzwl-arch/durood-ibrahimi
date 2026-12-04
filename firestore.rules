@@ -618,9 +618,9 @@ service cloud.firestore {
           b.diff(a).affectedKeys().hasOnly(['wd','claimed','firstRewardReversed']) &&
           b.wd==a.wd-100 && b.get('claimed',0)==0 && b.get('firstRewardReversed',false)==true;
       }
-      function payment(a,b,unit,cost,gem) {
+      function payment(a,b,unit,cost,gem,qty) {
         return cost>0 && unit in ['wd','gs','rr','rs'] &&
-          b.wd==a.wd-(unit=='wd'?cost:0)+(gem=='wd'?1:0) &&
+          b.wd==a.wd-(unit=='wd'?cost:0)+(gem=='wd'?qty:0) &&
           b.gs==a.gs-(unit=='gs'?cost:0)+(gem=='gs'?1:0) &&
           b.rr==a.rr-(unit=='rr'?cost:0)+(gem=='rr'?1:0) &&
           b.get('rsSpent',0)==a.get('rsSpent',0)+(unit=='rs'?cost*10:0) &&
@@ -630,7 +630,7 @@ service cloud.firestore {
       function shopBuy(a,b,item,n) {
         let price=royalPurchasePrice(item);
         let unit=royalPayUnit(item);
-        return !royalOwned(uid,item) && n.owned==true && royalPaid(n,unit,price) && b.get('rsBonusMilli',0)==a.get('rsBonusMilli',0) && payment(a,b,unit,price,'');
+        return !royalOwned(uid,item) && n.owned==true && royalPaid(n,unit,price) && b.get('rsBonusMilli',0)==a.get('rsBonusMilli',0) && payment(a,b,unit,price,'',1);
       }
       function shopSell(a,b,item,n) {
         let p=royalRefund(uid,item);
@@ -654,15 +654,17 @@ service cloud.firestore {
         let unit=b.wd==a.wd+1?'wd':b.gs==a.gs+1?'gs':'rr';
         let cost=royalGemPrice(unit);
         return b.diff(a).affectedKeys().hasOnly(['wd','gs','rr','rsSpent','claimed']) && b.get('claimed',0)==a.get('claimed',0) &&
-          royalPayUnit('gem-'+unit)=='rs' && payment(a,b,'rs',cost,unit);
+          royalPayUnit('gem-'+unit)=='rs' && payment(a,b,'rs',cost,unit,1);
       }
       function buyGemV2(a,b) {
         let gem=b.get('gemItem','');
         let unit=royalPayUnit('gem-'+gem);
         let cost=royalGemPrice(gem);
+        let qty=gem=='wd' && unit=='rs'?b.wd-a.wd:1;
         return gem in ['wd','gs','rr'] && b.get('gemAt',null)==request.time &&
           b.diff(a).affectedKeys().hasOnly(['wd','gs','rr','rsSpent','claimed','gemItem','gemAt']) &&
-          b.get('claimed',0)==a.get('claimed',0) && payment(a,b,unit,cost,gem);
+          b.get('claimed',0)==a.get('claimed',0) && qty is int && qty>=1 && qty<=1000000000 &&
+          cost*qty<=9007199254740 && payment(a,b,unit,cost*qty,gem,qty);
       }
       function redeemCollectible(a,b) {
         let unit=b.get('redeemUnit','');
@@ -719,7 +721,7 @@ service cloud.firestore {
           g.at==request.time && g.buyer==request.auth.uid && (buyer || g.seller==uid) &&
           b.diff(a).affectedKeys().hasOnly(['wd','gs','rr','rsSpent','rsBonusMilli','giftId','giftAt']) &&
           (gem!='' || marketInventoryForWallet(g,uid,buyer)) &&
-          (buyer ? b.get('rsBonusMilli',0)==a.get('rsBonusMilli',0) && payment(a,b,g.currency,g.price,gem) :
+          (buyer ? b.get('rsBonusMilli',0)==a.get('rsBonusMilli',0) && payment(a,b,g.currency,g.price,gem,1) :
             b.wd==a.wd+(g.currency=='wd'?g.price:0)-(gem=='wd'?1:0) &&
             b.gs==a.gs+(g.currency=='gs'?g.price:0)-(gem=='gs'?1:0) &&
             b.rr==a.rr+(g.currency=='rr'?g.price:0)-(gem=='rr'?1:0) &&
