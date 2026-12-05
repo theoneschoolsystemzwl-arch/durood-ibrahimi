@@ -189,7 +189,12 @@ const beforePresence=historicalRules('e8cafa41c1199c02fa7d3d377c9672622a29b62b')
 // The complete normalized source must still match; no hash-only bypass.
 const beforePauseResume=historicalRules('58a6f8981cccef13e3ea03c014ab787bc3270ed2');
 const beforeLatestDevice=historicalRules('21d6787bb129b099ff61fe28a826f90fb4bef309');
+// The 4 Dec quantity-shop release is the actual current published source.
+// The production guard reported normalized SHA-256 prefix 4e07425d7f5bfae2,
+// matching this immutable commit; still require a full-source match below.
+const beforePrayerAchievements=historicalRules('aa942518088ad9f0831d3438925248e28e2e3954');
 const baselines=[
+  beforePrayerAchievements,
   beforeLatestDevice,
   beforePauseResume,beforePresence,  afterReaderRepair,afterGroupLedgerRelease,afterDailyGoalFix,lastVerifiedLive,expected,beforeQaza,beforeSharing,beforeFemaleSerial,beforeHeroRedesign,
   beforeFixedDaily,beforeDatedSave,beforeRuleRepair,beforeDatedDispatchFix,
