@@ -1449,8 +1449,8 @@ service cloud.firestore {
            (d.total==previous && manual==previousManual+side.lastEntryAmount &&
             d.get('lastTap',null)==previousTap && d.get('lastManual',null)==request.time));
       }
-      allow list: if validGender(gender) && (owner() || (currentMember() && myGender()==gender));
-      allow get: if validGender(gender) && (owner() || (currentMember() && myGender()==gender) || sharedFamilyReader());
+      allow read: if validGender(gender) && (owner() || (currentMember() && myGender()==gender));
+      allow get: if validGender(gender) && sharedFamilyReader();
       function repairMarker(){
         return /databases/$(database)/documents/genderStats/$(gender)/days/$(day)/legacyAttribution/DI-2-reader;
       }
