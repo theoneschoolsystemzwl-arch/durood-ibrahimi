@@ -741,6 +741,33 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,deleteDo
   await assertFails(getDoc(doc(newDb,"members","woman-uid")));
   await assertFails(getDoc(doc(femaleDb,"memberCounts",newId)));
   await assertFails(getDoc(doc(femaleDb,"genderStats","male")));
+  // Family checkbox shares only selected saved daily Wazifa rows in both directions.
+  const familyReader=(db,gender,uid)=>doc(db,"genderStats",gender,"days","2026-12-05","readers",uid);
+  const familyFlag=(db,uid)=>doc(db,"familyDailyReaders",uid);
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const admin=ctx.firestore();
+    await setDoc(familyReader(admin,"male",newId),{name:"New Member",total:120,manualTotal:10});
+    await setDoc(familyReader(admin,"female","woman-uid"),{name:"Female Member",total:40,manualTotal:5});
+  });
+  await assertFails(getDoc(familyReader(femaleDb,"male",newId)));
+  await assertFails(getDoc(familyReader(newDb,"female","woman-uid")));
+  await assertFails(setDoc(familyFlag(newDb,newId),{gender:"male"}));
+  await assertFails(setDoc(familyFlag(ownerDb,newId),{gender:"female"}));
+  await assertFails(setDoc(familyFlag(ownerDb,newId),{gender:"male",name:"Private"}));
+  await assertSucceeds(setDoc(familyFlag(ownerDb,newId),{gender:"male"}));
+  await assertSucceeds(setDoc(familyFlag(ownerDb,"woman-uid"),{gender:"female"}));
+  await assertSucceeds(getDocs(query(collection(femaleDb,"familyDailyReaders"),where("gender","==","male"))));
+  await assertSucceeds(getDocs(query(collection(newDb,"familyDailyReaders"),where("gender","==","female"))));
+  await assertSucceeds(getDoc(familyReader(femaleDb,"male",newId)));
+  await assertSucceeds(getDoc(familyReader(newDb,"female","woman-uid")));
+  await assertFails(getDocs(collection(femaleDb,"genderStats","male","days","2026-12-05","readers")));
+  await assertFails(getDoc(doc(femaleDb,"members",newId)));
+  await assertFails(updateDoc(familyReader(femaleDb,"male",newId),{total:999}));
+  await assertFails(deleteDoc(familyFlag(newDb,newId)));
+  await assertSucceeds(deleteDoc(familyFlag(ownerDb,newId)));
+  await assertSucceeds(deleteDoc(familyFlag(ownerDb,"woman-uid")));
+  await assertFails(getDoc(familyReader(femaleDb,"male",newId)));
+  await assertFails(getDoc(familyReader(newDb,"female","woman-uid")));
   // Same achievement milestones for women; no cross-gender reading of group member totals, photos or wallets.
   const fw=doc(femaleDb,"royalWallets","woman-uid");
   await assertSucceeds(setDoc(fw,{wd:0,gs:0,rr:0,claimed:0}));

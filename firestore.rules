@@ -1416,7 +1416,23 @@ service cloud.firestore {
       allow create: if validDayIncrement(0);
       allow update: if validDayIncrement(resource.data.total);
     }
+    // Owner-selected display-only sharing. The registry contains no profile details,
+    // and grants only individual saved reader documents, never an opposite-side list.
+    match /familyDailyReaders/{uid} {
+      allow get, list: if owner() || (currentMember() && resource.data.gender == (myGender() == 'male' ? 'female' : 'male'));
+      allow create, update: if owner() && active(uid) &&
+        request.resource.data.keys().hasOnly(['gender']) &&
+        validGender(request.resource.data.gender) &&
+        request.resource.data.gender == genderOf(get(memberPath(uid)).data);
+      allow delete: if owner();
+    }
     match /genderStats/{gender}/days/{day}/readers/{uid} {
+      function sharedFamilyReader() {
+        let flag = /databases/$(database)/documents/familyDailyReaders/$(uid);
+        return currentMember() && myGender()!=gender && active(uid) &&
+          genderOf(get(memberPath(uid)).data)==gender &&
+          exists(flag) && get(flag).data.gender==gender;
+      }
       function ownReader(){
         return self(uid) && currentMember() && myGender()==gender;
       }
@@ -1433,7 +1449,8 @@ service cloud.firestore {
            (d.total==previous && manual==previousManual+side.lastEntryAmount &&
             d.get('lastTap',null)==previousTap && d.get('lastManual',null)==request.time));
       }
-      allow read: if validGender(gender) && (owner() || (currentMember() && myGender()==gender));
+      allow list: if validGender(gender) && (owner() || (currentMember() && myGender()==gender));
+      allow get: if validGender(gender) && (owner() || (currentMember() && myGender()==gender) || sharedFamilyReader());
       function repairMarker(){
         return /databases/$(database)/documents/genderStats/$(gender)/days/$(day)/legacyAttribution/DI-2-reader;
       }
