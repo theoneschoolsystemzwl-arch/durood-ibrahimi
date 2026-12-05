@@ -2300,21 +2300,37 @@ function memberLevel(person) {
   return groupMemberCount(person);
 }
 
-let familyFlags=null,familyReaderRows=[];
+let familyFlags=null,familyReaderRows=[],familyDisplayMeta=new Map(),familyPortraits=new Map(),familyPresence=new Map();
 function refreshFamilyRecord(){
-  const node=document.getElementById("family-daily-readers");
-  if(node)node.innerHTML=familyRecordMarkup();
+  const node=document.getElementById("today-readers");
+  if(node)node.innerHTML=readerList();
   const input=document.getElementById("show-family-member");
   if(input){input.checked=familyFlags?.has(input.dataset.uid)===true;input.disabled=familyFlags===null||input.dataset.saving==="1";}
 }
-function familyRecordMarkup(){
-  if(!familyReaderRows.length)return "";
-  return '<div class="panel-head" style="margin-top:12px"><h3>'+tr("Family · daily Wazifa","فیملی · روزانہ وظیفہ")+'</h3></div><ol class="reader-list">'+
-    [...familyReaderRows].sort((a,b)=>(b.total+b.manualTotal)-(a.total+a.manualTotal)).map((row,index)=>
-      '<li><span class="dashboard-reader-rank">'+(index+1)+'</span><span class="dashboard-reader-avatar">'+avatar({name:row.name||"Member",photo:""})+
-      '</span><span class="reader-person"><b>'+esc(row.name||"Member")+'</b><small>'+tr("Family","فیملی")+
-      ' · '+tr("Tasbih: ","تسبیح: ")+displayNumber(row.total)+' · '+tr("Offline: ","آف لائن: ")+displayNumber(row.manualTotal)+
-      '</small></span><strong class="dashboard-reader-count"><bdi dir="ltr">'+displayNumber(row.total+row.manualTotal)+'</bdi></strong></li>').join("")+'</ol>';
+// Build only the same public-facing member label and level already displayed
+// on the native side, using the verified owner directory for BOTH sides.
+function familyDirectoryMetadata(directory){
+  const valid=directory.filter(x=>x.uid&&Number.isSafeInteger(Number(x.memberNumber))&&Number(x.memberNumber)>0);
+  const ranks=new Map();
+  for(const side of ["male","female"]){
+    valid.filter(x=>(x.gender==="female"?"female":"male")===side).sort((a,b)=>Number(a.memberNumber)-Number(b.memberNumber))
+      .forEach((x,i)=>ranks.set(x.uid,i+1));
+  }
+  const rows=valid.map(x=>{
+    const female=x.gender==="female",id=Number(x.memberNumber),sideNumber=x.sideNumber??(female&&(id===2||id===3)?id-1:ranks.get(x.uid));
+    return {id,uid:x.uid,gender:female?"Female":"Male",sideNumber,inviterUid:x.inviterUid||null,
+      isMasterFounder:x.role==="owner"&&!female,isFoundingSpouse:female&&Number(sideNumber)===1,
+      deleted:x.deleted===true,disabled:x.disabled===true};
+  });
+  const identity=buildGroupIdentity(rows),out=new Map();
+  for(const p of rows){
+    if(p.deleted||p.disabled)continue;
+    const kids=rows.filter(x=>x.uid!==p.uid&&x.gender===p.gender&&x.inviterUid===p.uid&&!x.deleted);
+    const g=identity.get(p.id),base=p.isMasterFounder||p.isFoundingSpouse?1:0;
+    const label=[(p.gender==="Female"?"F":"M")+p.sideNumber,g?.membership,kids.length&&g?.owned?g.owned+"1":""].filter(Boolean).join(" ");
+    out.set(p.uid,{label,level:base+kids.length});
+  }
+  return out;
 }
 function familyProfileCheckbox(person){
   if(!person.uid||!["Male","Female"].includes(person.gender)||person.deleted||person.disabled)return "";
@@ -2881,7 +2897,7 @@ function readerAuditMarkup(){
  const missing=total-listed;
  return '<div class="reader-audit-summary">'+
    tr("Saved day total: ","تاریخ کا محفوظ کل شمار: ")+displayNumber(total)+' · '+
-   tr("Listed members: ","فہرست کا شمار: ")+displayNumber(listed)+
+   (familyReaderRows.length?tr("Own community count: ","اپنی کمیونٹی کا شمار: "):tr("Listed members: ","فہرست کا شمار: "))+displayNumber(listed)+
    (missing>0?"":missing<0?'<p style="margin:4px 0;color:#c98b24">'+tr("Totals differ; verify after sync.","شمار میں فرق ہے؛ سنک کے بعد تصدیق کریں۔")+'</p>':"")+'</div>';
 }
 function refreshReaderAudit(){
@@ -2905,21 +2921,29 @@ function readerCountAndTarget(row,day,goalRows,canViewTarget){
 function readerList(){
  const historical=readerListDay!==null&&!!currentUser()?.uid;
  const raw=historical?previousDayReaders:todayReaders;
- const selected=raw?.filter(row=>users.some(p=>p.uid===row.uid&&(currentUser()?.isOwner||(!p.disabled&&!p.deleted))&&(p.gender==="Female")===(window.duroodCurrentSide==="female")));
+ const native=raw?.filter(row=>users.some(p=>p.uid===row.uid&&(currentUser()?.isOwner||(!p.disabled&&!p.deleted))&&(p.gender==="Female")===(window.duroodCurrentSide==="female")));
+ const selected=native===undefined?undefined:[...new Map([...native,...familyReaderRows.map(row=>({...row,family:true}))].map(row=>[row.uid,row])).values()]
+   .sort((a,b)=>(b.total+b.manualTotal)-(a.total+a.manualTotal));
  if(historical&&readerListError)return tr("Could not load this date. Try again.","اس تاریخ کا ریکارڈ لوڈ نہیں ہوا۔ دوبارہ کوشش کریں۔");
  if(!selected)return tr("Loading selected date…","منتخب تاریخ کا ریکارڈ لوڈ ہو رہا ہے…");
  if(!selected.length)return tr("No saved Durood found for this date.","اس تاریخ کے لیے درود شریف کا محفوظ ریکارڈ نہیں ملا۔");
  const now=Date.now();
  return '<ol class="reader-list">'+selected.map((row,index)=>{
-   const online=presenceOnline(row.uid,now),active=online && row.lastTap>0 && now-row.lastTap<60000;
+   const shared=row.family===true;
+   const ownerPresence=currentUser()?.isOwner===true;
+   const familySeen=familyPresence.get(row.uid);
+   const online=shared&&!ownerPresence?Number(familySeen)>0&&now-Number(familySeen)<180000:presenceOnline(row.uid,now);
+   const active=online && row.lastTap>0 && now-row.lastTap<60000;
    const lastReading=Math.max(row.lastTap||0,row.lastManual||0);
    const seconds=Math.max(0,Math.floor((now-lastReading)/1000));
-   const status=window.duroodMemberLoginStatus?.presenceReady!==true?tr("Status unknown","اسٹیٹس نامعلوم"):active?tr("Online · reading","آن لائن · تسبیح جاری"):online?tr("Online","آن لائن"):tr("Offline","آف لائن");
+   const presenceReady=shared&&!ownerPresence?familyPresence.has(row.uid):window.duroodMemberLoginStatus?.presenceReady===true;
+   const status=!presenceReady?tr("Status unknown","اسٹیٹس نامعلوم"):active?tr("Online · reading","آن لائن · تسبیح جاری"):online?tr("Online","آن لائن"):tr("Offline","آف لائن");
    // Join the reader UID to the authenticated member directory, never guess an ID or level.
    const person=users.find(member=>member.uid===row.uid);
-   const picture=avatar(person||{name:row.name||'',photo:''});
-   const memberId=person?displayId(person.id):'—';
-   const level=person?String(memberLevel(person)):'—';
+   const meta=shared?familyDisplayMeta.get(row.uid):null;
+   const picture=shared?avatar({name:row.name||'',photo:familyPortraits.get(row.uid)||''}):avatar(person||{name:row.name||'',photo:''});
+   const memberId=shared?esc(meta?.label||'—'):person?displayId(person.id):'—';
+   const level=shared&&Number.isSafeInteger(meta?.level)?String(meta.level):person?String(memberLevel(person)):'—';
    const own=row.uid===currentUser()?.uid;
    const canViewTarget=own||currentUser()?.isOwner===true;
    const goalRows=readerGoalsByUid.get(row.uid)??(own?memberReaderGoalRows:null);
@@ -3230,7 +3254,7 @@ function overview() {
    tr("Dashboard accounting from 1 November 2026; week starts Monday. Earlier records are preserved.","ڈیش بورڈ کا حساب یکم نومبر 2026 سے؛ ہفتہ پیر سے شروع۔ پرانا ریکارڈ محفوظ ہے۔")+'</p>'+
    '<section class="panel section readers-section"><div class="reader-card-heading"><h2><span aria-hidden="true">♧</span> '+
      tr("Reading Tasbih today","آج تسبیح پڑھنے والے")+
-   '</h2>'+(currentUser()?.uid?'<div class="reader-date-nav" dir="ltr"><button type="button" class="button secondary" data-action="reader-list-day" data-value="-1" aria-label="'+tr("Previous date","پچھلی تاریخ")+'">−</button><bdi id="reader-list-date">'+readerDayLabel()+'</bdi><button type="button" class="button secondary" data-action="reader-list-day" data-value="1" aria-label="'+tr("Next date","اگلی تاریخ")+'"'+(readerDayLabel()>=globalDateKey()?' disabled':'')+'>+</button></div>':"")+'</div><div id="reader-audit">'+readerAuditMarkup()+'</div>'+feedback("legacy-reader-check")+'<div id="today-readers">'+readerList()+'</div><div id="family-daily-readers">'+familyRecordMarkup()+'</div></section>'+
+   '</h2>'+(currentUser()?.uid?'<div class="reader-date-nav" dir="ltr"><button type="button" class="button secondary" data-action="reader-list-day" data-value="-1" aria-label="'+tr("Previous date","پچھلی تاریخ")+'">−</button><bdi id="reader-list-date">'+readerDayLabel()+'</bdi><button type="button" class="button secondary" data-action="reader-list-day" data-value="1" aria-label="'+tr("Next date","اگلی تاریخ")+'"'+(readerDayLabel()>=globalDateKey()?' disabled':'')+'>+</button></div>':"")+'</div><div id="reader-audit">'+readerAuditMarkup()+'</div>'+feedback("legacy-reader-check")+'<div id="today-readers">'+readerList()+'</div></section>'+
    '</div>';
 }
 
@@ -6596,9 +6620,36 @@ function observeCounters(side){
   const stillCurrent=()=>!classicLogoutBlocked()&&auth.currentUser?.uid===observedUid&&window.duroodCurrentSide===side;
   // Family visibility is an independent display-only ACL. Never mix these rows
   // into the real side's totals, ranking, member directory or personal ledger.
-  familyFlags=null;familyReaderRows=[];refreshFamilyRecord();
+  familyFlags=null;familyReaderRows=[];familyDisplayMeta=new Map();familyPortraits=new Map();familyPresence=new Map();refreshFamilyRecord();
   const familyOther=side==="male"?"female":"male";
-  const familyStops=new Map(),familyRows=new Map();
+  const familyStops=new Map(),familyRows=new Map(),familyInfoStops=new Map(),familyStoredMeta=new Map(),familyMetaWrites=new Set();
+  let ownerFamilyMeta=null;
+  const clearFamilyInfo=()=>{for(const stops of familyInfoStops.values())stops.forEach(stop=>stop());familyInfoStops.clear();familyPortraits.clear();familyPresence.clear();familyDisplayMeta.clear();};
+  function syncFamilyMetadata(){
+    if(!stillCurrent()||currentProfile?.role!=="owner"||!ownerFamilyMeta||!familyFlags)return;
+    for(const [uid,gender] of familyFlags){
+      const meta=ownerFamilyMeta.get(uid),old=familyStoredMeta.get(uid);
+      if(!meta||familyMetaWrites.has(uid)||(old?.label===meta.label&&old?.level===meta.level))continue;
+      familyMetaWrites.add(uid);
+      updateDoc(doc(db,"familyDailyReaders",uid),meta).catch(e=>console.warn("Family display metadata",e.code)).finally(()=>familyMetaWrites.delete(uid));
+    }
+  }
+  function syncFamilyInfo(wanted){
+    for(const [uid,stops] of familyInfoStops)if(!wanted.has(uid)){stops.forEach(stop=>stop());familyInfoStops.delete(uid);familyPortraits.delete(uid);familyPresence.delete(uid);familyDisplayMeta.delete(uid);}
+    for(const uid of wanted){
+      const meta=ownerFamilyMeta?.get(uid)||familyStoredMeta.get(uid);
+      if(meta)familyDisplayMeta.set(uid,meta);
+      if(familyInfoStops.has(uid))continue;
+      const valid=()=>stillCurrent()&&familyFlags?.get(uid)===familyOther;
+      const stops=[onSnapshot(doc(db,"memberPhotos",uid),{includeMetadataChanges:true},snap=>{
+        if(valid()&&!snap.metadata.fromCache){familyPortraits.set(uid,snap.exists()?snap.data().image:"");refreshFamilyRecord();}
+      },err=>{familyPortraits.delete(uid);if(valid())refreshFamilyRecord();console.warn("Family photo unavailable",err.code);})];
+      if(currentProfile?.role!=="owner")stops.push(onSnapshot(doc(db,"familyReaderPresence",uid),{includeMetadataChanges:true},snap=>{
+        if(valid()&&!snap.metadata.fromCache){familyPresence.set(uid,snap.exists()?snap.data().seen?.toMillis?.()||0:0);refreshFamilyRecord();}
+      },err=>{familyPresence.delete(uid);if(valid())refreshFamilyRecord();console.warn("Family presence unavailable",err.code);}));
+      familyInfoStops.set(uid,stops);
+    }
+  }
   let familyDay="";
   const publishFamily=()=>{if(stillCurrent()){familyReaderRows=[...familyRows.values()];refreshFamilyRecord();}};
   const clearFamilyReaders=()=>{for(const stop of familyStops.values())stop();familyStops.clear();familyRows.clear();};
@@ -6606,7 +6657,8 @@ function observeCounters(side){
     if(!stillCurrent())return;
     const day=readerDayLabel();
     if(day!==familyDay){clearFamilyReaders();familyDay=day;}
-    const wanted=new Set([...familyFlags||[]].filter(([,gender])=>gender===familyOther).map(([uid])=>uid));
+    const wanted=new Set([...familyFlags||[]].filter(([uid,gender])=>gender===familyOther&&(!ownerFamilyMeta||ownerFamilyMeta.has(uid))).map(([uid])=>uid));
+    syncFamilyInfo(wanted);
     for(const [uid,stop] of familyStops)if(!wanted.has(uid)){stop();familyStops.delete(uid);familyRows.delete(uid);}
     for(const uid of wanted)if(!familyStops.has(uid)){
       const ref=doc(db,"genderStats",familyOther,"days",day,"readers",uid);
@@ -6623,14 +6675,15 @@ function observeCounters(side){
   window.duroodSaveFamilyFlag=async(uid,gender,enabled)=>{
     if(!stillCurrent()||currentProfile?.role!=="owner"||familyFlags===null||!["male","female"].includes(gender))throw Error("Owner required");
     const ref=doc(db,"familyDailyReaders",uid);
-    if(enabled)await setDoc(ref,{gender});else await deleteDoc(ref);
+    if(enabled)await setDoc(ref,{gender,...(ownerFamilyMeta?.get(uid)||{})});else await deleteDoc(ref);
   };
   const familyRef=collection(db,"familyDailyReaders");
   const stopFamilyFlags=onSnapshot(currentProfile?.role==="owner"?familyRef:query(familyRef,where("gender","==",familyOther)),{includeMetadataChanges:true},snap=>{
     if(!stillCurrent()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
     familyFlags=new Map(snap.docs.map(d=>[d.id,d.data().gender]));
-    syncFamilyReaders();refreshFamilyRecord();
-  },err=>{if(stillCurrent()){familyFlags=null;clearFamilyReaders();publishFamily();refreshFamilyRecord();}console.warn("Family visibility unavailable",err.code);});
+    familyStoredMeta.clear();for(const d of snap.docs)familyStoredMeta.set(d.id,d.data());
+    syncFamilyReaders();syncFamilyMetadata();refreshFamilyRecord();
+  },err=>{if(stillCurrent()){familyFlags=null;clearFamilyReaders();clearFamilyInfo();publishFamily();refreshFamilyRecord();}console.warn("Family visibility unavailable",err.code);});
 
   welcomeSettingsReady=false;
   const stopWelcome=onSnapshot(doc(db,"appSettings","dashboardWelcome"),{includeMetadataChanges:true},snap=>{
@@ -6774,7 +6827,7 @@ function observeCounters(side){
       })):null;
       refreshDashboardTargetCards();scheduleCombinedPublish();
     }
-    bridge.readerDirectoryGoals(observedUid,rows.map(r=>[r.meta.uid,r.daily]));
+    bridge.readerDirectoryGoals(observedUid,(currentProfile?.role==="owner"?allRows:rows).map(r=>[r.meta.uid,r.daily]));
     const verifiedRows=rows.filter(r=>Array.isArray(r.daily)).map(r=>({daily:r.daily,legacy:r.legacy,...r.meta}));
      const complete=goalDirectoryReady&&verifiedRows.length===rows.length;
      bridge.aggregateGoalRows(observedUid,complete?verifiedRows:null,verifiedRows.length?verifiedRows:null);
@@ -6787,7 +6840,10 @@ function observeCounters(side){
       if(!stillCurrent()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
       const directoryRows=snap.docs.map(d=>({...d.data(),uid:d.id}));
       refreshOnDirectoryChange(directoryRows);
-      if(isGoalOwner)bridge.liveMemberCounts(observedUid,directoryRows,true,side);
+      if(isGoalOwner){
+        bridge.liveMemberCounts(observedUid,directoryRows,true,side);
+        ownerFamilyMeta=familyDirectoryMetadata(directoryRows);syncFamilyReaders();syncFamilyMetadata();
+      }
       goalDirectoryReady=isGoalOwner||snap.size<200;
       const directory=new Map(snap.docs.filter(d=>{
         // Match the member directory's legacy-gender handling and never
@@ -7035,7 +7091,7 @@ function observeCounters(side){
     timer=setTimeout(watchDays,Math.max(100,globalDayEnd(today)-globalNow()+100));
   }
   watchDays();
-  stopCounters=()=>{stopFamilyFlags();clearFamilyReaders();familyFlags=null;familyReaderRows=[];delete window.duroodSyncFamilyReaders;delete window.duroodSaveFamilyFlag;refreshFamilyRecord();window.removeEventListener("focus",retryPhotos);for(const stop of photoStops.values())stop();photoStops.clear();stopGoalDirectory();stopInviteDirectory();clearTimeout(groupRefreshTimer);for(const r of goalMembers.values())r.stops.forEach(stop=>stop());goalMembers.clear();stopGroupTitle();stopWelcome();stopCombinedTargets();window.removeEventListener("focus",retryCombinedOnFocus);window.removeEventListener("online",retryCombinedOnFocus);clearTimeout(publishTimer);stopOppositeDays();stopMemberTargets();stopMemberGroup();stopMemberDays();stopGroupStats();stopGroupYear();stopWirdTotals();stopOppositeAuditWirds();targetAuditOppositeWirds=null;for(const stop of ownWirdStops.values())stop();ownWirdStops.clear();delete window.duroodWatchOwnGroupWirds;stopTotal();stopDays();stopRows();stopHistory();historyGeneration++;if(window.duroodWatchReaderDate===watchReaderDate)delete window.duroodWatchReaderDate;stopSharedDays();clearInterval(pulse);clearTimeout(timer);};
+  stopCounters=()=>{stopFamilyFlags();clearFamilyReaders();clearFamilyInfo();familyFlags=null;familyReaderRows=[];delete window.duroodSyncFamilyReaders;delete window.duroodSaveFamilyFlag;refreshFamilyRecord();window.removeEventListener("focus",retryPhotos);for(const stop of photoStops.values())stop();photoStops.clear();stopGoalDirectory();stopInviteDirectory();clearTimeout(groupRefreshTimer);for(const r of goalMembers.values())r.stops.forEach(stop=>stop());goalMembers.clear();stopGroupTitle();stopWelcome();stopCombinedTargets();window.removeEventListener("focus",retryCombinedOnFocus);window.removeEventListener("online",retryCombinedOnFocus);clearTimeout(publishTimer);stopOppositeDays();stopMemberTargets();stopMemberGroup();stopMemberDays();stopGroupStats();stopGroupYear();stopWirdTotals();stopOppositeAuditWirds();targetAuditOppositeWirds=null;for(const stop of ownWirdStops.values())stop();ownWirdStops.clear();delete window.duroodWatchOwnGroupWirds;stopTotal();stopDays();stopRows();stopHistory();historyGeneration++;if(window.duroodWatchReaderDate===watchReaderDate)delete window.duroodWatchReaderDate;stopSharedDays();clearInterval(pulse);clearTimeout(timer);};
 }
 let presenceUid="",presenceTimer=null,presenceLast=0,presenceBusy=false,presenceGeneration=0;
 function startPresence(profile){
@@ -7044,10 +7100,18 @@ function startPresence(profile){
  presenceUid=profile.uid;
  const generation=presenceGeneration,uid=profile.uid;
  const ref=doc(db,"memberPresence",uid+"_"+sessionId());
+ let sharesFamily=false;
+ const familyPresenceRef=doc(db,"familyReaderPresence",uid);
+ const updateFamilyPresence=()=>setDoc(familyPresenceRef,{seen:serverTimestamp()}).catch(error=>console.warn("Family status unavailable",error?.code));
+ const stopOwnFamily=onSnapshot(doc(db,"familyDailyReaders",uid),{includeMetadataChanges:true},snap=>{
+   if(generation!==presenceGeneration||auth.currentUser?.uid!==uid||snap.metadata.fromCache)return;
+   const changed=!sharesFamily&&snap.exists();sharesFamily=snap.exists();
+   if(changed&&!document.hidden)void updateFamilyPresence();
+ },()=>{sharesFamily=false;});
  const pulse=async(force=false)=>{
   if(generation!==presenceGeneration||auth.currentUser?.uid!==uid||classicLogoutBlocked()||document.hidden||navigator.onLine===false||presenceBusy||(Date.now()-presenceLast<(force?15000:110000)))return;
   presenceBusy=true;presenceLast=Date.now();
-  try{await setDoc(ref,{uid,device:sessionId(),gender:profile.gender==="female"?"female":"male",seen:serverTimestamp()});}
+  try{await setDoc(ref,{uid,device:sessionId(),gender:profile.gender==="female"?"female":"male",seen:serverTimestamp()});if(sharesFamily)await updateFamilyPresence();}
   catch(error){console.warn("Foreground presence unavailable",error?.code||error);}
   finally{if(generation===presenceGeneration)presenceBusy=false;}
  };
@@ -7055,7 +7119,7 @@ function startPresence(profile){
  document.addEventListener("visibilitychange",wake);
  window.addEventListener("focus",wake);window.addEventListener("pageshow",wake);window.addEventListener("online",wake);
  presenceTimer=setInterval(()=>void pulse(),120000);
- presenceCleanup=()=>{document.removeEventListener("visibilitychange",wake);window.removeEventListener("focus",wake);window.removeEventListener("pageshow",wake);window.removeEventListener("online",wake);};
+ presenceCleanup=()=>{stopOwnFamily();document.removeEventListener("visibilitychange",wake);window.removeEventListener("focus",wake);window.removeEventListener("pageshow",wake);window.removeEventListener("online",wake);};
  void pulse(true);
 }
 let presenceCleanup=()=>{};

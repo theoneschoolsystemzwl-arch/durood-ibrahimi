@@ -1,4 +1,4 @@
-const RELEASE="family-daily-wazifa-20261206-v41";
+const RELEASE="family-reader-details-20261206-v42";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}

@@ -754,7 +754,14 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,deleteDo
   await assertFails(setDoc(familyFlag(newDb,newId),{gender:"male"}));
   await assertFails(setDoc(familyFlag(ownerDb,newId),{gender:"female"}));
   await assertFails(setDoc(familyFlag(ownerDb,newId),{gender:"male",name:"Private"}));
-  await assertSucceeds(setDoc(familyFlag(ownerDb,newId),{gender:"male"}));
+  await assertSucceeds(setDoc(familyFlag(ownerDb,newId),{gender:"male",label:"M2 A2",level:0}));
+  await assertFails(setDoc(familyFlag(ownerDb,newId),{gender:"male",label:"M2",level:-1}));
+  await assertSucceeds(getDoc(familyFlag(newDb,newId)));
+  await assertSucceeds(setDoc(doc(newDb,"familyReaderPresence",newId),{seen:serverTimestamp()}));
+  await assertSucceeds(getDoc(doc(femaleDb,"familyReaderPresence",newId)));
+  await assertFails(setDoc(doc(femaleDb,"familyReaderPresence",newId),{seen:serverTimestamp()}));
+  await assertSucceeds(getDoc(doc(femaleDb,"memberPhotos",newId)));
+  await assertFails(getDocs(collection(femaleDb,"memberPhotos")));
   await assertSucceeds(setDoc(familyFlag(ownerDb,"woman-uid"),{gender:"female"}));
   await assertSucceeds(getDocs(query(collection(femaleDb,"familyDailyReaders"),where("gender","==","male"))));
   await assertSucceeds(getDocs(query(collection(newDb,"familyDailyReaders"),where("gender","==","female"))));
@@ -768,6 +775,9 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,deleteDo
   await assertSucceeds(deleteDoc(familyFlag(ownerDb,"woman-uid")));
   await assertFails(getDoc(familyReader(femaleDb,"male",newId)));
   await assertFails(getDoc(familyReader(newDb,"female","woman-uid")));
+  await assertFails(getDoc(doc(femaleDb,"memberPhotos",newId)));
+  await assertFails(getDoc(doc(femaleDb,"familyReaderPresence",newId)));
+  await assertFails(setDoc(doc(newDb,"familyReaderPresence",newId),{seen:serverTimestamp()}));
   // Same achievement milestones for women; no cross-gender reading of group member totals, photos or wallets.
   const fw=doc(femaleDb,"royalWallets","woman-uid");
   await assertSucceeds(setDoc(fw,{wd:0,gs:0,rr:0,claimed:0}));

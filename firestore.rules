@@ -797,10 +797,11 @@ service cloud.firestore {
         request.resource.data.email is string && request.resource.data.email.size() <= 254;
     }
     match /memberPhotos/{uid} {
-      // Profile portraits are visible to active members of the same gender only.
+      // A marked family member's portrait may also appear in the other daily list.
       // Private member records and photo writes remain restricted.
       allow get: if (self(uid) && currentMember()) || (owner() && exists(memberPath(uid))) ||
-        (currentMember() && active(uid) && matchingGender(get(memberPath(uid)).data));
+        (currentMember() && active(uid) && matchingGender(get(memberPath(uid)).data)) ||
+        familyReaderVisible(uid);
       allow create, update: if self(uid) && currentMember() &&
         request.resource.data.keys().hasOnly(['image']) &&
         request.resource.data.image is string && request.resource.data.image.size() <= 180000 &&
@@ -1416,15 +1417,33 @@ service cloud.firestore {
       allow create: if validDayIncrement(0);
       allow update: if validDayIncrement(resource.data.total);
     }
-    // Owner-selected display-only sharing. The registry contains no profile details,
-    // and grants only individual saved reader documents, never an opposite-side list.
+    // Only the selected reader's public display label, level, portrait and
+    // heartbeat are shared; private profile details and device IDs remain blocked.
+    function familyReaderVisible(uid) {
+      let flag = /databases/$(database)/documents/familyDailyReaders/$(uid);
+      return currentMember() && active(uid) && !matchingGender(get(memberPath(uid)).data) &&
+        exists(flag) && get(flag).data.gender == genderOf(get(memberPath(uid)).data);
+    }
     match /familyDailyReaders/{uid} {
+      allow get: if self(uid) && currentMember();
       allow get, list: if owner() || (currentMember() && resource.data.gender == (myGender() == 'male' ? 'female' : 'male'));
       allow create, update: if owner() && active(uid) &&
-        request.resource.data.keys().hasOnly(['gender']) &&
+        request.resource.data.keys().hasOnly(['gender','label','level']) &&
         validGender(request.resource.data.gender) &&
-        request.resource.data.gender == genderOf(get(memberPath(uid)).data);
+        request.resource.data.gender == genderOf(get(memberPath(uid)).data) &&
+        ((!request.resource.data.keys().hasAny(['label','level'])) ||
+          (request.resource.data.label is string && request.resource.data.label.matches('^[MF][0-9]+( [A-Z]+[0-9]+){0,2}$') &&
+           request.resource.data.level is int && request.resource.data.level >= 0));
       allow delete: if owner();
+    }
+    match /familyReaderPresence/{uid} {
+      function marked() {
+        let flag=/databases/$(database)/documents/familyDailyReaders/$(uid);
+        return exists(flag) && get(flag).data.gender==myGender();
+      }
+      allow get: if owner() || (self(uid) && currentMember()) || familyReaderVisible(uid);
+      allow create, update: if self(uid) && currentMember() && marked() &&
+        request.resource.data.keys().hasOnly(['seen']) && request.resource.data.seen==request.time;
     }
     match /genderStats/{gender}/days/{day}/readers/{uid} {
       function sharedFamilyReader() {

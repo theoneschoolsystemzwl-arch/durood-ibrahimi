@@ -406,7 +406,7 @@ console.log("Wazifa regression checks passed (numbering, fixed continuation, dat
  assert.equal(format(row,"2026-11-23",history,true),"75 / —");
  assert.equal(format(row,"2026-11-25",null,true),"75 / —");
  assert.equal(format(row,"2026-11-25",history,false),"75");
- assert(classic.includes("bridge.readerDirectoryGoals(observedUid,rows.map(r=>[r.meta.uid,r.daily]))"));
+ assert(classic.includes('bridge.readerDirectoryGoals(observedUid,(currentProfile?.role==="owner"?allRows:rows).map(r=>[r.meta.uid,r.daily]))'));
 }
 
 // Foreground presence is independent of the login lease and group membership.
@@ -864,4 +864,25 @@ assert(sharing.includes('tx.set(newItem,{...config,uid,total:0,today:0') && shar
  assert(ctx.isManualBackdropClick({target:modal,clientX:5,clientY:200},modal));
  assert(!ctx.isManualBackdropClick({target:modal,clientX:100,clientY:200},modal));
  assert(!ctx.isManualBackdropClick({target:{},clientX:5,clientY:200},modal));
+}
+
+// Family readers merge into the identical ranked card list; no separate heading or duplicate.
+{
+ const html=fs.readFileSync("public/classic-app.html","utf8");
+ const start=html.indexOf("function readerList(){"),end=html.indexOf("const dashboardCountStart=",start);
+ const uid="family-id",photo="data:image/jpeg;base64,AAAA";
+ const ctx=vm.createContext({readerListDay:null,todayReaders:[{uid:"native",name:"Native",total:100,manualTotal:3}],previousDayReaders:null,
+   readerListError:false,users:[{uid:"native",id:1,gender:"Female",name:"Native"}],currentUser:()=>({uid:"owner",isOwner:true}),
+   window:{duroodCurrentSide:"female",duroodMemberLoginStatus:{presenceReady:true}},
+   familyReaderRows:[{uid,name:"Ahad",total:249,manualTotal:0,lastTap:Date.now()}],
+   familyDisplayMeta:new Map([[uid,{label:"M3 A3",level:2}]]),familyPortraits:new Map([[uid,photo]]),familyPresence:new Map(),
+   presenceOnline:who=>who===uid,memberLevel:()=>0,readerGoalsByUid:new Map([[uid,[{goal:500}]]]),
+   readerCountAndTarget:(r,d,g)=>r.total+" / "+(g?.[0]?.goal??100),readerDayLabel:()=>"2026-12-05",memberReaderGoalRows:null,
+   timeFormat:{format:()=>"12:30"},formatNumber:String,displayNumber:String,displayId:()=>"F1 A1",esc:String,tr:x=>x,avatar:p=>p.photo||"avatar"});
+ vm.runInContext(html.slice(start,end),ctx);
+ const markup=vm.runInContext("readerList()",ctx);
+ assert.equal((markup.match(/<ol class="reader-list">/g)||[]).length,1);
+ assert(markup.indexOf("Ahad")<markup.indexOf("Native"));
+ assert(markup.includes(photo)&&markup.includes("M3 A3")&&markup.includes("Level 2")&&markup.includes("Online · reading")&&markup.includes("Last reading")&&markup.includes("500"));
+ assert(!markup.includes("Family · daily Wazifa"));
 }
