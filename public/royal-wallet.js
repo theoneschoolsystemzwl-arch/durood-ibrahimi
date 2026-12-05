@@ -1,7 +1,7 @@
 import {auth,db} from "./firebase-client.js";
 import {doc,collection,query,limit,getDocsFromServer,getDocFromServer,runTransaction,serverTimestamp,setDoc,writeBatch,increment,where,startAfter,onSnapshot} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import {SHOP} from "./royal-catalog.js?v=3";
-import {configuredMissions,historicalCertificates,dateKey,missingManualGroupCount,effectiveGroupHistory,LEGACY_MANUAL_CUTOFF} from "./royal-history.js?v=2";
+import {configuredMissions,historicalCertificates,dateKey,missingManualGroupCount,effectiveGroupHistory,LEGACY_MANUAL_CUTOFF,prayerRewards,prayerCertificates,prayerCount,isPrayerRow} from "./royal-history.js?v=3";
 export const WD_PER_GS=250000, GS_PER_RR=2;
 const exchangeRef=()=>doc(db,"royalSettings","exchangeRates");
 const checkedExchangeRate=n=>{if(!Number.isSafeInteger(n)||n<1||n>1000000000)throw Error("Invalid exchange rate");return n;};
@@ -159,22 +159,24 @@ function achievementEditorFrom(s){
  const revision=data.revision??0;
  if(!Number.isSafeInteger(revision)||revision<0)throw Error("Invalid achievement revision");
  const layout=data.layout===undefined?null:checkedAchievementLayout(data.layout).map(c=>({...c,rows:c.rows.map(m=>({...m,reward:typeof m.id==="number"?rewards[m.id-1]:m.reward}))}));
- return {rewards,layout,revision};
+ return {rewards,layout:layout?.map(c=>({...c,rows:c.rows.filter(m=>m.id!==102&&(c.id!=="Members"||m.id===101)&&!isPrayerRow(m.id))}))??null,revision,prayerRewards:prayerRewards(data)};
 }
 export async function readAchievementEditor(){return achievementEditorFrom(await getDocFromServer(achievementRef()));}
 export async function saveAchievementEditor(uid,layout,expectedRevision){
- ref(uid);const checked=checkedAchievementLayout(layout),r=achievementRef(),rewards=defaultRewards();
+ ref(uid);const prayerRows=layout.flatMap(c=>c.rows).filter(m=>isPrayerRow(m.id)).sort((a,b)=>a.target-b.target);
+ const rates=prayerRows.length?prayerRewards({prayerRewards:prayerRows.map(m=>m.reward)}):null;
+ const checked=checkedAchievementLayout(layout.map(c=>({...c,rows:c.rows.filter(m=>m.id!==102&&(c.id!=="Members"||m.id===101)&&!isPrayerRow(m.id))}))),r=achievementRef(),rewards=defaultRewards();
  for(const c of checked)for(const m of c.rows)if(typeof m.id==="number")rewards[m.id-1]=m.reward;
- await runTransaction(db,async tx=>{const old=achievementEditorFrom(await tx.get(r));if(old.revision!==expectedRevision)throw Error("Settings changed elsewhere. Reopen settings.");tx.set(r,{rewards,layout:checked,revision:old.revision+1,memberRate:rewards[100]});});
+ await runTransaction(db,async tx=>{const old=achievementEditorFrom(await tx.get(r));if(old.revision!==expectedRevision)throw Error("Settings changed elsewhere. Reopen settings.");tx.set(r,{rewards,layout:checked,revision:old.revision+1,memberRate:rewards[100],prayerRewards:rates??old.prayerRewards});});
  const saved=await readAchievementEditor();
- if(saved.revision!==expectedRevision+1||JSON.stringify(saved.layout)!==JSON.stringify(checked)||JSON.stringify(saved.rewards)!==JSON.stringify(rewards))throw Error("Achievement layout not confirmed");
+ if(saved.revision!==expectedRevision+1||JSON.stringify(saved.layout)!==JSON.stringify(checked)||JSON.stringify(saved.rewards)!==JSON.stringify(rewards)||(rates&&JSON.stringify(saved.prayerRewards)!==JSON.stringify(rates)))throw Error("Achievement layout not confirmed");
  return saved;
 }
 export async function saveAchievementRewards(uid,updates){
  ref(uid);const entries=Object.entries(updates);
  if(!entries.length||entries.some(([id,n])=>!Number.isInteger(Number(id))||Number(id)<1||Number(id)>102||!Number.isSafeInteger(n)||n<0||n>1000000000))throw Error("Invalid achievement reward");
  const r=achievementRef();
- await runTransaction(db,async tx=>{const old=achievementEditorFrom(await tx.get(r)),values=old.rewards;for(const [id,n] of entries){if(old.layout&&!old.layout.some(c=>c.rows.some(m=>m.id===Number(id))))throw Error("Deleted achievement");values[Number(id)-1]=n;}tx.set(r,old.layout?{rewards:values,layout:old.layout,revision:old.revision+1,memberRate:values[100]}:{rewards:values,memberRate:values[100]});});
+ await runTransaction(db,async tx=>{const old=achievementEditorFrom(await tx.get(r)),values=old.rewards;for(const [id,n] of entries){if(old.layout&&!old.layout.some(c=>c.rows.some(m=>m.id===Number(id))))throw Error("Deleted achievement");values[Number(id)-1]=n;}tx.set(r,old.layout?{rewards:values,layout:old.layout,revision:old.revision+1,memberRate:values[100],prayerRewards:old.prayerRewards}:{rewards:values,memberRate:values[100],prayerRewards:old.prayerRewards});});
  const values=await readAchievementRewards();if(entries.some(([id,n])=>values[Number(id)-1]!==n))throw Error("Achievement rewards not confirmed");return values;
 }
 // A direct referral is a registered member with an immutable inviterUid.
@@ -353,13 +355,20 @@ export async function readHistoricalAchievements(uid){
  await ownManualRepairs.get(uid);
  const [items,receipts,evidence]=await Promise.all([allRewardDocs(collection(db,"royalAchievementEntitlements",uid,"items")),allRewardDocs(collection(db,"royalAchievementClaims",uid,"items")),groupEvidence(uid)]);
  const verifiedItems=settings?await ensureOwnAchievements(uid,evidence,items,profile,settings):items.map(x=>({id:x.id,data:x.data()}));
+ const prayerDays=await allRewardDocs(collection(db,"memberPrivate",uid,"prayers")).then(rows=>rows.map(x=>({id:x.id,...x.data()}))).catch(e=>{console.warn("Prayer history retry needed",e);return null;});
+ const today=dateKey(new Date()),prayerToday=prayerDays===null?null:prayerCount(prayerDays.find(x=>x.id===today)?.statuses);
+ const known=new Set(verifiedItems.map(x=>x.id));
+ if(prayerDays)for(const {id,...d} of prayerCertificates(prayerDays,settings,today)){
+  if(known.has(id))continue;
+  try{const data=await runTransaction(db,async tx=>{const r=historyRef(uid,id),prior=await tx.get(r);if(prior.exists())return prior.data();tx.set(r,d);return d;});verifiedItems.push({id,data});known.add(id);}catch(e){console.warn("Prayer verification retry needed",e);}
+ }
  const total=evidence.summary.total,dated=new Map(evidence.rows.map(x=>[x.id,x.count]));
  const periods={Daily:{},Weekly:{},Monthly:{},Annual:{}};
  for(const [day,count] of dated){if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isSafeInteger(count)||count<0)continue;const date=new Date(day+"T00:00:00Z");if(!Number.isFinite(date.getTime()))continue;date.setUTCDate(date.getUTCDate()-(date.getUTCDay()+6)%7);for(const [kind,key] of [["Daily",day],["Weekly",date.toISOString().slice(0,10)],["Monthly",day.slice(0,7)],["Annual",day.slice(0,4)]])periods[kind][key]=(periods[kind][key]??0)+count;}
  if([...dated.values()].filter(Number.isSafeInteger).reduce((a,b)=>a+b,0)>total)for(const k of Object.keys(periods))periods[k]={};
  const claimed=new Set(receipts.map(x=>x.id));
  const history=verifiedItems.map(x=>({...checkedHistory(x.id,x.data),collected:claimed.has(x.id)}));
- return {total,periods,history,pending:history.filter(x=>!x.collected)};
+ return {total,periods,prayerToday,history,pending:history.filter(x=>!x.collected)};
 }
 export async function claimHistoricalAchievement(uid,id){
  const wallet=ref(uid);if(!historyKey(id))throw Error("Invalid achievement");

@@ -1,4 +1,4 @@
-const RELEASE="tasbeeh-shop-quantity-20261204-v35";
+const RELEASE="royal-prayer-achievements-20261205-v40";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}

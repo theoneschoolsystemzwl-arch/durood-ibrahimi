@@ -1,10 +1,11 @@
 // Verify the actual wallet API using a server-only Firestore double.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import {prayerRewards,isPrayerRow} from "../public/royal-history.js";
 const records=new Map([["wazaifSettings/group",{active:true}]]);
 let rejectWrite=false,ignoreWrite=false;
 globalThis.__royalStatusTest={
- auth:{currentUser:{uid:"owner"}},db:{},SHOP:[],
+ auth:{currentUser:{uid:"owner"}},db:{},SHOP:[],prayerRewards,isPrayerRow,
  doc:(_db,...path)=>path.join("/"),
  collection:(_db,...path)=>path.join("/"),where:(...args)=>args,limit:n=>n,startAfter:s=>s.id,
  query:(path,...clauses)=>({path,clauses}),
@@ -15,7 +16,7 @@ globalThis.__royalStatusTest={
  serverTimestamp:()=>({toMillis:()=>123})
 };
 const source=fs.readFileSync("public/royal-wallet.js","utf8").replace(/^import .*;$/gm,"");
-const api=await import("data:text/javascript;base64,"+Buffer.from("const {auth,db,SHOP,doc,getDocFromServer,setDoc,runTransaction,serverTimestamp,collection,where,limit,startAfter,query,getDocsFromServer}=globalThis.__royalStatusTest;\n"+source).toString("base64"));
+const api=await import("data:text/javascript;base64,"+Buffer.from("const {auth,db,SHOP,doc,getDocFromServer,setDoc,runTransaction,serverTimestamp,collection,where,limit,startAfter,query,getDocsFromServer,prayerRewards,isPrayerRow}=globalThis.__royalStatusTest;\n"+source).toString("base64"));
 assert.deepEqual(await api.readExchangeRates(),{wdPerYd:250000,ydPerRr:2});
 assert.deepEqual(await api.saveExchangeRates("owner",25000,40),{wdPerYd:25000,ydPerRr:40});
 await assert.rejects(api.saveExchangeRates("owner",0,40),/Invalid exchange rate/);

@@ -186,6 +186,21 @@ const {doc,getDoc,getDocs,collection,query,where,limit,setDoc,updateDoc,deleteDo
   if((await getDoc(reversalWallet)).data().wd!==1675)throw Error("wrong historical payout");
   await assertFails(historyClaim(ownerDb,ownerId,historyId,200));
   await assertFails(deleteDoc(historyReceipt(ownerDb,ownerId,historyId)));
+  // Prayer tiers pay only the incremental amount per day and are private.
+  const prayerDay="2026-12-05", prayerId=i=>"mission:row-prayer-"+i+":"+prayerDay;
+  const prayerProof=(i,amount,count=2)=>({rowId:"row-prayer-"+i,category:"Prayer",period:prayerDay,count,target:i,amount});
+  await assertFails(setDoc(historyCert(ownerDb,ownerId,prayerId(1)),prayerProof(1,100)));
+  await assertSucceeds(setDoc(doc(ownerDb,"memberPrivate",ownerId,"prayers",prayerDay),{date:prayerDay,statuses:{fajr:"jamat",dhuhr:"solo",asr:"missed"},updatedAt:serverTimestamp()}));
+  await assertFails(setDoc(historyCert(ownerDb,ownerId,prayerId(3)),prayerProof(3,100,3)));
+  await assertFails(setDoc(historyCert(ownerDb,ownerId,prayerId(2)),prayerProof(2,200)));
+  await assertFails(setDoc(historyCert(newDb,ownerId,prayerId(1)),prayerProof(1,100)));
+  await assertSucceeds(setDoc(historyCert(ownerDb,ownerId,prayerId(1)),prayerProof(1,100)));
+  await assertSucceeds(setDoc(historyCert(ownerDb,ownerId,prayerId(2)),prayerProof(2,100)));
+  await assertSucceeds(historyClaim(ownerDb,ownerId,prayerId(1),100));
+  await assertSucceeds(historyClaim(ownerDb,ownerId,prayerId(2),100));
+  await assertFails(historyClaim(ownerDb,ownerId,prayerId(2),100));
+  assert.equal((await getDoc(reversalWallet)).data().wd,1875);
+
   await env.withSecurityRulesDisabled(async ctx=>{await deleteDoc(doc(ctx.firestore(),"wazaifGroupStats","main","members",ownerId));});
   await assertFails(deleteDoc(rewardProof(ownerDb,ownerId,newId)));
   await assertFails(getDoc(rewardProof(newDb,ownerId,newId)));

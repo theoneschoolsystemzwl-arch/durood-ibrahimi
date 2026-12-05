@@ -33,3 +33,16 @@ assert.deepEqual(evidence,{summary:{total:300},rows:[{id:"2026-12-02",count:300}
 assert.equal(historicalCertificates({...evidence,missions,joined:"2026-11-01",today:"2026-12-03"}).find(x=>x.category==="Daily").count,300);
 assert.throws(()=>effectiveGroupHistory({total:100},[],[{id:"2026-12-02",count:200}],400),/credit evidence/);
 console.log("Manual historical gap, already-covered counts, and separate achievement credit validated");
+
+const {prayerRewards,prayerCount,prayerCertificates}=await import("../public/royal-history.js");
+assert.deepEqual(prayerRewards(),[100,200,300,400,500]);
+assert.equal(prayerCount({fajr:"jamat",dhuhr:"solo",asr:"made",maghrib:"missed",isha:"clear",tahajjud:"solo"}),3);
+const full={fajr:"jamat",dhuhr:"solo",asr:"solo",maghrib:"jamat",isha:"solo"};
+const prayers=prayerCertificates([{id:"2026-12-04",statuses:full},{id:"2026-12-05",statuses:full},{id:"2026-12-06",statuses:{fajr:"solo",dhuhr:"jamat"}},{id:"2026-12-07",statuses:full}],null,"2026-12-06");
+assert.equal(prayers.length,7);
+assert.equal(prayers.filter(x=>x.period==="2026-12-05").reduce((a,b)=>a+b.amount,0),500);
+assert.equal(prayers.filter(x=>x.period==="2026-12-06").reduce((a,b)=>a+b.amount,0),200);
+assert.equal(new Set(prayers.map(x=>x.id)).size,7);
+assert.deepEqual(prayerCertificates([{id:"2026-12-05",statuses:full}],{prayerRewards:[10,10,30,40,50]},"2026-12-05").map(x=>x.amount),[10,20,10,10]);
+assert.throws(()=>prayerRewards({prayerRewards:[100,0,300,400,500]}));
+console.log("Daily prayer rewards: five unique increments, no double payout, daily reset, configurable cumulative rates, no future or prelaunch claims");
