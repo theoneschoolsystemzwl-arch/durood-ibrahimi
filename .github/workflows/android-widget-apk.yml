@@ -1,0 +1,34 @@
+name: Android home-screen widget APK
+on:
+  push:
+    paths:
+      - 'android-widget/**'
+      - '.github/workflows/android-widget-apk.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Android SDK
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Bundle existing attributed adhan recitations
+        run: |
+          mkdir -p android-widget/res/raw
+          BASE=https://raw.githubusercontent.com/nandxorandor/Athan/ad2bf1799add51cca4aaf1f123b1c212378c7786/app/src/main/assets/athan
+          curl -fsSL --retry 2 "$BASE/fajr/Developer_Athan-3_Fajr.mp3" -o android-widget/res/raw/adhan_fajr.mp3 || rm -f android-widget/res/raw/adhan_fajr.mp3
+          curl -fsSL --retry 2 "$BASE/developer/Developer_Athan-1.mp3" -o android-widget/res/raw/adhan_regular.mp3 || rm -f android-widget/res/raw/adhan_regular.mp3
+      - name: Build and verify signed test APK
+        run: bash android-widget/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Durood-Sharif-Widget
+          path: android-widget/dist/Durood-Sharif-Widget.apk
+          if-no-files-found: error
+          retention-days: 30

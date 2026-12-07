@@ -573,6 +573,7 @@ function updatePendingBell(count,open,recoveryCount=0){
  if(badge){badge.hidden=count===0;badge.textContent=String(count);}
 }
 function refreshPendingNotice(){
+ try{window.dispatchEvent(new Event('durood-widget-sync'));}catch{}
  const host=$("#wz-dashboard-pending");
  if(!host)return;
  if(!state.profile?.uid||auth.currentUser?.uid!==state.profile.uid){hidePendingNotice(host);updatePendingBell(0,false);return;}
@@ -2893,6 +2894,13 @@ document.addEventListener("durood:before-refresh",event=>{
  persistDraft();
 });
 window.duroodWazaif={
+ widgetSummary:()=>{
+  if(!state.profile?.uid||auth.currentUser?.uid!==state.profile.uid)return null;
+  subscribePersonal();if(!state.personalReady)return null;
+  const rows=personalList().map(pendingPersonalTask).filter(Boolean),group=window.duroodGroupPendingNotice?.();
+  if(group?.total>0)rows.push(group);
+  return {count:rows.length,remaining:rows.reduce((sum,row)=>sum+Math.max(0,Number(row.total)||0),0)};
+ },
  setMember,render,back,
  refreshPendingNotice,resetPendingNotice:()=>{state.noticeDismissed=false;state.noticeManual=false;state.noticeAutoOpen=false;},
  groupData:currentGroup,
