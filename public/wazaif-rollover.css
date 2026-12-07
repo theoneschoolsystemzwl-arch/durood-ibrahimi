@@ -1232,3 +1232,19 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 #wazaif-root .wz-hero-reader .wz-personal-progress .wz-catchup-left bdi {
  font-size:clamp(0.756392175rem,2.941525125vw,1.120581rem)!important;
 }
+
+/* V64: feedback immediately above Arabic; no diagnostic row. */
+#wazaif-root .wz-hero-reader .wz-reader-feedback-bar{margin:3px 0 0;gap:0}
+:root[data-theme] #wazaif-root .wz-hero-reader .wz-reader-save{
+ border-color:#3ba8ff!important;
+ box-shadow:0 0 7px #239fff,0 0 15px #007affaa,inset 0 0 10px #69c8ff85!important;
+}
+#wazaif-root .wz-hero-reader .wz-reader-save:focus-visible{outline-color:#70c7ff}
+#wazaif-root .wz-hero-reader .wz-ticker-controls{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:3px;align-items:center}
+#wazaif-root .wz-hero-reader .wz-ticker-setting{justify-content:space-between;gap:2px;white-space:nowrap}
+#wazaif-root .wz-hero-reader .wz-ticker-setting button{width:clamp(18px,6vw,29px)}
+#wazaif-root .wz-hero-reader .wz-ticker-setting output{min-width:18px}
+#wazaif-root .wz-hero-reader .wz-ticker-pause{min-height:25px;padding:0 5px;border:1px solid #3dbafa;border-radius:7px;background:#075b70;color:#fff;font:700 .67rem/1.3 var(--ur,serif);white-space:nowrap;touch-action:manipulation;cursor:pointer}
+#wazaif-root .wz-hero-reader .wz-ticker-pause[aria-pressed=true]{border-color:#ffe19c!important;background:#684a17!important;color:#fff!important}
+#wazaif-root .wz-hero-reader .wz-ticker-window{transform:translateZ(0);contain:layout paint;isolation:isolate}
+#wazaif-root .wz-hero-reader .wz-ticker-text{will-change:transform;backface-visibility:hidden;pointer-events:none}

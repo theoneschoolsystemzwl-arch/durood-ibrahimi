@@ -2,7 +2,7 @@
 // Every accepted tap is written to its own immutable localStorage record BEFORE the UI increments.
 // Distinct records avoid lost updates when two tabs share the same browser storage.
 // Firebase transactions use that record's stable id as a sync receipt to prevent double counting.
-export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},autoSaveMs=0,autoSaveTaskId=null}){
+export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},autoSaveMs=0,autoSaveTaskId=null,notifyStatus=true}){
  let ownerUid=null,busy=false,timer=null,timerDue=0,lastError="",retryAfter=0,quotaFailures=0,reconnectRequested=false,recovery=false;
  // A page owns its mutable draft under a browser-wide Web Lock. A different
  // page may recover it only after that lock is released. Without Web Locks,
@@ -93,7 +93,7 @@ export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},auto
    lastError="پرانا آف لائن شمار منتقل نہیں ہوا؛ محفوظ ریکارڈ برقرار ہے۔";
   }
  }
- function notify(){try{onChange(status());}catch{}}
+ function notify(){try{onChange(notifyStatus?status():undefined);}catch{}}
  function pending(taskId=null,day=null,source=null){
   return listOps().filter(op=>(!taskId||op.taskId===taskId)&&(!day||op.day===day)&&(!source||op.source===source))
    .reduce((n,op)=>n+op.count,0);

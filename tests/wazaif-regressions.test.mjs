@@ -961,3 +961,24 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert.equal(ctx.fiveTargetProgress({goal:18084,read:3596}).toFixed(2),"19.88");
  assert.equal(ctx.fiveTargetProgress({goal:18084,read:3597}).toFixed(2),"19.89");
 }
+
+// Reader V64: the feedback controls sit immediately above Arabic, and neither
+// runtime diagnostic takes visual space. Pause/Play preserves animation phase.
+{
+ assert(!readerMarkupSource.includes('id="wz-sync-status"')&&!readerMarkupSource.includes('id="wz-motor-status"'));
+ assert(readerMarkupSource.indexOf('class="wz-reader-feedback"')>readerMarkupSource.indexOf('class="wz-reader-controls-row'));
+ assert(readerMarkupSource.indexOf('class="wz-reader-feedback"')<readerMarkupSource.indexOf('arabicTickerMarkup('));
+ const markup=source.slice(source.indexOf("function arabicTickerMarkup("),source.indexOf("let wzTickerAnimation="));
+ assert(markup.indexOf("ticker-speed-up")<markup.indexOf("ticker-toggle-pause")&&markup.indexOf("ticker-toggle-pause")<markup.indexOf("ticker-font-down"));
+ let animations=0,pauses=0,plays=0;
+ const line={textContent:"test",scrollWidth:600,style:{},animate(){animations++;return {effect:{target:this,getTiming:()=>({duration:3000})},currentTime:0,playState:"running",pause(){pauses++;this.playState="paused"},play(){plays++;this.playState="running"},cancel(){this.playState="idle"}};}};
+ const viewport={clientWidth:300,style:{setProperty(){}},querySelector:()=>line};
+ const button={setAttribute(k,v){this[k]=v;}};
+ const ctx=vm.createContext({state:{immersive:false},setWzText:(n,v)=>{n.textContent=v;},$:(q)=>q.includes("ticker-toggle-pause")?button:q.endsWith("wz-ticker-window")?viewport:q.endsWith("wz-ticker-text")?line:null,localStorage:{getItem:()=>null}});
+ vm.runInContext(source.slice(source.indexOf("let wzArabicSpeed="),source.indexOf('window.addEventListener("resize",()=>requestAnimationFrame',source.indexOf("let wzArabicSpeed="))),ctx);
+ ctx.syncArabicTicker();ctx.syncArabicTicker();assert.equal(animations,1);
+ vm.runInContext("wzTickerAnimation.currentTime=1234;wzArabicPaused=true;applyArabicTickerPause()",ctx);assert.equal(pauses,1);assert.equal(line.style.animationPlayState,"paused");
+ ctx.syncArabicTicker();assert.equal(animations,1);assert.equal(vm.runInContext("wzTickerAnimation.currentTime",ctx),1234);
+ vm.runInContext("wzArabicPaused=false;applyArabicTickerPause()",ctx);assert.equal(plays,1);assert.equal(vm.runInContext("wzTickerAnimation.currentTime",ctx),1234);
+ assert.equal(line.style.animationPlayState,"running");
+}

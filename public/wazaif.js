@@ -1,7 +1,7 @@
 // Authenticated Wazaif: one owner-controlled group task and private member tasks.
 // No personal task is ever stored in another member's browser or Firestore path.
 import {auth,db} from "./firebase-client.js";
-import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=dated-sources-20261130";
+import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=reader-notify-20261207-v64";
 import {readingDay,groupReadingDay,recordPersonalWazifa,recordGroupWazifaOnly} from "./wazaif-counter.js?v=group-rates-20261203-v1";
 import {collection,doc,onSnapshot,query,limit,serverTimestamp,setDoc,updateDoc,deleteDoc,runTransaction,getDocFromServer,getDocsFromServer,where,startAfter,orderBy}
   from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
@@ -232,7 +232,7 @@ const state={
 };
 
 const wzSync=createDurableTasbihSync({
- prefix:"durood-wazaif-sync-v3",autoSaveMs:300000,autoSaveTaskId:"_group_",
+ prefix:"durood-wazaif-sync-v3",autoSaveMs:300000,autoSaveTaskId:"_group_",notifyStatus:false,
  getUid:()=>auth.currentUser?.uid,
  send:op=>op.taskId==="_group_"?
   recordGroupWazifaOnly(op.count,op.day,op.id):
@@ -257,22 +257,10 @@ function setWzText(el,value){
  }
 }
 function updateWzSyncStatus(){
- const el=$("#wz-sync-status");if(!el)return;
- const {error,online,busy}=wzSync.status();
- const pending=wzSync.pending(state.mode==="group-reader"?"_group_":state.readerId);
- let why="";
- if(!online||error==="offline")why="انٹرنیٹ بند ہے۔";
- else if(/resource-exhausted|quota/i.test(error))why="Firebase کی حد پوری ہے۔ "+error;
- else if(/permission-denied/i.test(error))why="Firebase نے اجازت نہیں دی۔ "+error;
- else if(error==="draft-in-other-tab")why="دوسرے کھلے ٹیب کی گنتی ہے؛ اسے بند کرکے Save دبائیں۔";
- else if(error==="auth-required")why="اکاؤنٹ کی تصدیق درکار ہے۔";
- else if(error)why="Save ناکام: "+error;
- el.dataset.pending=String(pending>0);
- // Distinguish locally durable counts from server-confirmed counts.
- const message=busy||state.tapBusy?"محفوظ کیا جا رہا ہے…":pending?((why?why+" • ":"")+fmt(pending)+" گنتی فون میں محفوظ ہے۔"):"";
- el.hidden=false;
- if(el.title!==message)el.title=message;
- setWzText(el,message);
+ const save=$('[data-wazifa-action="save-taps"]');if(!save)return;
+ const {error,online}=wzSync.status();
+ const message=error&&error!=="offline"?"محفوظ کرنے میں خرابی: "+error:!online?"انٹرنیٹ بند ہے۔":"";
+ if(save.title!==message)save.title=message;
 }
 function resetWzSession(){
  state.tapQueue=0;state.lastTapAt=0;state.clockMs=0;state.clockStart=null;
@@ -378,7 +366,7 @@ function requestTapMotor(allowBrowser=true){
    if(typeof api?.pulseTasbihMotor==="function"){
     // The existing Android bridge accepts levels 1–10; preserve its contract.
     const accepted=api.pulseTasbihMotor(Math.ceil(state.motorStrength/2))===true;
-    try{lastMotorDiagnostic=typeof api.tapMotorDiagnostic==="function"?String(api.tapMotorDiagnostic()):"old-native";}catch{lastMotorDiagnostic="old-native";}
+    // Avoid a second synchronous Android bridge call on each tap.
     return accepted?"native":"unavailable";
    }
   }catch{return "unavailable";}
@@ -1385,7 +1373,7 @@ function heroReadingState(group,w,record){
  return {todayCount,total,plan,dailyGoal,totalGoal,left,percent,dayLeft,continuing};
 }
 // Reader-only Arabic ticker preferences; no impact on the saved recitation count.
-let wzArabicSpeed=300,wzArabicFont=24;
+let wzArabicSpeed=300,wzArabicFont=24,wzArabicPaused=false;
 try{
  const speed=Number(localStorage.getItem("durood-wz-marquee-speed-v3")||300);
  const font=Number(localStorage.getItem("durood-wz-marquee-font")||24);
@@ -1397,9 +1385,20 @@ function arabicTickerMarkup(arabic){
  '<div class="wz-ticker-window"><span class="wz-ticker-text" lang="ar" dir="rtl">'+esc(String(arabic||"").replace(/\s+/g," ").trim())+'</span></div>'+
  '<div class="wz-ticker-controls" dir="ltr">'+
  '<div class="wz-ticker-setting"><span>رفتار</span><button type="button" data-wazifa-action="ticker-speed-down" aria-label="رفتار کم کریں">−</button><output id="wz-ticker-speed">'+wzArabicSpeed+'</output><button type="button" data-wazifa-action="ticker-speed-up" aria-label="رفتار بڑھائیں">+</button></div>'+
+ '<button type="button" class="wz-ticker-pause" data-wazifa-action="ticker-toggle-pause" aria-pressed="'+wzArabicPaused+'">'+(wzArabicPaused?'▶ چلائیں':'⏸ روکیں')+'</button>'+
  '<div class="wz-ticker-setting"><span>فونٹ</span><button type="button" data-wazifa-action="ticker-font-down" aria-label="فونٹ چھوٹا کریں">−</button><output id="wz-ticker-font">'+wzArabicFont+'</output><button type="button" data-wazifa-action="ticker-font-up" aria-label="فونٹ بڑا کریں">+</button></div></div></section>';
 }
 let wzTickerAnimation=null,wzTickerSignature="";
+function applyArabicTickerPause(){
+ const button=$('[data-wazifa-action="ticker-toggle-pause"]');
+ if(button){button.setAttribute("aria-pressed",String(wzArabicPaused));setWzText(button,wzArabicPaused?"▶ چلائیں":"⏸ روکیں");}
+ const line=$("#wazaif-root .wz-ticker-text");if(!line)return;
+ if(wzTickerAnimation?.effect?.target===line){
+  if(wzArabicPaused&&wzTickerAnimation.playState!=="paused")wzTickerAnimation.pause();
+  else if(!wzArabicPaused&&wzTickerAnimation.playState==="paused")wzTickerAnimation.play();
+ }
+ line.style.animationPlayState=wzArabicPaused?"paused":"running";
+}
 function fitWzFullscreenDial(){
  const card=$("#wazaif-root .wz-session-card"),dial=card?.querySelector("#wz-dial");
  if(!card||!dial)return;
@@ -1415,9 +1414,8 @@ function fitWzFullscreenDial(){
  card.style.setProperty("--wz-fit-dial",Math.max(0,Math.floor(Math.min(420,width*.88,available)))+"px");
 }
 function syncArabicTicker(){
- fitWzFullscreenDial();
  const viewport=$("#wazaif-root .wz-ticker-window"),line=viewport?.querySelector(".wz-ticker-text");
- if(!line)return;
+ if(!line){fitWzFullscreenDial();return;}
  line.style.fontSize=wzArabicFont+"px";
  viewport.style.setProperty("--wz-arabic-size",wzArabicFont+"px");
  viewport.style.height=Math.max(50,Math.ceil(wzArabicFont*1.85+4))+"px";
@@ -1430,12 +1428,14 @@ function syncArabicTicker(){
  const duration=(width+view)/wzArabicSpeed*1000;
  const prev=wzTickerAnimation;
  const signature=[width,view,wzArabicSpeed,wzArabicFont,line.textContent].join("|");
- if(prev?.effect?.target===line&&wzTickerSignature===signature&&prev.playState!=="idle")return;
+ if(prev?.effect?.target===line&&wzTickerSignature===signature&&prev.playState!=="idle"){applyArabicTickerPause();return;}
+ const previousSignature=wzTickerSignature;
  wzTickerSignature=signature;
- const position=prev?.effect?.target===line?Number(prev.currentTime||0)/Number(prev.effect.getTiming().duration||1):0;
+ const sameText=prev?.effect?.target===line||previousSignature===signature;
+ const position=prev&&sameText?Number(prev.currentTime||0)/Number(prev.effect.getTiming().duration||1):0;
  prev?.cancel();
  if(typeof line.animate==="function"){
-  wzTickerAnimation=line.animate([{transform:"translateX("+(-width)+"px)"},{transform:"translateX("+view+"px)"}],
+  wzTickerAnimation=line.animate([{transform:"translate3d("+(-width)+"px,0,0)"},{transform:"translate3d("+view+"px,0,0)"}],
    {duration,iterations:Infinity,easing:"linear"});
   wzTickerAnimation.currentTime=(position%1)*duration;
  }else{
@@ -1443,6 +1443,7 @@ function syncArabicTicker(){
   line.style.animationDuration=duration+"ms";
   line.classList.add("wz-ticker-css");
  }
+ applyArabicTickerPause();
 }
 window.addEventListener("resize",()=>requestAnimationFrame(()=>{syncArabicTicker();const form=$("#wazifa-form");if(form){sizeArabicEditor(form.elements.arabic);syncPhraseEditor(form);}}));
 function sequenceState(w,day=state.draftDay||readingDay()){
@@ -1509,19 +1510,6 @@ function readerMarkup(group){
  '<span class="wz-progress-copy"><small>روزانہ + بقایا</small><strong id="wz-catchup-detail" dir="ltr">'+(catchup?catchupDetailText(catchup):"")+'</strong><small class="wz-catchup-left" id="wz-catchup-remaining">'+(catchup&&catchup.read>catchup.target?"اضافی":"بقایا")+'</small><b id="wz-catchup-percent" dir="ltr">'+(catchup?catchup.percent.toFixed(2):'0.00')+'%</b></span>'+
  '<progress id="wz-catchup-bar" max="100" value="'+(catchup?.percent??0)+'" aria-label="بقایا سمیت نئے روزانہ ہدف کی پیش رفت"></progress></div>')+'</div>'+
  '<div class="wz-daily-toolbar">'+
- '<div class="wz-reader-feedback" aria-label="ساؤنڈ، وائبریشن اور فل سکرین">'+
- '<div class="wz-feedback-control">'+
-  '<button type="button" class="wz-feedback-button" data-wazifa-action="toggle-sound" aria-pressed="'+state.soundEnabled+'">'+(state.soundEnabled?'ساؤنڈ ON':'ساؤنڈ OFF')+'</button>'+
-  '<div class="wz-feedback-level"><button type="button" data-wazifa-action="sound-down" aria-label="ساؤنڈ کم کریں">−</button>'+
-  '<output id="wz-sound-level" aria-label="ساؤنڈ کی سطح">'+state.soundLevel+'</output>'+
-  '<button type="button" data-wazifa-action="sound-up" aria-label="ساؤنڈ بڑھائیں">+</button></div></div>'+
- '<div class="wz-feedback-control">'+
-  '<button type="button" class="wz-feedback-button" data-wazifa-action="toggle-vibration" aria-pressed="'+state.motorEnabled+'">'+(state.motorEnabled?'وائبریشن ON':'وائبریشن OFF')+'</button>'+
-  '<div class="wz-feedback-level"><button type="button" data-wazifa-action="vibration-down" aria-label="وائبریشن کم کریں">−</button>'+
-  '<output id="wz-motor-strength" aria-label="وائبریشن کی طاقت">'+state.motorStrength+'</output>'+
-  '<button type="button" data-wazifa-action="vibration-up" aria-label="وائبریشن بڑھائیں">+</button></div></div>'+
- '<button type="button" class="wz-reader-fullscreen" data-wazifa-action="toggle-fullscreen" aria-pressed="false">فل سکرین</button>'+
- '</div>'+
  (group?"":fiveTargetLine(w,record))+
  fiveFigureMarkup(group,w,record)+
  '</div>'+
@@ -1541,8 +1529,21 @@ function readerMarkup(group){
  (!group?saveControl:"")+
  '</div>'+
 
- '<div class="wz-reader-status-row"><p id="wz-sync-status" class="wz-sync-status" role="status" aria-live="polite" style="margin:3px 0;padding:4px;font-size:12px;text-align:center;overflow-wrap:anywhere"></p>'+
- '<p id="wz-motor-status" role="status" aria-live="polite" style="margin:2px 0;padding:4px 6px;text-align:center;line-height:1.4;font-size:12px;color:inherit;border:1px solid #35b995;border-radius:6px"></p></div>'+
+ '<div class="wz-daily-toolbar wz-reader-feedback-bar">'+
+ '<div class="wz-reader-feedback" aria-label="ساؤنڈ، وائبریشن اور فل سکرین">'+
+ '<div class="wz-feedback-control">'+
+  '<button type="button" class="wz-feedback-button" data-wazifa-action="toggle-sound" aria-pressed="'+state.soundEnabled+'">'+(state.soundEnabled?'ساؤنڈ ON':'ساؤنڈ OFF')+'</button>'+
+  '<div class="wz-feedback-level"><button type="button" data-wazifa-action="sound-down" aria-label="ساؤنڈ کم کریں">−</button>'+
+  '<output id="wz-sound-level" aria-label="ساؤنڈ کی سطح">'+state.soundLevel+'</output>'+
+  '<button type="button" data-wazifa-action="sound-up" aria-label="ساؤنڈ بڑھائیں">+</button></div></div>'+
+ '<div class="wz-feedback-control">'+
+  '<button type="button" class="wz-feedback-button" data-wazifa-action="toggle-vibration" aria-pressed="'+state.motorEnabled+'">'+(state.motorEnabled?'وائبریشن ON':'وائبریشن OFF')+'</button>'+
+  '<div class="wz-feedback-level"><button type="button" data-wazifa-action="vibration-down" aria-label="وائبریشن کم کریں">−</button>'+
+  '<output id="wz-motor-strength" aria-label="وائبریشن کی طاقت">'+state.motorStrength+'</output>'+
+  '<button type="button" data-wazifa-action="vibration-up" aria-label="وائبریشن بڑھائیں">+</button></div></div>'+
+ '<button type="button" class="wz-reader-fullscreen" data-wazifa-action="toggle-fullscreen" aria-pressed="false">فل سکرین</button>'+
+ '</div>'+
+ '</div>'+
  (pdfMark(w.arabic)?"":arabicTickerMarkup((!group&&sequenceState(w))?sequenceState(w).phrases[sequenceState(w).index].arabic:w.arabic))+
  '<button type="button" id="wz-dial" class="wz-dial wz-hero-dial'+(state.dialFloating?' is-floating':'')+'" style="--wz-ring:'+(state.tapQueue>0?(state.tapQueue%100||100):0)+'%" data-wazifa-action="tap">'+
  '<svg class="wz-dial-ring-svg" viewBox="0 0 100 100" aria-hidden="true" focusable="false">'+
@@ -2332,7 +2333,7 @@ function tap(){
  // Trigger the motor on the confirmed tap, before rendering or sound.
  // Even a very brief touch is sufficient; there is no minimum press duration.
  lastTapMotorOutcome="off";
- try{lastTapMotorOutcome=requestTapMotor();showTapMotorDiagnostic(lastTapMotorOutcome);}catch{}
+ try{lastTapMotorOutcome=requestTapMotor();}catch{}
  try{playWazifaFeedback();}catch{}
  const afterSequence=sequenceState(sequenceTask);
  if(beforeSequence&&afterSequence&&(afterSequence.index!==beforeSequence.index||afterSequence.done&&!beforeSequence.done)){
@@ -2351,7 +2352,7 @@ function tap(){
  }
  const unsaved=$("#wz-unsaved");setWzText(unsaved,fmt(state.tapQueue));
  const save=$('[data-wazifa-action="save-taps"]');if(save)save.disabled=false;
- tick();
+ // The 125ms clock tick updates pace independently of the pointer handler.
  return true;
 }
 async function drain(){
@@ -2607,6 +2608,9 @@ document.addEventListener("click",event=>{
    "عربی عبارت: اوپر نیچے سوائپ کرکے مکمل پڑھیں":
    "عربی اسکرول کھولنے کے لیے اوپر والا بٹن دبائیں");
   return;
+ }
+ if(action==="ticker-toggle-pause"){
+  wzArabicPaused=!wzArabicPaused;applyArabicTickerPause();return;
  }
  if(["ticker-speed-up","ticker-speed-down","ticker-font-up","ticker-font-down"].includes(action)){
   const delta=action.endsWith("-up")?1:-1;

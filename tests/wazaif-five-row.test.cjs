@@ -104,7 +104,7 @@ assert.equal((reader.match(/data-wazifa-action="save-taps"/g)||[]).length,1,"onl
 assert(reader.indexOf('data-wazifa-action="save-taps"')<reader.indexOf('id="wz-dial"'),"existing Save remains above the dial");
 assert(reader.includes('data-wazifa-action="toggle-vibration"')&&reader.includes('data-wazifa-action="toggle-sound"'));
 assert(reader.includes('class="wz-reader-controls-row')&&reader.includes('class="wz-hero-speed"'),"speed, date and Save share one line");
-assert(reader.includes('class="wz-daily-toolbar"')&&reader.includes('class="wz-reader-feedback"'),"today/due and sound share a row");
+assert(reader.includes('class="wz-daily-toolbar wz-reader-feedback-bar"')&&reader.indexOf('class="wz-reader-feedback"')>reader.indexOf('class="wz-reader-controls-row')&&reader.indexOf('class="wz-reader-feedback"')<reader.indexOf('arabicTickerMarkup('),"sound and vibration directly precede the Arabic ticker");
 assert(reader.includes('data-wazifa-action="vibration-up"')&&reader.includes('data-wazifa-action="vibration-down"')&&!reader.includes('data-wazifa-action="test-vibration"'),"new strength controls without test button");
 assert(reader.includes('data-wazifa-action="sound-up"')&&reader.includes('data-wazifa-action="sound-down"'));
 assert(!reader.includes('id="wz-hero-today-read"')&&!reader.includes('class="wz-percent-today"'),"remove redundant percentage and today tiles");
