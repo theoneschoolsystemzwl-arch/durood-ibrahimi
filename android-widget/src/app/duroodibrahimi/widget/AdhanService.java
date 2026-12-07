@@ -17,7 +17,8 @@ public final class AdhanService extends Service {
    ch.setSound(null,null);ch.enableVibration(vibration);nm.createNotificationChannel(ch);
   }
   Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,channel):new Notification.Builder(c);
-  b.setSmallIcon(R.drawable.widget_person).setContentTitle(label+" کا وقت").setContentText(playing?"اذان جاری ہے":"نماز کا وقت ہو گیا ہے").setContentIntent(PrayerWidget.open(c)).setAutoCancel(!playing).setOngoing(playing).setCategory(Notification.CATEGORY_ALARM);
+  JSONObject account=WidgetState.get(c);String name=account==null?"":account.optString("name");
+  b.setSmallIcon(R.drawable.widget_person).setContentTitle("السلام علیکم "+name).setContentText(label+" کی نماز کا وقت ہو گیا ہے"+(playing?" — اذان جاری ہے":"")).setContentIntent(PrayerWidget.open(c)).setAutoCancel(!playing).setOngoing(playing).setCategory(Notification.CATEGORY_ALARM);
   if(vibration&&Build.VERSION.SDK_INT<26)b.setVibrate(new long[]{0,300,200,300});
   if(playing)b.addAction(android.R.drawable.ic_media_pause,"اذان بند کریں",PendingIntent.getService(c,43,new Intent(c,AdhanService.class).setAction(STOP),PrayerWidget.FLAGS));
   return b.build();
@@ -39,6 +40,8 @@ public final class AdhanService extends Service {
   if(i==null||STOP.equals(i.getAction())||!allowed(this)||!WidgetState.alarm(this,WidgetState.get(this))){stopSelf();return START_NOT_STICKY;}
   try{
    startForeground(ID,notification(this,i.getStringExtra("label"),i.getBooleanExtra("vibrate",false),true));
+   WidgetState.prefs(this).edit().putString("playingLabel",i.getStringExtra("label")).putLong("playingAt",System.currentTimeMillis()).apply();
+   PrayerWidget.refresh(this);
    releasePlayer();
    boolean fajr=i.getBooleanExtra("fajr",false);
    int res=getResources().getIdentifier(fajr?"adhan_fajr":"adhan_regular","raw",getPackageName());
@@ -52,5 +55,5 @@ public final class AdhanService extends Service {
   return START_NOT_STICKY;
  }
  void releasePlayer(){if(player!=null){try{player.release();}catch(Exception ignored){}player=null;}}
- @Override public void onDestroy(){handler.removeCallbacksAndMessages(null);releasePlayer();stopForeground(true);super.onDestroy();}
+ @Override public void onDestroy(){handler.removeCallbacksAndMessages(null);releasePlayer();WidgetState.prefs(this).edit().remove("playingLabel").remove("playingAt").apply();PrayerWidget.refresh(this);stopForeground(true);super.onDestroy();}
 }

@@ -2897,9 +2897,10 @@ window.duroodWazaif={
  widgetSummary:()=>{
   if(!state.profile?.uid||auth.currentUser?.uid!==state.profile.uid)return null;
   subscribePersonal();if(!state.personalReady)return null;
-  const rows=personalList().map(pendingPersonalTask).filter(Boolean),group=window.duroodGroupPendingNotice?.();
-  if(group?.total>0)rows.push(group);
-  return {count:rows.length,remaining:rows.reduce((sum,row)=>sum+Math.max(0,Number(row.total)||0),0)};
+  const personal=personalList().map(task=>{const row=pendingPersonalTask(task);return row?{...row,title:wazifaSerial(task)+" · "+row.title}:null;}).filter(Boolean);
+  const group=window.duroodGroupPendingNotice?.();
+  const rows=[...(group?.total>0?[{...group,title:"گروپ وظیفہ · "+group.title}]:[]),...personal];
+  return {count:rows.length,remaining:rows.reduce((sum,row)=>sum+Math.max(0,Number(row.total)||0),0),tasks:rows.slice(0,100).map(row=>({title:String(row.title).slice(0,150),today:Math.max(0,Number(row.today)||0),total:Math.max(0,Number(row.total)||0)}))};
  },
  setMember,render,back,
  refreshPendingNotice,resetPendingNotice:()=>{state.noticeDismissed=false;state.noticeManual=false;state.noticeAutoOpen=false;},

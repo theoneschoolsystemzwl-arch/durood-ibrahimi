@@ -7,13 +7,14 @@ import android.os.*;
 import android.view.View;
 import android.widget.RemoteViews;
 import org.json.JSONObject;
+import org.json.JSONArray;
 import java.util.Locale;
 public final class PrayerWidget extends AppWidgetProvider {
- static final String TICK="app.duroodibrahimi.widget.TICK",TOGGLE="app.duroodibrahimi.widget.TOGGLE";
+ static final String TICK="app.duroodibrahimi.widget.TICK",STOP="app.duroodibrahimi.widget.STOP_ADHAN";
  static final int FLAGS=PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE;
  static int[] ids(Context c){return AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c,PrayerWidget.class));}
  static PendingIntent open(Context c){return PendingIntent.getActivity(c,10,new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP),FLAGS);}
- static PendingIntent toggle(Context c){return PendingIntent.getBroadcast(c,11,new Intent(c,PrayerWidget.class).setAction(TOGGLE),FLAGS);}
+ static PendingIntent stop(Context c){return PendingIntent.getBroadcast(c,11,new Intent(c,PrayerWidget.class).setAction(STOP),FLAGS);}
  static PendingIntent alarmIntent(Context c,long at){return PendingIntent.getBroadcast(c,12,new Intent(c,PrayerWidget.class).setAction(TICK).putExtra("at",at),FLAGS);}
  static void refresh(Context context){
   Context c=context.getApplicationContext();JSONObject d=WidgetState.get(c);long now=System.currentTimeMillis();int[] widgets=ids(c);
@@ -22,17 +23,25 @@ public final class PrayerWidget extends AppWidgetProvider {
  }
  static void render(Context c,int id,JSONObject d,long now){
   RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.prayer_widget);
-  v.setOnClickPendingIntent(R.id.widget_root,open(c));v.setOnClickPendingIntent(R.id.widget_alarm,toggle(c));
+  v.setOnClickPendingIntent(R.id.widget_root,open(c));v.setOnClickPendingIntent(R.id.widget_alarm,stop(c));
   String today=WidgetState.day(d,now);
   JSONObject dates=d==null?null:d.optJSONObject("dates");String hijri=dates==null?"اسلامی تاریخ کے لیے ایپ کھولیں":dates.optString(today,"اسلامی تاریخ اپڈیٹ کریں");
   v.setTextViewText(R.id.widget_hijri,hijri);
-  v.setTextViewText(R.id.widget_name,d==null?"لائیو گیجٹ آن کریں":d.optString("name","رکن"));
+  v.setTextViewText(R.id.widget_name,d==null?"درود شریف گلوبل — لاگ اِن کریں":d.optString("name","رکن"));
   v.setImageViewResource(R.id.widget_photo,R.drawable.widget_person);
   if(d!=null){Bitmap photo=portrait(d.optString("photo"));if(photo!=null)v.setImageViewBitmap(R.id.widget_photo,photo);}
   boolean fresh=d!=null&&today.equals(d.optString("day"))&&System.currentTimeMillis()-WidgetState.prefs(c).getLong("synced",0)<24L*3600000;
-  if(d==null)v.setTextViewText(R.id.widget_pending,"پروفائل سے فعال کریں");
-  else if(fresh&&!d.isNull("pending"))v.setTextViewText(R.id.widget_pending,"بقایا وظائف: "+d.optInt("pending")+"  •  شمار: "+String.format(Locale.US,"%,d",d.optLong("remaining")));
-  else v.setTextViewText(R.id.widget_pending,"آج کا ریکارڈ اپڈیٹ کرنے کے لیے ایپ کھولیں");
+  JSONArray rows=d==null?null:d.optJSONArray("tasks");
+  v.removeAllViews(R.id.widget_slides);
+  if(rows!=null&&rows.length()>0){
+   for(int i=0;i<Math.min(rows.length(),100);i++){
+    JSONObject row=rows.optJSONObject(i);if(row==null)continue;
+    String title=row.optString("title","وظیفہ");
+    String due= fresh?"آج کا بقایا "+fmt(row.optLong("today"))+"  |  ٹوٹل بقایا "+fmt(row.optLong("total")):"آخری محفوظ ریکارڈ · "+d.optString("day");
+    if(!fresh)due+=" | بقایا "+fmt(row.optLong("total"));
+    addSlide(c,v,title,due);
+   }
+  }else addSlide(c,v,d==null?"لاگ اِن کے لیے یہاں دبائیں":fresh&&rows!=null?"تمام وظائف مکمل":"وظائف اپڈیٹ کرنے کے لیے ایپ کھولیں",d==null?"":fresh&&rows!=null?"آج کا بقایا 0  |  ٹوٹل بقایا 0":"");
   JSONObject next=WidgetState.next(d,now);
   if(next==null){
    v.setViewVisibility(R.id.widget_countdown,View.GONE);
@@ -43,11 +52,21 @@ public final class PrayerWidget extends AppWidgetProvider {
    v.setChronometerCountDown(R.id.widget_countdown,true);
    v.setChronometer(R.id.widget_countdown,SystemClock.elapsedRealtime()+Math.max(0,next.optLong("at")-now),null,true);
   }
-  boolean enabled=WidgetState.alarm(c,d);
-  boolean precise=Build.VERSION.SDK_INT<31||c.getSystemService(AlarmManager.class).canScheduleExactAlarms();
-  boolean notify=Build.VERSION.SDK_INT<33||c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")==android.content.pm.PackageManager.PERMISSION_GRANTED;
-  v.setTextViewText(R.id.widget_alarm,enabled?(precise&&notify?"اذان ON":"اذان: اجازت درکار"):"اذان OFF");
+  String playing=WidgetState.prefs(c).getString("playingLabel","");
+  boolean active=d!=null&&!playing.isEmpty()&&now-WidgetState.prefs(c).getLong("playingAt",0)<600000L;
+  v.setViewVisibility(R.id.widget_alarm,active?View.VISIBLE:View.GONE);
+  if(active){
+   v.setViewVisibility(R.id.widget_countdown,View.GONE);
+   v.setTextViewText(R.id.widget_prayer,"السلام علیکم "+d.optString("name")+"، "+playing+" کا وقت ہو گیا ہے");
+   v.setInt(R.id.widget_prayer,"setMaxLines",2);
+  }
   AppWidgetManager.getInstance(c).updateAppWidget(id,v);
+ }
+ static String fmt(long n){return String.format(Locale.US,"%,d",Math.max(0,n));}
+ static void addSlide(Context c,RemoteViews parent,String title,String due){
+  RemoteViews row=new RemoteViews(c.getPackageName(),R.layout.widget_slide);
+  row.setTextViewText(R.id.slide_title,title);row.setTextViewText(R.id.slide_due,due);
+  row.setOnClickPendingIntent(R.id.slide_root,open(c));parent.addView(R.id.widget_slides,row);
  }
  static Bitmap portrait(String value){
   try{
@@ -84,15 +103,8 @@ public final class PrayerWidget extends AppWidgetProvider {
  @Override public void onDisabled(Context c){c.stopService(new Intent(c,AdhanService.class));refresh(c);}
  @Override public void onReceive(Context c,Intent intent){
   super.onReceive(c,intent);String action=intent.getAction();
-  if(TOGGLE.equals(action)){
-   JSONObject d=WidgetState.get(c);
-   if(d==null||!d.optBoolean("alarmEnabled")||!d.optBoolean("confirmed")){try{open(c).send();}catch(Exception ignored){}return;}
-   boolean alarm=WidgetState.alarm(c,d);
-   boolean permission=(Build.VERSION.SDK_INT<33||c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")==android.content.pm.PackageManager.PERMISSION_GRANTED)
-    &&(Build.VERSION.SDK_INT<31||c.getSystemService(AlarmManager.class).canScheduleExactAlarms());
-   if(alarm&&!permission){try{open(c).send();}catch(Exception ignored){}return;}
-   WidgetState.prefs(c).edit().putBoolean("muted",alarm).apply();
-   if(alarm)c.stopService(new Intent(c,AdhanService.class));
+  if(STOP.equals(action)){
+   if(!WidgetState.prefs(c).getString("playingLabel","").isEmpty())c.stopService(new Intent(c,AdhanService.class));
    refresh(c);
   }else if(TICK.equals(action)){
    WidgetState.prefs(c).edit().remove("scheduledAt").apply();
@@ -103,6 +115,6 @@ public final class PrayerWidget extends AppWidgetProvider {
     if(!MainActivity.foreground)AdhanService.alert(c,d,event);
    }
    refresh(c);
-  }else if(Intent.ACTION_BOOT_COMPLETED.equals(action)||Intent.ACTION_TIME_CHANGED.equals(action)||Intent.ACTION_TIMEZONE_CHANGED.equals(action)||"android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED".equals(action))refresh(c);
+  }else if(Intent.ACTION_BOOT_COMPLETED.equals(action)||Intent.ACTION_TIME_CHANGED.equals(action)||Intent.ACTION_TIMEZONE_CHANGED.equals(action)||"android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED".equals(action)){WidgetState.prefs(c).edit().remove("scheduledAt").apply();refresh(c);}
  }
 }

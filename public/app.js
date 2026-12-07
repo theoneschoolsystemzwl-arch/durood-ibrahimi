@@ -7,7 +7,7 @@ import "./password-change.js";
 import {
   login, register, createInvitation, setMemberActive, updateMyProfile, loadMemberProfile,
   claimDeviceSession, watchDeviceSession, signOut, onAuthStateChanged
-} from "./member-auth.js?release=latest-device-v1";
+} from "./member-auth.js?release=wide-widget-20261207-v50";
 import "./profile-contacts.js";
 import {generatedUsername,readingsSpark} from "./spark-data.js?release=royal-group-wazifa-rates-20261203-v12";
 import {sendPasswordResetEmail,signOut as firebaseSignOut} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
@@ -285,7 +285,7 @@ $("#access-form").addEventListener("submit",async event=>{
       appState.signingIn=true;
       try {
         checkLoginRetry();
-        const profile=await login(form.get("loginUsername"),form.get("loginPassword"),{remember:$("#remember-login").checked});
+        const profile=await login(form.get("loginUsername"),form.get("loginPassword"),{remember:true});
         clearLoginRetry();
         pendingLoginFireworkUid=profile.uid;
         showSignedIn(profile);
@@ -413,7 +413,7 @@ function showOriginalDashboardIfReady(){
   // Give the iframe its full viewport layout before hydration, but keep it
   // visually invisible and non-interactive until it signals readiness.
   frame.hidden=false;
-  frame.src="./classic-app.html?release=home-screen-widget-20261207-v49";
+  frame.src="./classic-app.html?release=wide-widget-20261207-v50";
 }
 // A ready message can arrive while Firebase briefly reports null during its
 // initial shared-storage handoff. Remember it; reveal only on verified auth.

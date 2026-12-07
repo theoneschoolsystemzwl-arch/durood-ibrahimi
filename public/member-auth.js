@@ -198,7 +198,7 @@ export async function login(usernameOrEmail,password,{remember=true}={}){
   }
   let credential;
   try {
-    await setPersistence(auth,remember?browserLocalPersistence:browserSessionPersistence);
+    await setPersistence(auth,browserLocalPersistence);
     credential=await signInWithEmailAndPassword(auth,email,password);
     if(ownerLogin && credential.user.uid!==TRUSTED_OWNER_UID){
       await firebaseSignOut(auth);

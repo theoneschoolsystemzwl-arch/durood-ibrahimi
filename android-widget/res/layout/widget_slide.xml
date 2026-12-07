@@ -1,0 +1,4 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/slide_root" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+ <TextView android:id="@+id/slide_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="end" android:textColor="#FFE69A" android:textSize="12sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end"/>
+ <TextView android:id="@+id/slide_due" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="end" android:textColor="#EEFFF7" android:textSize="11sp" android:maxLines="1" android:ellipsize="end"/>
+</LinearLayout>

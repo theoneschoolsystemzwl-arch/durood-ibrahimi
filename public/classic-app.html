@@ -1239,7 +1239,7 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 </style>
 <link rel="stylesheet" href="./emerald.css?v=3">
 <link rel="stylesheet" href="./wazaif.css?v=manual-popup-save-only-20261130-v8">
-<link rel="stylesheet" href="./wazaif-rollover.css?v=home-screen-widget-20261207-v49">
+<link rel="stylesheet" href="./wazaif-rollover.css?v=wide-widget-20261207-v50">
 <script defer src="./pull-refresh.js?v=last-tap-duration-20261129-v1"></script>
 <link rel="stylesheet" href="./prayer-calendar-fix.css?v=ledger-no-scroll-20261123-v6">
 
@@ -2425,14 +2425,14 @@ function widgetBridge(){
  try{return window.DuroodAndroid||window.parent.DuroodAndroid||null;}catch{return null;}
 }
 function widgetKey(person){return "durood-home-widget-v1:"+person.uid;}
-function widgetEnabled(person){try{return !!person?.uid&&localStorage.getItem(widgetKey(person))==="1";}catch{return false;}}
+function widgetEnabled(person){try{return !!person?.uid&&(localStorage.getItem(widgetKey(person))==="1"||(localStorage.getItem(widgetKey(person))===null&&Number(widgetBridge()?.homeWidgetVersion?.()||0)>=2));}catch{return false;}}
 function widgetProfileMarkup(person){
  const native=typeof widgetBridge()?.pushHomeWidget==="function";
  return '<section class="panel section"><h2>'+tr("Live home-screen widget","لائیو ڈیسک ٹاپ گیجٹ")+'</h2>'+
  '<label class="field"><span>'+tr("Live widget on my desktop","میرے ڈیسک ٹاپ پر لائیو گیجٹ")+'</span><input type="checkbox" id="durood-widget-enabled" '+(widgetEnabled(person)?"checked":"")+(native?"":" disabled")+'></label>'+
  '<p class="muted">'+tr("Your name, photo and pending Wazaif are visible on your device home screen when enabled.","فعال ہونے پر آپ کا نام، تصویر اور بقایا وظائف فون کی ہوم اسکرین پر دکھیں گے۔")+'</p>'+
  (native?'<div class="form-actions"><button type="button" class="button secondary" id="durood-widget-pin">'+tr("Add widget to home screen","ہوم اسکرین پر گیجٹ لگائیں")+'</button><button type="button" class="button secondary" id="durood-widget-permissions">'+tr("Adhan alarm permissions","اذان الارم کی اجازت")+'</button></div>':
- '<p class="muted">'+tr("The browser version cannot install Android widgets. Use the optional Android widget APK.","براؤزر ورژن میں اصل Android گیجٹ شامل نہیں ہو سکتا۔ الگ گیجٹ APK استعمال کریں۔")+'</p><a class="button secondary" href="https://github.com/theoneschoolsystemzwl-arch/durood-ibrahimi/actions/workflows/android-widget-apk.yml" target="_blank" rel="noopener">'+tr("Android widget APK builds","Android گیجٹ APK")+'</a>')+
+ '<p class="muted">'+tr("The browser version cannot install Android widgets. Use the optional Android widget APK.","براؤزر ورژن میں اصل Android گیجٹ شامل نہیں ہو سکتا۔ الگ گیجٹ APK استعمال کریں۔")+'</p><a class="button secondary" href="https://github.com/theoneschoolsystemzwl-arch/durood-ibrahimi/releases/tag/widget-v2" target="_blank" rel="noopener">'+tr("Android widget APK builds","Android گیجٹ APK")+'</a>')+
  '<p id="durood-widget-feedback" role="status" class="muted"></p></section>';
 }
 function widgetFeedback(value){const el=document.getElementById("durood-widget-feedback");if(el)el.textContent=value;}
@@ -2462,7 +2462,7 @@ function syncNativeWidget(force=false){
  const photo=typeof person.photo==="string"&&/^data:image\/(png|jpeg|webp);base64,/i.test(person.photo)&&person.photo.length<240000?person.photo:"";
  const payload={uid:person.uid,name:String(memberName(person)||"").slice(0,60),photo,day,zone,dates,prayers:prayerEvents,
   confirmed:!!config.confirmed,alarmEnabled:!!config.enabled,sound:!!config.sound,vibrate:!!config.vibrate,
-  pending:pending?.count??null,remaining:pending?.remaining??null};
+  pending:pending?.count??null,remaining:pending?.remaining??null,tasks:pending?.tasks??null};
  const encoded=JSON.stringify(payload);
  if(force||encoded!==widgetLastPayload||now-widgetLastSync>=300000){
   try{if(bridge.pushHomeWidget(encoded)!==false){widgetLastPayload=encoded;widgetLastSync=now;}}catch{}
@@ -4696,7 +4696,8 @@ function paintStrictPrayer(now=Date.now()){
   const remaining=Math.max(0,Math.ceil((strictPrayer.start-now)/minute));
   const label=strictPrayer.label;
   const line=bar.querySelector('[data-strict-line]');
-  const msg=remaining?tr(label+' prayer in '+remaining+' min',label+' کی نماز میں '+remaining+' منٹ باقی ہیں'):tr('Prayer time · '+label,'نماز کا وقت ہو گیا ہے · '+label);
+  const greeting='السلام علیکم '+memberName(currentUser())+'، ';
+  const msg=greeting+(remaining?tr(label+' prayer is approaching',label+' کی نماز کا وقت ہوا چاہتا ہے'):tr(label+' prayer time has started',label+' کی نماز کا وقت ہو گیا ہے'));
   if(line.textContent!==msg)line.textContent=msg;
   const control=bar.querySelector('[data-strict-control]');control.hidden=!adhanStatus;control.textContent=adhanStatus==='blocked'?tr('Play Adhan','اذان چلائیں'):tr('Stop Adhan','اذان بند کریں');
 }
@@ -6384,12 +6385,12 @@ document.addEventListener('keydown',event => {
 
 <script type="module">
 import "./profile-contacts.js";
-import "./wazaif.js?release=home-screen-widget-20261207-v49";
+import "./wazaif.js?release=wide-widget-20261207-v50";
 import {qazaReadSpark,qazaSaveSpark} from "./qaza-firebase.js?v=qaza-audit-1";
 import "./owner-recovery.js?v=recovery-bell-20261129-v4";
 import {auth,db} from "./firebase-client.js";
 import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=audit-safety-20261129-v1";
-import {loadMemberProfile,claimDeviceSession,watchDeviceSession,signOut,onAuthStateChanged,sessionId} from "./member-auth.js?release=latest-device-v1";
+import {loadMemberProfile,claimDeviceSession,watchDeviceSession,signOut,onAuthStateChanged,sessionId} from "./member-auth.js?release=wide-widget-20261207-v50";
 import {globalDay,globalNow,globalDayEnd,globalWeekStart,syncGlobalClock} from "./global-clock.js";
 import {localReadingDate,readingsSpark,invitationSpark,memberActiveSpark,memberDeleteSpark,classifyLegacyMemberSpark,profileNameSpark,prayerSaveSpark,prayerMonthSpark,prayerHistorySpark,groupMessagesSpark,sendGroupMessageSpark,resetMemberSessionSpark} from "./spark-data.js?release=royal-group-wazifa-rates-20261203-v12";
 import {reauthenticateWithCredential,EmailAuthProvider,updatePassword,updateCurrentUser,signOut as firebaseSignOut} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";

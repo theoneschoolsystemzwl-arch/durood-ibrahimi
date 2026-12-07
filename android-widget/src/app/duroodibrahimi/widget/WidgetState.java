@@ -11,18 +11,18 @@ final class WidgetState {
   if(payload==null||payload.length()>320000)throw new IllegalArgumentException();
   JSONObject data=new JSONObject(payload);
   String uid=data.optString("uid");
-  if(uid.isEmpty()||uid.length()>150||data.optString("name").length()>100||data.optJSONArray("prayers")==null||data.optJSONArray("prayers").length()>80)throw new IllegalArgumentException();
+  if(uid.isEmpty()||uid.length()>150||data.optString("name").length()>100||data.optJSONArray("prayers")==null||data.optJSONArray("prayers").length()>80||(data.optJSONArray("tasks")!=null&&data.optJSONArray("tasks").length()>100))throw new IllegalArgumentException();
   SharedPreferences p=prefs(c);
   JSONObject previous=get(c);
   SharedPreferences.Editor editor=p.edit().putString("summary",data.toString()).putLong("synced",System.currentTimeMillis());
-  if(previous==null||!uid.equals(previous.optString("uid")))editor.remove("muted").remove("lastAdhan");
+  if(previous==null||!uid.equals(previous.optString("uid")))editor.remove("muted").remove("lastAdhan").remove("playingLabel").remove("playingAt");
   editor.apply();
  }
  static synchronized JSONObject get(Context c){
   try{return new JSONObject(prefs(c).getString("summary",""));}catch(Exception e){return null;}
  }
  static synchronized void clear(Context c){prefs(c).edit().clear().apply();}
- static boolean alarm(Context c,JSONObject d){return d!=null&&d.optBoolean("confirmed")&&d.optBoolean("alarmEnabled")&&!prefs(c).getBoolean("muted",false);}
+ static boolean alarm(Context c,JSONObject d){return d!=null&&d.optBoolean("confirmed")&&d.optBoolean("alarmEnabled");}
  static String day(JSONObject d,long time){
   SimpleDateFormat format=new SimpleDateFormat("yyyy-MM-dd",Locale.US);
   format.setTimeZone(TimeZone.getTimeZone(d==null?TimeZone.getDefault().getID():d.optString("zone",TimeZone.getDefault().getID())));

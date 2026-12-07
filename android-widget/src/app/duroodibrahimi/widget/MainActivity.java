@@ -158,6 +158,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if(request==102){if(pendingFirstPin){pendingFirstPin=false;pinWidgetNow();}return;}
         if (request != PICK_IMAGE) return;
         Uri selected = result == RESULT_OK && data != null ? data.getData() : null;
         if (selected != null && "content".equals(selected.getScheme())) {
@@ -167,6 +168,33 @@ public final class MainActivity extends Activity {
             } catch (SecurityException ignored) { }
         }
         finishImage(null);
+    }
+    private boolean pendingFirstPin=false;
+    private void pinWidgetNow(){
+        android.appwidget.AppWidgetManager manager=android.appwidget.AppWidgetManager.getInstance(this);
+        if(PrayerWidget.ids(this).length>0)return;
+        if(Build.VERSION.SDK_INT>=26&&manager.isRequestPinAppWidgetSupported()){
+            try{manager.requestPinAppWidget(new android.content.ComponentName(this,PrayerWidget.class),null,null);return;}catch(RuntimeException ignored){}
+        }
+        android.widget.Toast.makeText(this,"Long press the home screen → Widgets → Durood Widget",android.widget.Toast.LENGTH_LONG).show();
+    }
+    private void defaultWidgetSetup(){
+        if(!foreground||getPreferences(MODE_PRIVATE).getBoolean("widgetSetupOffered",false))return;
+        getPreferences(MODE_PRIVATE).edit().putBoolean("widgetSetupOffered",true).apply();
+        new android.app.AlertDialog.Builder(this).setTitle("لائیو ڈیسک ٹاپ ویجٹ").setMessage("ہوم اسکرین پر نماز، اسلامی تاریخ اور بقایا وظائف دکھانے کے لیے Android کی اجازت دیں۔")
+            .setPositiveButton("اجازت دیں",(d,w)->{
+                pendingFirstPin=true;
+                if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},101);return;}
+                finishFirstWidgetSetup();
+            }).setNegativeButton("بعد میں",null).show();
+    }
+    private void finishFirstWidgetSetup(){
+        if(!pendingFirstPin)return;
+        if(Build.VERSION.SDK_INT>=31){
+            android.app.AlarmManager am=getSystemService(android.app.AlarmManager.class);
+            if(am!=null&&!am.canScheduleExactAlarms())try{startActivityForResult(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())),102);return;}catch(RuntimeException ignored){}
+        }
+        pendingFirstPin=false;pinWidgetNow();
     }
     private void requestExactWidgetAlarm(){
         if(Build.VERSION.SDK_INT>=31){
@@ -178,7 +206,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){
         super.onRequestPermissionsResult(requestCode,permissions,results);
-        if(requestCode==101)requestExactWidgetAlarm();
+        if(requestCode==101){if(pendingFirstPin)finishFirstWidgetSetup();else requestExactWidgetAlarm();}
     }
     private boolean trustedPage() {
         // JavaScriptInterface runs off the UI thread; do not call WebView.getUrl().
@@ -205,9 +233,10 @@ public final class MainActivity extends Activity {
         if(root!=null)root.requestApplyInsets();
     }
     private final class ReaderControls {
+        @JavascriptInterface public int homeWidgetVersion(){return 2;}
         @JavascriptInterface public boolean pushHomeWidget(String payload){
             if(!trustedPage())return false;
-            try{WidgetState.save(MainActivity.this,payload);runOnUiThread(()->PrayerWidget.refresh(MainActivity.this));return true;}
+            try{WidgetState.save(MainActivity.this,payload);runOnUiThread(()->{PrayerWidget.refresh(MainActivity.this);defaultWidgetSetup();});return true;}
             catch(Exception e){return false;}
         }
         @JavascriptInterface public void clearHomeWidget(){
