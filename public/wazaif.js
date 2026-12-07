@@ -1491,7 +1491,7 @@ function readerMarkup(group){
  (group?"":fiveTargetLine(w,record))+
  fiveFigureMarkup(group,w,record)+
  '</div>'+
- '<div class="wz-reader-controls-row">'+
+ '<div class="wz-reader-controls-row'+(group?'':' wz-personal-controls')+'">'+
  (group?'<div class="wz-hero-speed wz-group-speed" aria-label="تسبیح کی رفتار">':'<div class="wz-hero-speed" aria-label="تسبیح کی رفتار">')+
  '<div><small>فی گھنٹہ</small><strong id="wz-speed-hour">—</strong></div>'+
  '<div><small>فی منٹ</small><strong id="wz-speed-min">—</strong></div>'+
