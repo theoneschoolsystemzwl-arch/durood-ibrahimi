@@ -1,4 +1,4 @@
-const RELEASE="two-bars-with-read-and-remaining-20261207-v47";
+const RELEASE="daily-target-minus-read-equals-balance-20261207-v48";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}

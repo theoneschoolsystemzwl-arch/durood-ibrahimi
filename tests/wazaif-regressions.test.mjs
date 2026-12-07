@@ -905,7 +905,8 @@ assert(sharing.includes('tx.set(newItem,{...config,uid,total:0,today:0') && shar
  assert.equal(result.base,3049);
  assert.equal(result.remaining,3007);
  context.fmt=n=>new Intl.NumberFormat("en").format(n);
- assert.equal(context.catchupDetailText(result),"3,049 + 1,128 = 4,177 / 1,170");
+ assert.equal(context.catchupDetailText(result),"4,177 − 1,170 = 3,007");
+ assert.equal(context.catchupDetailText({target:100,read:110}),"100 − 110 = −10");
  context.selectedDayFigures=()=>({pending:0,goal:3049,read:3049});
  assert.equal(context.redistributedDailyTarget({},{}).extra,0);
  context.selectedDayFigures=()=>({pending:50,goal:150,read:100});
@@ -918,11 +919,11 @@ assert(sharing.includes('tx.set(newItem,{...config,uid,total:0,today:0') && shar
 // separate daily bar; all three values share the same header as the percentage.
 assert(source.includes('(catchup?\'hidden\':\'\')'),"Hide the original daily bar when the combined target is available");
 assert(source.includes('originalRow.hidden=!!catchup'),"Preserve two visible bars as the current period changes");
-assert(source.includes('fmt(catchup.base)+" + "+fmt(catchup.extra)+" = "+targetRead'));
+assert(source.includes('fmt(catchup.target)+" − "+fmt(catchup.read)+" = "'));
 assert(!source.includes('id="wz-catchup-count"'),"No additional catch-up detail line");
 
 
 // Restore two visible progress tracks, with the remaining amount updated live.
 assert(!source.includes('id="wz-catchup-daily-bar"'));
-assert(source.includes('set("wz-catchup-remaining",fmt(catchup.remaining))'));
+assert(source.includes('set("wz-catchup-detail",catchupDetailText(catchup))'));
 assert(source.includes('id="wz-catchup-remaining"'));
