@@ -1,4 +1,4 @@
-const RELEASE="replacement-package-migration-20261207-v55";
+const RELEASE="tasbih-stable-reader-20261207-v56";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}

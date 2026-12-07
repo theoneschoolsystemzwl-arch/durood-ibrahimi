@@ -1142,3 +1142,47 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 .wz-hero-reader .wz-session-card .wz-personal-progress .wz-catchup-left bdi{
  color:#ffe19c;font:850 clamp(.54rem,2.1vw,.8rem)/1.2 system-ui,sans-serif;
 }
+
+/* Stable reader: preserve both track dimensions and increase only the equations. */
+.wz-hero-reader .wz-session-card .wz-personal-progress .wz-progress-line>span strong{
+ font:800 clamp(.583rem,2.255vw,.902rem)/1.2 system-ui,sans-serif;
+ letter-spacing:-.025em;white-space:nowrap;font-variant-numeric:tabular-nums;
+ min-width:0;
+}
+.wz-hero-reader .wz-session-card .wz-personal-progress .wz-hero-progress>span strong{
+ font-size:clamp(.583rem,2.255vw,.902rem);
+}
+.wz-hero-reader .wz-session-card .wz-personal-progress .wz-catchup-progress>span strong{
+ font-size:clamp(.583rem,2.255vw,.902rem);
+}
+/* One stable status row: the pending-count notice appears alongside the
+   motor status rather than adding an extra row below the counter controls. */
+.wz-hero-reader .wz-session-card .wz-reader-status-row{
+ display:flex;align-items:center;gap:3px;flex:none;min-width:0;
+ height:25px;margin:2px 0;
+}
+.wz-hero-reader .wz-session-card #wz-sync-status,
+.wz-hero-reader .wz-session-card #wz-motor-status{
+ box-sizing:border-box;flex:1 1 0;min-width:0;max-width:100%;
+ margin:0!important;height:25px;min-height:25px;max-height:25px;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+ line-height:16px!important;
+}
+.wz-hero-reader .wz-session-card #wz-sync-status:empty{
+ display:none;
+}
+.wz-hero-reader .wz-session-card .wz-ticker-window{
+ contain:layout paint;isolation:isolate;
+}
+.wz-hero-reader .wz-session-card .wz-ticker-text{
+ backface-visibility:hidden;will-change:transform;
+}
+.wz-hero-reader .wz-session-card #wz-dial:active{
+ filter:none;transform:none;
+}
+.wz-hero-reader .wz-session-card #wz-dial-number,
+.wz-hero-reader .wz-session-card #wz-clock,
+.wz-hero-reader .wz-session-card .wz-hero-speed strong{
+ font-variant-numeric:tabular-nums;
+}
+.wz-hero-reader .wz-session-card{overflow-anchor:none}

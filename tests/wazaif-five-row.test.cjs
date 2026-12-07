@@ -48,7 +48,7 @@ const time=sandbox.readingTimes({dailyLedger:{[day]:{count:110,tasbihCount:10,du
 assert.equal(time.tasbih,100000);assert.equal(time.manual,1000000);
 assert.equal(time.total,1100000);assert.equal(sandbox.readingPace({dailyLedger:{[day]:{durationMs:100000,intervals:10}}}),10000);
 assert(css.includes("grid-template-columns:repeat(5,minmax(0,1fr))"));
-assert(src.includes("if(clock)clock.textContent=compactTasbihClock(value);"),"dial has no millisecond suffix or leading hours");
+assert(src.includes("setWzText(clock,compactTasbihClock(value));"),"dial has no millisecond suffix or leading hours");
 assert(src.includes('minimumFractionDigits:1,maximumFractionDigits:1'),"Tasbih pace uses one decimal place");
 assert(src.includes("const perMinute=seconds>0?pace(60/seconds)"));
 assert(src.includes('const perHour=seconds>0?(3600/seconds).toLocaleString("en",{maximumFractionDigits:0})'),"Hourly projection uses whole numbers; seconds and minutes retain one decimal");
@@ -103,7 +103,7 @@ assert(reader.includes('data-wazifa-action="open-date-picker"')&&reader.includes
 assert.equal((reader.match(/data-wazifa-action="save-taps"/g)||[]).length,1,"only one Save button exists");
 assert(reader.indexOf('data-wazifa-action="save-taps"')<reader.indexOf('id="wz-dial"'),"existing Save remains above the dial");
 assert(reader.includes('data-wazifa-action="toggle-vibration"')&&reader.includes('data-wazifa-action="toggle-sound"'));
-assert(reader.includes('class="wz-reader-controls-row"')&&reader.includes('class="wz-hero-speed"'),"speed, date and Save share one line");
+assert(reader.includes('class="wz-reader-controls-row')&&reader.includes('class="wz-hero-speed"'),"speed, date and Save share one line");
 assert(reader.includes('class="wz-daily-toolbar"')&&reader.includes('class="wz-reader-feedback"'),"today/due and sound share a row");
 assert(reader.includes('data-wazifa-action="vibration-up"')&&reader.includes('data-wazifa-action="vibration-down"')&&!reader.includes('data-wazifa-action="test-vibration"'),"new strength controls without test button");
 assert(reader.includes('data-wazifa-action="sound-up"')&&reader.includes('data-wazifa-action="sound-down"'));
@@ -291,16 +291,15 @@ assert(css.includes(".wz-session-card #wz-five-pending")&&css.includes("#ff636e"
   "the remaining daily count is red");
 assert(css.includes(".wz-today-due-cell:nth-child(2) strong")&&css.includes("2.325rem"),
   "the selected day's total count has been enlarged");
-// Three linked progress rows: overall recited, overall pending, and only
-// the selected calendar day's own daily goal (never the carried balance).
-assert(reader.includes('class="wz-progress-trio"'),"3 progress bars are grouped together");
-for(const name of ["hero","remaining","daily"])
- assert(reader.includes('id="wz-'+name+'-progress-bar"'),"missing "+name+" progress bar");
-assert.equal((reader.match(/id="wz-daily-progress-bar"/g)||[]).length,1,
-  "daily progress bar is only shown once");
-assert(reader.indexOf('class="wz-progress-trio"')<reader.indexOf('class="wz-daily-toolbar"'),
-  "all three bars stay next to one another above the controls");
-assert(reader.includes('(100-progress).toFixed(2)'),"remaining fraction complements completion");
+// Personal plans display the overall bar and exactly one of the original
+// daily or catch-up bar. Group plans retain their one daily bar.
+assert(reader.includes('class="wz-progress-trio'),"progress bars are grouped together");
+for(const name of ["wz-hero-progress-bar","wz-daily-progress-bar","wz-catchup-bar"])
+ assert(reader.includes('id="'+name+'"'),"missing "+name);
+assert(reader.indexOf('class="wz-progress-trio')<reader.indexOf('class="wz-daily-toolbar"'),
+  "progress bars stay above the controls");
+assert(reader.includes('id="wz-overall-detail"'),"overall arithmetic is shown");
+assert(reader.includes('id="wz-catchup-detail"'),"daily arithmetic stays in its original row");
 assert(src.includes("const dailyTarget=group?d.goal:targetForDay(w,readingDay())"),
   "daily bar uses the date-specific target, not carried backlog");
 assert(src.includes('dailyRead*100/dailyTarget'),"daily percent uses actual day readings");
@@ -332,10 +331,8 @@ assert(ringSelector.includes("max-width:100%;max-height:100%"),
   "the SVG must never exceed the circular button dimensions");
 // Remaining percentage is still displayed, but its colored progress moves
 // forward with completed work, rather than shrinking as the balance falls.
-assert(reader.includes('id="wz-remaining-progress-bar" max="100" value="\'+progress+\'"'),
-  "middle progress bar fills according to work completed");
-assert(src.includes("if(remainingBar)remainingBar.value=percent;"),
-  "live updates fill the remaining-row bar as work is completed");
+assert(src.includes('set("wz-overall-detail",overallProgressDetail(s.totalGoal,total))'),
+  "overall calculation updates with the saved total");
 assert(reader.includes("<small>مجموعی ہدف</small>"),
   "top bar shows a compact total-goal label");
 assert(/function setWazifaImmersive\(enabled(?:,fromBack=false)?\)/.test(src)&&

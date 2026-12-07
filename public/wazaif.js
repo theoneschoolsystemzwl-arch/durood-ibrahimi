@@ -13,8 +13,9 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const builtinInstructionTexts=new Set(["ہر مرتبہ مکمل درودِ ابراہیمی پڑھنے کے بعد تسبیح کو ایک بار دبائیں۔","درودِ ابراہیمی کی مشترکہ روزانہ تلاوت","ہر مرتبہ مکمل وظیفہ پڑھ کر تسبیح کو ایک بار دبائیں۔","مقصد درج نہیں کیا گیا۔"]);
 function localizeBuiltin(value){return builtinInstructionTexts.has(value)?globalThis.duroodStaticLocale?.textFor(value)||value:value;}
-const fmt=n=>new Intl.NumberFormat("en").format(Math.max(0,Number(n)||0));
-const fmtSigned=n=>new Intl.NumberFormat("en").format(Number(n)||0);
+const wzNumberFormat=new Intl.NumberFormat("en");
+const fmt=n=>wzNumberFormat.format(Math.max(0,Number(n)||0));
+const fmtSigned=n=>wzNumberFormat.format(Number(n)||0);
 const dayOk=s=>typeof s==="string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s+"T12:00:00Z")) && new Date(s+"T12:00:00Z").toISOString().slice(0,10)===s;
 const spanDays=(a,b)=>dayOk(a)&&dayOk(b)&&b>=a?Math.floor((Date.parse(b+"T12:00:00Z")-Date.parse(a+"T12:00:00Z"))/86400000)+1:0;
 const addDays=(start,offset)=>dayOk(start)&&Number.isSafeInteger(offset)?
@@ -237,8 +238,24 @@ const wzSync=createDurableTasbihSync({
   recordGroupWazifaOnly(op.count,op.day,op.id):
   recordPersonalWazifa(op.taskId,op.count,op.day,{
    durationMs:op.durationMs,intervals:op.intervals,source:op.source,inputMethod:op.source,syncId:op.id}),
- onChange:()=>{updateWzSyncStatus();if(["personal-reader","group-reader"].includes(state.mode))refreshHeroReader();}
+ onChange:()=>scheduleHeroReaderRefresh()
 });
+// Keep the durable write and dial response immediate, but batch the expensive
+// ledger/status redraw outside the pointer handler so the marquee can keep moving.
+let wzHeroRefreshTimer=null;
+function scheduleHeroReaderRefresh(){
+ if(wzHeroRefreshTimer!==null)return;
+ wzHeroRefreshTimer=setTimeout(()=>{
+  wzHeroRefreshTimer=null;
+  if(["personal-reader","group-reader"].includes(state.mode))refreshHeroReader();
+ },90);
+}
+function setWzText(el,value){
+ if(el&&el.textContent!==String(value)){
+  if(el.childNodes.length===1&&el.firstChild.nodeType===3)el.firstChild.data=String(value);
+  else el.textContent=String(value);
+ }
+}
 function updateWzSyncStatus(){
  const el=$("#wz-sync-status");if(!el)return;
  const {error,online,busy}=wzSync.status();
@@ -252,9 +269,10 @@ function updateWzSyncStatus(){
  else if(error)why="Save ناکام: "+error;
  el.dataset.pending=String(pending>0);
  // Distinguish locally durable counts from server-confirmed counts.
- el.hidden=!(busy||state.tapBusy||pending);
- el.style.display=el.hidden?"none":"block";
- el.textContent=busy||state.tapBusy?"محفوظ کیا جا رہا ہے…":pending?((why?why+" • ":"")+fmt(pending)+" گنتی فون میں محفوظ ہے۔"):"";
+ const message=busy||state.tapBusy?"محفوظ کیا جا رہا ہے…":pending?((why?why+" • ":"")+fmt(pending)+" گنتی فون میں محفوظ ہے۔"):"";
+ el.hidden=false;
+ if(el.title!==message)el.title=message;
+ setWzText(el,message);
 }
 function resetWzSession(){
  state.tapQueue=0;state.lastTapAt=0;state.clockMs=0;state.clockStart=null;
@@ -407,7 +425,8 @@ function showTapMotorDiagnostic(outcome){
  else if((outcome==="native"||outcome==="status")&&d.includes("requested-pulse:"))message="Android موٹر v6: سگنل "+d.split("requested-pulse:")[1]+" (درخواست)۔";
  else if(outcome==="native")message="Android موٹر کو سگنل بھیجا گیا؛ حقیقی وائبریشن کی تصدیق فون پر کریں۔";
  else message="وائبریشن سگنل قبول نہیں ہوا۔";
- note.textContent=message;
+ if(note.title!==message)note.title=message;
+ setWzText(note,message);
 }
 function updateTapMotorControls(){
  const toggle=$('[data-wazifa-action="toggle-vibration"]');
@@ -1135,6 +1154,9 @@ function catchupDetailText(catchup){
  const difference=catchup.target-catchup.read;
  return fmt(catchup.target)+" − "+fmt(catchup.read)+" = "+(difference<0?"−"+fmt(-difference):fmt(difference));
 }
+function overallProgressDetail(goal,total){
+ return fmt(goal)+" − "+fmt(total)+" = "+fmtSigned(goal-total);
+}
 function fiveTargetProgress(d){
  const goal=Math.max(0,Number(d.goal)||0);
  const read=Math.max(0,Number(d.read)||0);
@@ -1373,7 +1395,7 @@ function arabicTickerMarkup(arabic){
  '<div class="wz-ticker-setting"><span>رفتار</span><button type="button" data-wazifa-action="ticker-speed-down" aria-label="رفتار کم کریں">−</button><output id="wz-ticker-speed">'+wzArabicSpeed+'</output><button type="button" data-wazifa-action="ticker-speed-up" aria-label="رفتار بڑھائیں">+</button></div>'+
  '<div class="wz-ticker-setting"><span>فونٹ</span><button type="button" data-wazifa-action="ticker-font-down" aria-label="فونٹ چھوٹا کریں">−</button><output id="wz-ticker-font">'+wzArabicFont+'</output><button type="button" data-wazifa-action="ticker-font-up" aria-label="فونٹ بڑا کریں">+</button></div></div></section>';
 }
-let wzTickerAnimation=null;
+let wzTickerAnimation=null,wzTickerSignature="";
 function fitWzFullscreenDial(){
  const card=$("#wazaif-root .wz-session-card"),dial=card?.querySelector("#wz-dial");
  if(!card||!dial)return;
@@ -1403,6 +1425,9 @@ function syncArabicTicker(){
  if(!width||!view)return;
  const duration=(width+view)/wzArabicSpeed*1000;
  const prev=wzTickerAnimation;
+ const signature=[width,view,wzArabicSpeed,wzArabicFont,line.textContent].join("|");
+ if(prev?.effect?.target===line&&wzTickerSignature===signature&&prev.playState!=="idle")return;
+ wzTickerSignature=signature;
  const position=prev?.effect?.target===line?Number(prev.currentTime||0)/Number(prev.effect.getTiming().duration||1):0;
  prev?.cancel();
  if(typeof line.animate==="function"){
@@ -1468,7 +1493,7 @@ function readerMarkup(group){
  '</div>')+
  '<div class="wz-progress-trio'+(group?'':' wz-personal-progress')+'" role="group" aria-label="مجموعی اور روزانہ ہدف">'+
  (group?"":'<div class="wz-hero-progress wz-progress-line">'+
- '<span class="wz-progress-copy"><small>مجموعی ہدف</small><b id="wz-hero-progress-label" dir="ltr">'+progress.toFixed(2)+'%</b></span>'+
+ '<span class="wz-progress-copy"><small>مجموعی ہدف</small><strong id="wz-overall-detail" dir="ltr">'+overallProgressDetail(s.totalGoal,s.total)+'</strong><b id="wz-hero-progress-label" dir="ltr">'+progress.toFixed(2)+'%</b></span>'+
  '<progress id="wz-hero-progress-bar" max="100" value="'+progress+'" aria-label="مجموعی تکمیل"></progress></div>')+
  (group?'<div class="wz-daily-progress wz-progress-line">'+
  '<progress id="wz-daily-progress-bar" max="100" value="0" aria-label="'+(group?"منتخب تاریخ کے روزانہ ہدف کی پیش رفت":"آج کے اصل روزانہ ہدف کی پیش رفت")+'"></progress>'+
@@ -1512,8 +1537,8 @@ function readerMarkup(group){
  (!group?saveControl:"")+
  '</div>'+
 
- '<p id="wz-sync-status" class="wz-sync-status" role="status" aria-live="polite" style="margin:3px 0;padding:4px;font-size:12px;text-align:center;overflow-wrap:anywhere"></p>'+
- '<p id="wz-motor-status" role="status" aria-live="polite" style="margin:2px 0;padding:4px 6px;text-align:center;line-height:1.4;font-size:12px;color:inherit;border:1px solid #35b995;border-radius:6px"></p>'+ 
+ '<div class="wz-reader-status-row"><p id="wz-sync-status" class="wz-sync-status" role="status" aria-live="polite" style="margin:3px 0;padding:4px;font-size:12px;text-align:center;overflow-wrap:anywhere"></p>'+
+ '<p id="wz-motor-status" role="status" aria-live="polite" style="margin:2px 0;padding:4px 6px;text-align:center;line-height:1.4;font-size:12px;color:inherit;border:1px solid #35b995;border-radius:6px"></p></div>'+
  (pdfMark(w.arabic)?"":arabicTickerMarkup((!group&&sequenceState(w))?sequenceState(w).phrases[sequenceState(w).index].arabic:w.arabic))+
  '<button type="button" id="wz-dial" class="wz-dial wz-hero-dial'+(state.dialFloating?' is-floating':'')+'" style="--wz-ring:'+(state.tapQueue>0?(state.tapQueue%100||100):0)+'%" data-wazifa-action="tap">'+
  '<svg class="wz-dial-ring-svg" viewBox="0 0 100 100" aria-hidden="true" focusable="false">'+
@@ -1548,11 +1573,11 @@ function refreshHeroReader(){
  const dayLeft=s.dayLeft;
   const left=Math.max(0,s.totalGoal-total);
   const percent=s.totalGoal?Math.min(100,total*100/s.totalGoal):0;
- const set=(id,value)=>{const el=root.querySelector("#"+id);if(el)el.textContent=value;};
+ const set=(id,value)=>setWzText(root.querySelector("#"+id),value);
  const sequence=!group&&extraPhrases(w).length?sequenceState(w):null;
   if(sequence){
    const holder=root.querySelector("#wz-active-phrase"),phrase=sequence.phrases[sequence.index].arabic;
-   if(holder&&holder.dataset.activeIndex!==String(sequence.index)){holder.innerHTML=arabicOrPdf(phrase,"personal","div");holder.dataset.activeIndex=String(sequence.index);const line=root.querySelector(".wz-ticker-text");if(line){line.textContent=phrase.replace(/\s+/g," ").trim();requestAnimationFrame(syncArabicTicker);}}
+   if(holder&&holder.dataset.activeIndex!==String(sequence.index)){holder.innerHTML=arabicOrPdf(phrase,"personal","div");holder.dataset.activeIndex=String(sequence.index);const line=root.querySelector(".wz-ticker-text");if(line){const next=phrase.replace(/\s+/g," ").trim();if(line.textContent!==next){line.textContent=next;requestAnimationFrame(syncArabicTicker);}}}
    set("wz-sequence-status",sequenceLabel(sequence));
   }
   set("wz-dial-number",fmt(sequence?sequence.count:group?state.tapQueue:wzSync.pending(taskId,state.draftDay||readingDay())));set("wz-unsaved",fmt(state.tapQueue));
@@ -1562,6 +1587,7 @@ function refreshHeroReader(){
  const overallTile=root.querySelector("#wz-hero-left")?.closest(".wz-hero-stat");
  if(overallTile)overallTile.dataset.wzDue=overallDue(left);
  set("wz-hero-progress-label",percent.toFixed(2)+"%");
+ set("wz-overall-detail",overallProgressDetail(s.totalGoal,total));
  set("wz-hero-today",fmt(todayCount));set("wz-hero-day-left",fmtSigned(dayLeft));
   if(s.continuing)set("wz-hero-days-left",fmt(left));
  const ownToday=group?ownGroupDay(groupReadingDay()):todayCount;
@@ -1571,7 +1597,7 @@ function refreshHeroReader(){
  for(const [id,value] of [["wz-five-goal",d.goal],["wz-five-tasbih",d.tasbih],
   ["wz-five-manual",d.manual],["wz-five-read",d.read],["wz-five-pending",d.pending]])set(id,fmtSigned(value));
  const fiveLine=root.querySelector("#wz-five-target-line");
- if(fiveLine&&!group)fiveLine.value=fiveTargetProgress(d);
+ if(fiveLine&&!group){const next=fiveTargetProgress(d);if(fiveLine.value!==next)fiveLine.value=next;}
  const pendingCell=root.querySelector("#wz-five-pending");
  if(pendingCell){pendingCell.classList.toggle("is-pending",d.pending>0);
   pendingCell.classList.toggle("is-done",d.pending<=0);}
@@ -1580,7 +1606,7 @@ function refreshHeroReader(){
  set("wz-time-est",t.hasSpeed?durationText(t.manual):"—");
  set("wz-time-all",durationText(t.total));
  updateWzSyncStatus();
- const bar=root.querySelector("#wz-hero-progress-bar");if(bar)bar.value=percent;
+ const bar=root.querySelector("#wz-hero-progress-bar");if(bar&&bar.value!==percent)bar.value=percent;
  const catchupRow=root.querySelector("#wz-catchup-row");
  if(catchupRow){
   const catchup=group?null:redistributedDailyTarget(w,record);
@@ -1591,10 +1617,11 @@ function refreshHeroReader(){
    set("wz-catchup-percent",catchup.percent.toFixed(2)+"%");
    set("wz-catchup-detail",catchupDetailText(catchup));
    set("wz-catchup-remaining",catchup.read>catchup.target?"اضافی":"بقایا");
-   catchupRow.title=catchup.days?
+   const title=catchup.days?
     fmt(catchup.base)+" + "+fmt(catchup.extra)+" = "+fmt(catchup.target)+"؛ بقایا "+fmt(catchup.due)+" ÷ "+fmt(catchup.days)+" دن":
     "آج کا بقایا "+fmt(catchup.due);
-   const catchupBar=root.querySelector("#wz-catchup-bar");if(catchupBar)catchupBar.value=catchup.percent;
+   if(catchupRow.title!==title)catchupRow.title=title;
+   const catchupBar=root.querySelector("#wz-catchup-bar");if(catchupBar&&catchupBar.value!==catchup.percent)catchupBar.value=catchup.percent;
   }
  }
  // Personal daily bar measures only today's original daily target and today's readings.
@@ -1604,7 +1631,7 @@ function refreshHeroReader(){
  const dailyPercent=dailyTarget>0?Math.min(100,dailyRead*100/dailyTarget):(!group&&w.kind!=="open"?100:0);
  set("wz-daily-progress-label",dailyPercent.toFixed(2)+"%");
  set("wz-daily-progress-detail",fmt(dailyRead)+" / "+fmtSigned(dailyTarget));
- const dayBar=root.querySelector("#wz-daily-progress-bar");if(dayBar)dayBar.value=dailyPercent;
+ const dayBar=root.querySelector("#wz-daily-progress-bar");if(dayBar&&dayBar.value!==dailyPercent)dayBar.value=dailyPercent;
  const dial=root.querySelector("#wz-dial");
  const ringCycle=state.tapQueue>0?(state.tapQueue%100||100):0;
  dial.style.setProperty("--wz-ring",ringCycle+"%");
@@ -2305,8 +2332,8 @@ function tap(){
  }
  try{const k=draftStorageKey();if(k)localStorage.setItem(k+"-v3-imported","1");}catch{}
  persistDraft();
- const el=$("#wz-dial-number");if(el)el.textContent=fmt(afterSequence?afterSequence.count:wzSync.pending(state.mode==="group-reader"?"_group_":state.readerId,day));
- if(afterSequence)refreshHeroReader();
+ const el=$("#wz-dial-number");setWzText(el,fmt(afterSequence?afterSequence.count:wzSync.pending(state.mode==="group-reader"?"_group_":state.readerId,day)));
+ if(afterSequence&&(afterSequence.index!==beforeSequence?.index||afterSequence.done!==beforeSequence?.done))scheduleHeroReaderRefresh();
  const dial=$("#wz-dial");
  if(dial){
   const cycle=state.tapQueue%100||100;
@@ -2314,7 +2341,7 @@ function tap(){
   const ringCircle=dial.querySelector?.(".wz-dial-ring-fill");
   if(ringCircle)ringCircle.setAttribute("stroke-dashoffset",String(100-cycle));
  }
- const unsaved=$("#wz-unsaved");if(unsaved)unsaved.textContent=fmt(state.tapQueue);
+ const unsaved=$("#wz-unsaved");setWzText(unsaved,fmt(state.tapQueue));
  const save=$('[data-wazifa-action="save-taps"]');if(save)save.disabled=false;
  tick();
  return true;
@@ -2344,9 +2371,9 @@ function tick(){
  if(!["personal-reader","group-reader"].includes(state.mode)||document.hidden)return;
  const value=elapsedTime();
  const clock=$("#wz-clock");
- if(clock)clock.textContent=compactTasbihClock(value);
+ setWzText(clock,compactTasbihClock(value));
  const tapDuration=$("#wz-last-tap-duration");
- if(tapDuration){const text=lastTapDurationText(state.tapGapMs);if(tapDuration.textContent!==text)tapDuration.textContent=text;}
+ setWzText(tapDuration,lastTapDurationText(state.tapGapMs));
  // Live session pace starts with the first tap and updates between taps.
  // Keep it independent of pending/server-confirmed counts and the last-tap timer.
  const seconds=state.clockTapCount>0&&value>0?value/(1000*state.clockTapCount):0;
@@ -2355,7 +2382,7 @@ function tick(){
  const perMinute=seconds>0?pace(60/seconds):"—";
  const perHour=seconds>0?(3600/seconds).toLocaleString("en",{maximumFractionDigits:0}):"—";
  for(const [id,text] of [["#wz-speed-sec",perZikr],["#wz-speed-min",perMinute],["#wz-speed-hour",perHour]]){
-  const node=$(id);if(node)node.textContent=text;
+  const node=$(id);setWzText(node,text);
  }
  checkWzIdle();
  if(state.seenGroupDay!==groupReadingDay()){

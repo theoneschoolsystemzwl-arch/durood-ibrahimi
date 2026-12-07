@@ -186,6 +186,8 @@ const ledgerEnv={
  readingTimes:()=>({tasbih:0,manual:0,total:0,hasSpeed:false}),
  durationText:()=>"",fmt:n=>String(n),fmtSigned:n=>String(n),Math,Number,
  updateWzSyncStatus:()=>{},
+ setWzText:(el,value)=>{if(el)el.textContent=String(value);},
+ overallProgressDetail:(goal,total)=>String(goal-total),
  wazifaHistoryMarkup:()=>{historyRenderCount++;return '<strong>دستی 100</strong>';},
  document:{activeElement:focusedEditButton}
 };
@@ -905,6 +907,9 @@ assert(sharing.includes('tx.set(newItem,{...config,uid,total:0,today:0') && shar
  assert.equal(result.base,3049);
  assert.equal(result.remaining,3007);
  context.fmt=n=>new Intl.NumberFormat("en").format(n);
+ context.fmtSigned=context.fmt;
+ assert.equal(context.overallProgressDetail(125000,64786),"125,000 − 64,786 = 60,214");
+ assert.equal(context.overallProgressDetail(125000,64787),"125,000 − 64,787 = 60,213");
  assert.equal(context.catchupDetailText(result),"4,177 − 1,170 = 3,007");
  assert.equal(context.catchupDetailText({target:100,read:110}),"100 − 110 = −10");
  context.selectedDayFigures=()=>({pending:0,goal:3049,read:3049});
@@ -927,3 +932,23 @@ assert(!source.includes('id="wz-catchup-count"'),"No additional catch-up detail 
 assert(!source.includes('id="wz-catchup-daily-bar"'));
 assert(source.includes('set("wz-catchup-detail",catchupDetailText(catchup))'));
 assert(source.includes('id="wz-catchup-remaining"'));
+
+// Tap notifications are coalesced, while durable enqueue and immediate dial
+// updates remain on the original pointer handler.
+{
+ const start=source.indexOf("let wzHeroRefreshTimer=null;");
+ const end=source.indexOf("function updateWzSyncStatus()",start);
+ let callbacks=[],refreshes=0;
+ const ctx=vm.createContext({state:{mode:"personal-reader"},setTimeout:fn=>{callbacks.push(fn);return callbacks.length;},refreshHeroReader:()=>refreshes++});
+ vm.runInContext(source.slice(start,end),ctx);
+ for(let i=0;i<30;i++)ctx.scheduleHeroReaderRefresh();
+ assert.equal(refreshes,0);assert.equal(callbacks.length,1);
+ callbacks.shift()();assert.equal(refreshes,1);
+ ctx.scheduleHeroReaderRefresh();ctx.state.mode="list";callbacks.shift()();assert.equal(refreshes,1);
+ const text={data:"1",nodeType:3};
+ const el={textContent:"1",childNodes:[text],firstChild:text};
+ ctx.setWzText(el,"2");assert.equal(text.data,"2","count updates preserve the existing DOM text node");
+}
+assert(readerMarkupSource.includes('id="wz-overall-detail"'));
+assert(source.includes('set("wz-overall-detail",overallProgressDetail(s.totalGoal,total))'));
+assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===signature'));
