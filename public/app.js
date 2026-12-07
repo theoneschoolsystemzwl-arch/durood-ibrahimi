@@ -7,7 +7,7 @@ import "./password-change.js";
 import {
   login, register, createInvitation, setMemberActive, updateMyProfile, loadMemberProfile,
   claimDeviceSession, watchDeviceSession, signOut, onAuthStateChanged
-} from "./member-auth.js?release=auto-prayer-widget-20261207-v51";
+} from "./member-auth.js?release=google-webapk-migration-20261207-v53";
 import "./profile-contacts.js";
 import {generatedUsername,readingsSpark} from "./spark-data.js?release=royal-group-wazifa-rates-20261203-v12";
 import {sendPasswordResetEmail,signOut as firebaseSignOut} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
@@ -413,7 +413,7 @@ function showOriginalDashboardIfReady(){
   // Give the iframe its full viewport layout before hydration, but keep it
   // visually invisible and non-interactive until it signals readiness.
   frame.hidden=false;
-  frame.src="./classic-app.html?release=auto-prayer-widget-20261207-v51";
+  frame.src="./classic-app.html?release=google-webapk-migration-20261207-v53";
 }
 // A ready message can arrive while Firebase briefly reports null during its
 // initial shared-storage handoff. Remember it; reveal only on verified auth.

@@ -24,7 +24,9 @@ import android.view.Gravity;
 public final class MainActivity extends Activity {
     static volatile boolean foreground=false;
     private PrayerLocation prayerLocation;
-    private boolean legacyPrompted=false;
+    private final java.util.Set<String> legacyOffered=new java.util.HashSet<>();
+    private boolean legacyDialogShowing=false,legacyRemovalPending=false;
+    private String pendingLegacyPackage=null;
     // Use the published and verified HTTPS website; Firebase Auth/Firestore still run online.
     private static final String WEB_URL = "https://durood-e-ibrahimi-global-c74e0.web.app/";
     private static final String WEB_HOST = "durood-e-ibrahimi-global-c74e0.web.app";
@@ -161,6 +163,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if(request==104){legacyRemovalPending=false;String removed=pendingLegacyPackage;pendingLegacyPackage=null;if(result==RESULT_OK||removed!=null&&!LegacyDuroodApps.find(this).contains(removed))root.postDelayed(()->offerLegacyRemoval(),350);return;}
         if(request==102){if(pendingFirstPin){pendingFirstPin=false;root.post(this::pinWidgetNow);}return;}
         if (request != PICK_IMAGE) return;
         Uri selected = result == RESULT_OK && data != null ? data.getData() : null;
@@ -203,20 +206,33 @@ public final class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},101);return;}
         finishFirstWidgetSetup();
     }
-    private void offerLegacyRemoval(){
-        if(legacyPrompted||!foreground||WidgetState.get(this)==null)return;
-        legacyPrompted=true;
-        for(String pkg:new String[]{"app.duroodibrahimi.online","com.theoneschoolsystemzw.duroodlive"}){
-            try{
-                getPackageManager().getPackageInfo(pkg,0);
-                new android.app.AlertDialog.Builder(this).setTitle("پرانی درود شریف ایپ")
-                    .setMessage("نئی ایپ تیار ہے۔ اگر پرانی ایپ کے تمام آف لائن وظائف sync ہو چکے ہیں تو اسے ہٹا دیں۔ Android آخری منظوری مانگے گا۔")
-                    .setPositiveButton("پرانی ایپ ہٹائیں",(dialog,which)->{
-                        try{startActivity(new Intent(Intent.ACTION_DELETE,Uri.parse("package:"+pkg)));}catch(RuntimeException ignored){}
-                    }).setNegativeButton("ریکارڈ ابھی sync نہیں ہوا",null).show();
-                return;
-            }catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
+    private void offerLegacyRemoval(){offerLegacyRemoval(false);}
+    private void offerLegacyRemoval(boolean manual){
+        if(!foreground||legacyDialogShowing||legacyRemovalPending||WidgetState.get(this)==null)return;
+        if(manual)legacyOffered.clear();
+        java.util.List<String> old=LegacyDuroodApps.find(this);
+        String chosen=null;
+        for(String pkg:old)if(!legacyOffered.contains(pkg)){chosen=pkg;break;}
+        if(chosen==null){
+            if(manual)android.widget.Toast.makeText(this,"اگر سبز Google والا آئیکن موجود ہے تو اسے دیر تک دبائیں اور Remove / Uninstall کریں۔",android.widget.Toast.LENGTH_LONG).show();
+            return;
         }
+        final String pkg=chosen;final boolean webApk=LegacyDuroodApps.webPackage(pkg);
+        legacyOffered.add(pkg);legacyDialogShowing=true;
+        new android.app.AlertDialog.Builder(this).setTitle(webApk?"پرانی Google درود شریف ایپ مل گئی":"پرانی درود شریف ایپ مل گئی")
+            .setMessage("نئی ایپ تیار ہے۔ پہلے پرانی ایپ کے آف لائن وظائف sync کر لیں۔ صرف پرانی درود شریف ایپ ہٹائی جائے گی؛ نئی ایپ برقرار رہے گی۔")
+            .setPositiveButton("پرانی ایپ Uninstall کریں",(dialog,which)->{
+                try{
+                    legacyRemovalPending=true;pendingLegacyPackage=pkg;
+                    Intent remove=new Intent(Intent.ACTION_DELETE,Uri.parse("package:"+pkg));
+                    remove.putExtra(Intent.EXTRA_RETURN_RESULT,true);
+                    startActivityForResult(remove,104);
+                }catch(RuntimeException ex){
+                    legacyRemovalPending=false;pendingLegacyPackage=null;
+                    android.widget.Toast.makeText(this,"Android Settings سے پرانی ایپ ہٹائیں۔",android.widget.Toast.LENGTH_LONG).show();
+                }
+            }).setNegativeButton("ابھی ریکارڈ sync کرنا ہے",null)
+            .setOnDismissListener(dialog->legacyDialogShowing=false).show();
     }
     private void finishFirstWidgetSetup(){
         if(!pendingFirstPin)return;
@@ -264,10 +280,10 @@ public final class MainActivity extends Activity {
         if(root!=null)root.requestApplyInsets();
     }
     private final class ReaderControls {
-        @JavascriptInterface public int homeWidgetVersion(){return 3;}
+        @JavascriptInterface public int homeWidgetVersion(){return 4;}
         @JavascriptInterface public String automaticPrayerLocation(){if(!trustedPage()||prayerLocation==null)return "";runOnUiThread(()->prayerLocation.refresh(false));return prayerLocation.snapshot();}
         @JavascriptInterface public void requestAutomaticPrayerLocation(){if(!trustedPage())return;runOnUiThread(()->{if(prayerLocation.allowed())prayerLocation.refresh(true);else requestPermissions(new String[]{PrayerLocation.PERMISSION},103);});}
-        @JavascriptInterface public void removeLegacyApp(){if(!trustedPage())return;runOnUiThread(()->{legacyPrompted=false;offerLegacyRemoval();});}
+        @JavascriptInterface public void removeLegacyApp(){if(!trustedPage())return;runOnUiThread(()->offerLegacyRemoval(true));}
         @JavascriptInterface public boolean pushHomeWidget(String payload){
             if(!trustedPage())return false;
             try{WidgetState.save(MainActivity.this,payload);runOnUiThread(()->{PrayerWidget.refresh(MainActivity.this);defaultWidgetSetup();if(!pendingFirstPin)offerLegacyRemoval();});return true;}
@@ -429,6 +445,7 @@ public final class MainActivity extends Activity {
         PrayerWidget.refresh(this);
         super.onResume();
         if(web!=null)web.onResume();
+        if(root!=null&&setupOfferedThisLaunch&&!pendingFirstPin)root.postDelayed(()->offerLegacyRemoval(),350);
     }
     @Override protected void onDestroy(){
         finishImage(null);
