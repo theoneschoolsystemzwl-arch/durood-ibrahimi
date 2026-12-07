@@ -1113,6 +1113,23 @@ function selectedDayFigures(group,w,record,day=readingDay(),personalId=w?.id||st
  const manual=(group?0:source.manual)+queuedManual;
  return {goal,tasbih,manual,read,pending:group?Math.max(0,goal-read):goal-read};
 }
+// Read-only catch-up advice for a personal fixed-duration plan. It never changes
+// the original daily target, carried balance or the saved recitation ledger.
+function redistributedDailyTarget(w,record,today=readingDay()){
+ const period=visibleWazifaPeriod(w,today);
+ if(period.mode!=="fixed"||!dayOk(period.endDate)||today<period.startDate)return null;
+ const d=selectedDayFigures(false,w,record,today);
+ const base=Math.max(0,targetForDay(w,today));
+ let days=0;
+ for(let day=addDays(today,1);day<=period.endDate;day=addDays(day,1)){
+  if(!pausedOn(w,day)||savedOn(w,day))days++;
+ }
+ const due=Math.max(0,d.pending);
+ const extra=days?Math.ceil(due/days):Math.max(0,d.goal-base);
+ const target=days?base+extra:Math.max(0,d.goal);
+ const percent=target?Math.min(100,d.read*100/target):100;
+ return {base,days,due,extra,target,read:d.read,percent};
+}
 function fiveTargetProgress(d){
  const goal=Math.max(0,Number(d.goal)||0);
  const read=Math.max(0,Number(d.read)||0);
@@ -1418,6 +1435,7 @@ function readerMarkup(group){
  const saveControl='<button type="button" class="wz-button wz-primary wz-reader-save" data-wazifa-action="save-taps" '+(state.tapQueue?'':'disabled')+'>'+
  'محفوظ کریں <b id="wz-unsaved">'+fmt(state.tapQueue)+'</b></button>';
  const progress=s.percent;
+ const catchup=group?null:redistributedDailyTarget(w,record,today);
  return '<div class="wz-hero-reader" dir="rtl">'+
  '<div class="wz-hero-ornament" aria-hidden="true"></div>'+
  '<div class="wz-hero-content">'+
@@ -1443,17 +1461,20 @@ function readerMarkup(group){
  (group?"":heroStat(s.continuing?"مجموعی باقی":"باقی",fmt(s.left),"hourglass","wz-hero-left",overallDue(s.left))+
  heroStat(s.continuing?"کل ہدف":"مجموعی ہدف",fmt(s.totalGoal),"target","wz-hero-goal"))+
  '</div>')+
- '<div class="wz-progress-trio" role="group" aria-label="مجموعی تکمیل، باقی اور روزانہ ہدف">'+
+ '<div class="wz-progress-trio'+(group?'':' wz-personal-progress')+'" role="group" aria-label="مجموعی، روزانہ اور تقسیم شدہ ہدف">'+
  (group?"":'<div class="wz-hero-progress wz-progress-line">'+
- '<progress id="wz-hero-progress-bar" max="100" value="'+progress+'" aria-label="مجموعی تکمیل"></progress>'+
- '<span class="wz-progress-copy"><b id="wz-hero-progress-label" dir="ltr">'+progress.toFixed(2)+'%</b><small>مجموعی ہدف</small></span></div>'+
- '<div class="wz-remaining-progress wz-progress-line">'+
- '<progress id="wz-remaining-progress-bar" max="100" value="'+progress+'" aria-label="مکمل شدہ مجموعی حصہ، ساتھ باقی فیصد"></progress>'+
- '<span class="wz-progress-copy"><b id="wz-remaining-progress-label" dir="ltr">'+(100-progress).toFixed(2)+'%</b><small>باقی</small></span></div>')+
- '<div class="wz-daily-progress wz-progress-line">'+
+ '<span class="wz-progress-copy"><small>مجموعی ہدف</small><b id="wz-hero-progress-label" dir="ltr">'+progress.toFixed(2)+'%</b></span>'+
+ '<progress id="wz-hero-progress-bar" max="100" value="'+progress+'" aria-label="مجموعی تکمیل"></progress></div>')+
+ (group?'<div class="wz-daily-progress wz-progress-line">'+
  '<progress id="wz-daily-progress-bar" max="100" value="0" aria-label="'+(group?"منتخب تاریخ کے روزانہ ہدف کی پیش رفت":"آج کے اصل روزانہ ہدف کی پیش رفت")+'"></progress>'+
  '<span class="wz-progress-copy"><b id="wz-daily-progress-label" dir="ltr">0.00%</b>'+
- '<small id="wz-daily-progress-detail" dir="ltr">0 / '+fmtSigned(s.dailyGoal)+'</small></span></div></div>'+
+ '<small id="wz-daily-progress-detail" dir="ltr">0 / '+fmtSigned(s.dailyGoal)+'</small></span></div>':'<div class="wz-daily-progress wz-progress-line">'+
+ '<span class="wz-progress-copy"><small>ایک دن کا اصل ہدف</small><small id="wz-daily-progress-detail" dir="ltr">0 / '+fmtSigned(s.dailyGoal)+'</small><b id="wz-daily-progress-label" dir="ltr">0.00%</b></span>'+
+ '<progress id="wz-daily-progress-bar" max="100" value="0" aria-label="'+(group?"منتخب تاریخ کے روزانہ ہدف کی پیش رفت":"آج کے اصل روزانہ ہدف کی پیش رفت")+'"></progress></div>')+
+ (group?"":'<div id="wz-catchup-row" class="wz-catchup-progress wz-progress-line" '+(catchup?'':'hidden')+'>'+
+ '<span class="wz-progress-copy"><small>بقایا سمیت نیا روزانہ ہدف</small><b id="wz-catchup-percent" dir="ltr">'+(catchup?catchup.percent.toFixed(2):'0.00')+'%</b></span>'+
+ '<div class="wz-catchup-detail"><span id="wz-catchup-detail" dir="rtl"></span><strong id="wz-catchup-count" dir="ltr"></strong></div>'+
+ '<progress id="wz-catchup-bar" max="100" value="'+(catchup?.percent??0)+'" aria-label="بقایا سمیت نئے روزانہ ہدف کی پیش رفت"></progress></div>')+'</div>'+
  '<div class="wz-daily-toolbar">'+
  '<div class="wz-reader-feedback" aria-label="ساؤنڈ، وائبریشن اور فل سکرین">'+
  '<div class="wz-feedback-control">'+
@@ -1556,10 +1577,19 @@ function refreshHeroReader(){
  set("wz-time-all",durationText(t.total));
  updateWzSyncStatus();
  const bar=root.querySelector("#wz-hero-progress-bar");if(bar)bar.value=percent;
- const remainingPercent=Math.max(0,100-percent);
- const remainingBar=root.querySelector("#wz-remaining-progress-bar");
- if(remainingBar)remainingBar.value=percent;
- set("wz-remaining-progress-label",remainingPercent.toFixed(2)+"%");
+ const catchup=group?null:redistributedDailyTarget(w,record);
+ const catchupRow=root.querySelector("#wz-catchup-row");
+ if(catchupRow){
+  catchupRow.hidden=!catchup;
+  if(catchup){
+   set("wz-catchup-percent",catchup.percent.toFixed(2)+"%");
+   set("wz-catchup-detail",catchup.days?
+    "بقایا "+fmt(catchup.due)+" ÷ "+fmt(catchup.days)+" دن = روزانہ +"+fmt(catchup.extra):
+    "باقی دن نہیں — آج کا بقایا "+fmt(catchup.due));
+   set("wz-catchup-count",fmt(catchup.read)+" / "+fmt(catchup.target));
+   const catchupBar=root.querySelector("#wz-catchup-bar");if(catchupBar)catchupBar.value=catchup.percent;
+  }
+ }
  // Personal daily bar measures only today's original daily target and today's readings.
  // Carry-over debt/credit remains unchanged in the existing balance calculations.
  const dailyTarget=group?d.goal:targetForDay(w,readingDay());

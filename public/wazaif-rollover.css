@@ -1062,3 +1062,32 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 .wz-hero-reader .wz-daily-toolbar .wz-five-target-line::-webkit-progress-bar{background:#ed263b;border-radius:99px;}
 .wz-hero-reader .wz-daily-toolbar .wz-five-target-line::-webkit-progress-value{background:#16e875;border-radius:99px;transition:width .16s linear;}
 .wz-hero-reader .wz-daily-toolbar .wz-five-target-line::-moz-progress-bar{background:#16e875;border-radius:99px;}
+
+/* Personal reader: one compact shared progress group, full-width tracks with
+   readable labels above, and a third track for the redistributed daily target. */
+.wz-hero-reader .wz-session-card .wz-personal-progress .wz-progress-line{
+ display:grid;grid-template-columns:minmax(0,1fr);gap:3px;min-height:0;
+ border:0;border-radius:0;background:transparent;padding:2px 0;direction:rtl;
+}
+.wz-hero-reader .wz-session-card .wz-personal-progress .wz-progress-line>span{
+ order:0;flex:none;width:100%;min-width:0;max-width:none;
+ display:flex;flex-direction:row;justify-content:space-between;align-items:center;
+ gap:5px;white-space:normal;text-align:start;
+}
+.wz-hero-reader .wz-session-card .wz-personal-progress .wz-progress-line>span small{
+ font-size:clamp(.65rem,2.4vw,.84rem);line-height:1.6;
+}
+.wz-hero-reader .wz-session-card .wz-personal-progress .wz-progress-line>progress{
+ order:3;width:100%;min-width:0;height:10px;direction:ltr;display:block;
+}
+.wz-hero-reader .wz-session-card .wz-personal-progress .wz-catchup-detail{
+ display:flex;justify-content:space-between;align-items:center;gap:4px;order:1;
+ flex-wrap:wrap;font:700 clamp(.63rem,2.3vw,.8rem)/1.6 var(--ur,serif);
+}
+.wz-hero-reader .wz-session-card .wz-personal-progress .wz-catchup-detail strong{
+ font:800 clamp(.68rem,2.4vw,.86rem)/1.3 system-ui,sans-serif;white-space:nowrap;
+}
+.wz-hero-reader .wz-session-card .wz-personal-progress .wz-catchup-progress>span b{color:#ffe19c}
+.wz-hero-reader .wz-session-card .wz-personal-progress .wz-catchup-progress progress::-webkit-progress-value{background:linear-gradient(90deg,#bd8c36,#ffe19c);border-radius:99px}
+.wz-hero-reader .wz-session-card .wz-personal-progress .wz-catchup-progress progress::-moz-progress-bar{background:#e2c06f;border-radius:99px}
+.wz-hero-reader .wz-session-card .wz-personal-progress .wz-progress-line[hidden]{display:none!important}
