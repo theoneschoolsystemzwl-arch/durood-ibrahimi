@@ -1,4 +1,4 @@
-const RELEASE="google-webapk-migration-20261207-v53";
+const RELEASE="native-first-launch-migration-20261207-v54";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}
@@ -76,7 +76,7 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
  function isInstalledPwa(){return standaloneQuery.matches||window.navigator.standalone===true;}
  function syncInstallButton(){
   const area=document.getElementById("pwa-install-area");
-  if(area)area.hidden=/Android/i.test(navigator.userAgent)||isInstalledPwa()||Number(window.DuroodAndroid?.homeWidgetVersion?.()||0)>=4;
+  if(area)area.hidden=/Android/i.test(navigator.userAgent)||isInstalledPwa()||Number(window.DuroodAndroid?.homeWidgetVersion?.()||0)>=5;
  }
  window.addEventListener("beforeinstallprompt",event=>{
   event.preventDefault();pendingInstallPrompt=event;
@@ -95,7 +95,7 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
   button.addEventListener("click",async()=>{
    if(isInstalledPwa()||Number(window.DuroodAndroid?.homeWidgetVersion?.()||0)>=3){syncInstallButton();return;}
    if(/Android/i.test(navigator.userAgent)){
-    window.location.href="https://github.com/theoneschoolsystemzwl-arch/durood-ibrahimi/releases/download/widget-v4/Durood-Sharif-Widget.apk";return;
+    window.location.href="https://github.com/theoneschoolsystemzwl-arch/durood-ibrahimi/releases/download/widget-v5/Durood-Sharif-Widget.apk";return;
    }
    if(pendingInstallPrompt){
     const prompt=pendingInstallPrompt;pendingInstallPrompt=null;
@@ -114,9 +114,9 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",bindInstallButton,{once:true});else bindInstallButton();
 
 // Old Android installations always receive a compact upgrade panel above the app.
-// The OS must confirm package installation / removal. Never delete offline records automatically.
-const APK_VERSION=4;
-const APK_URL="https://github.com/theoneschoolsystemzwl-arch/durood-ibrahimi/releases/download/widget-v4/Durood-Sharif-Widget.apk";
+// The OS must confirm package installation / removal. Removal is requested by the new APK before login.
+const APK_VERSION=5;
+const APK_URL="https://github.com/theoneschoolsystemzwl-arch/durood-ibrahimi/releases/download/widget-v5/Durood-Sharif-Widget.apk";
 function oldAndroidInstallation(){
  return /Android/i.test(navigator.userAgent)&&Number(window.DuroodAndroid?.homeWidgetVersion?.()||0)<APK_VERSION;
 }
@@ -144,12 +144,19 @@ function offerNativeWidget(){
  const bar=document.createElement("aside");bar.id="native-widget-migration";bar.setAttribute("aria-label","درود شریف APK اپڈیٹ");
  const icon=document.createElement("img");icon.src="/durood-launcher.webp";icon.alt="درود شریف";
  const copy=document.createElement("div");copy.className="upgrade-copy";
- const heading=document.createElement("strong");heading.textContent="درود شریف 4.0 — نئی APK";
+ const heading=document.createElement("strong");heading.textContent="درود شریف 5.0 — نئی APK";
  const detail=document.createElement("small");
- const oldVersion=Number(window.DuroodAndroid?.homeWidgetVersion?.()||0);
- detail.textContent=oldVersion===2||oldVersion===3?"ریکارڈ sync کریں؛ پرانی ٹیسٹ APK ہٹا کر نئی انسٹال کریں۔":"ریکارڈ sync کریں؛ نئی ایپ میں Google والی ایپ ہٹانے کی درخواست آئے گی۔";
+ detail.textContent="Install کریں، پھر Open دبائیں۔ پرانی Google ایپ ہٹانے کی Android تصدیق فوراً آئے گی۔";
  copy.append(heading,detail);
- const link=document.createElement("a");link.className="upgrade-link";link.href=APK_URL;link.textContent="⬇ Install APK";link.setAttribute("aria-label","درود شریف 4.0 APK ڈاؤن لوڈ کریں");
+ const link=document.createElement("a");link.className="upgrade-link";link.href=APK_URL;link.textContent="⬇ Install APK";link.setAttribute("aria-label","درود شریف 5.0 APK ڈاؤن لوڈ کریں");
+ // Chrome can reopen the installed package using an explicit package intent;
+ // if it is not installed, use the same APK download. Native WebViews retain
+ // the direct HTTPS download link instead.
+ if(!window.DuroodAndroid && /Chrome\//i.test(navigator.userAgent)){
+  const open=document.createElement("a");open.textContent="نئی ایپ کھولیں";open.style.cssText="display:block;color:#fff3ca;text-decoration:underline;font-size:11px";
+  open.href="intent://migration#Intent;scheme=duroodsharif;package=app.duroodibrahimi.widget;S.browser_fallback_url="+encodeURIComponent(APK_URL)+";end";
+  copy.append(open);
+ }
  // A direct, user-initiated navigation also works in the existing native WebView.
  bar.append(icon,copy,link);
  document.body.prepend(bar);document.body.classList.add("native-widget-update");
