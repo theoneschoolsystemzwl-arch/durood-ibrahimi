@@ -276,7 +276,7 @@ public final class MainActivity extends Activity {
         if(root!=null)root.requestApplyInsets();
     }
     private final class ReaderControls {
-        @JavascriptInterface public int homeWidgetVersion(){return 5;}
+        @JavascriptInterface public int homeWidgetVersion(){return 6;}
         @JavascriptInterface public String automaticPrayerLocation(){if(!trustedPage()||prayerLocation==null)return "";runOnUiThread(()->prayerLocation.refresh(false));return prayerLocation.snapshot();}
         @JavascriptInterface public void requestAutomaticPrayerLocation(){if(!trustedPage())return;runOnUiThread(()->{if(prayerLocation.allowed())prayerLocation.refresh(true);else requestPermissions(new String[]{PrayerLocation.PERMISSION},103);});}
         @JavascriptInterface public void removeLegacyApp(){if(!trustedPage())return;runOnUiThread(()->offerLegacyRemoval(true));}

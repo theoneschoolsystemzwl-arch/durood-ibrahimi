@@ -10,7 +10,7 @@ import java.util.*;
  * Never scans all installed packages or matches solely by an application label. */
 final class LegacyDuroodApps {
  static final String[] ORIGINS={"durood-e-ibrahimi-global-c74e0.web.app","durood-e-ibrahimi-global-c74e0.firebaseapp.com"};
- static final String[] NATIVE={"app.duroodibrahimi.online","com.theoneschoolsystemzw.duroodlive"};
+ static final String[] NATIVE={"app.duroodibrahimi.online","com.theoneschoolsystemzw.duroodlive","app.duroodibrahimi.widget"};
  static final String PREFIX="org.chromium.webapk.shell_apk.";
  static boolean exactOrigin(String value){
   if(value==null||value.isEmpty())return false;

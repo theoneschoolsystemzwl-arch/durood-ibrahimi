@@ -8,7 +8,7 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/generated" "$TMP/classes" "$TMP/dex" dist
 "$BT/aapt2" compile --dir res -o "$TMP/res.zip"
-"$BT/aapt2" link -I "$PLATFORM" --manifest AndroidManifest.xml --java "$TMP/generated" -o "$TMP/resources.apk" "$TMP/res.zip"
+"$BT/aapt2" link -I "$PLATFORM" --manifest AndroidManifest.xml --custom-package app.duroodibrahimi.widget --java "$TMP/generated" -o "$TMP/resources.apk" "$TMP/res.zip"
 find src "$TMP/generated" -name '*.java' > "$TMP/sources"
 javac -encoding UTF-8 -source 8 -target 8 -classpath "$PLATFORM" -d "$TMP/classes" @"$TMP/sources"
 jar cf "$TMP/classes.jar" -C "$TMP/classes" .

@@ -15,3 +15,6 @@ Detect the original Chrome WebAPK by querying HTTPS handlers only for the two ve
 
 ## Version 5
 On first open, requests the Android uninstall confirmation directly for verified legacy Durood packages before any login, widget setup or offline sync. No other applications, Chrome itself, or the new package are targeted. If a user cancels Android confirmation, the app remains available; the migration can be retried on the next launch or from Profile. A plain home-screen shortcut is not a package and requires manual removal.
+
+## Version 6
+Final migration package app.duroodibrahimi.global can install alongside earlier randomly signed widget APKs. On open, it requests system uninstall confirmation for the verified original Google WebAPK and legacy native packages, including app.duroodibrahimi.widget. It never targets itself.
