@@ -25,8 +25,9 @@ public final class PrayerWidget extends AppWidgetProvider {
   RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.prayer_widget);
   v.setOnClickPendingIntent(R.id.widget_root,open(c));v.setOnClickPendingIntent(R.id.widget_alarm,stop(c));
   String today=WidgetState.day(d,now);
-  JSONObject dates=d==null?null:d.optJSONObject("dates");String hijri=dates==null?"اسلامی تاریخ کے لیے ایپ کھولیں":dates.optString(today,"اسلامی تاریخ اپڈیٹ کریں");
-  v.setTextViewText(R.id.widget_hijri,hijri);
+  JSONObject dates=d==null?null:d.optJSONObject("dates");String hijri=dates==null?"":dates.optString(today,"");
+  if(hijri.isEmpty()||"—".equals(hijri))hijri=WidgetState.localHijri(now);
+  v.setTextViewText(R.id.widget_hijri,hijri.replace(" (تخمینی)"," ≈").replace(" (est.)"," ≈"));
   v.setTextViewText(R.id.widget_name,d==null?"درود شریف گلوبل — لاگ اِن کریں":d.optString("name","رکن"));
   v.setImageViewResource(R.id.widget_photo,R.drawable.widget_person);
   if(d!=null){Bitmap photo=portrait(d.optString("photo"));if(photo!=null)v.setImageViewBitmap(R.id.widget_photo,photo);}
@@ -45,7 +46,7 @@ public final class PrayerWidget extends AppWidgetProvider {
   JSONObject next=WidgetState.next(d,now);
   if(next==null){
    v.setViewVisibility(R.id.widget_countdown,View.GONE);
-   v.setTextViewText(R.id.widget_prayer,d!=null&&d.optBoolean("confirmed")?"اوقات اپڈیٹ کریں":"نماز کا مقام مقرر کریں");
+   v.setTextViewText(R.id.widget_prayer,d!=null&&d.optBoolean("confirmed")?"نماز کے اوقات ریفریش کرنے کے لیے ایپ کھولیں":d==null?"نماز کے اوقات · لاگ اِن کریں":"خودکار مقام کے لیے ایپ کھولیں");
   }else{
    v.setTextViewText(R.id.widget_prayer,next.optString("label")+" میں باقی");
    v.setViewVisibility(R.id.widget_countdown,View.VISIBLE);
@@ -86,7 +87,7 @@ public final class PrayerWidget extends AppWidgetProvider {
  static void schedule(Context c,JSONObject d,long now,boolean present){
   AlarmManager m=c.getSystemService(AlarmManager.class);if(m==null)return;
   PendingIntent pi=PendingIntent.getBroadcast(c,12,new Intent(c,PrayerWidget.class).setAction(TICK),PendingIntent.FLAG_NO_CREATE|PendingIntent.FLAG_IMMUTABLE);
-  if(d==null||!present){if(pi!=null){m.cancel(pi);pi.cancel();}WidgetState.prefs(c).edit().remove("scheduledAt").apply();return;}
+  if(d==null||(!present&&!WidgetState.alarm(c,d))){if(pi!=null){m.cancel(pi);pi.cancel();}WidgetState.prefs(c).edit().remove("scheduledAt").apply();return;}
   JSONObject next=WidgetState.next(d,now);
   long midnight=WidgetState.midnight(d,now),at=next==null?midnight:Math.min(midnight,next.optLong("at"));
   if(at<=now)return;
@@ -100,7 +101,7 @@ public final class PrayerWidget extends AppWidgetProvider {
  }
  @Override public void onUpdate(Context c,AppWidgetManager manager,int[] ids){refresh(c);}
  @Override public void onDeleted(Context c,int[] ids){super.onDeleted(c,ids);refresh(c);}
- @Override public void onDisabled(Context c){c.stopService(new Intent(c,AdhanService.class));refresh(c);}
+ @Override public void onDisabled(Context c){if(!WidgetState.alarm(c,WidgetState.get(c)))c.stopService(new Intent(c,AdhanService.class));refresh(c);}
  @Override public void onReceive(Context c,Intent intent){
   super.onReceive(c,intent);String action=intent.getAction();
   if(STOP.equals(action)){
@@ -110,7 +111,7 @@ public final class PrayerWidget extends AppWidgetProvider {
    WidgetState.prefs(c).edit().remove("scheduledAt").apply();
    long at=intent.getLongExtra("at",0),now=System.currentTimeMillis();JSONObject d=WidgetState.get(c);
    JSONObject event=WidgetState.at(d,at);
-   if(ids(c).length>0&&WidgetState.alarm(c,d)&&event!=null&&event.optBoolean("alert")&&now>=at&&now-at<10*60000L&&WidgetState.prefs(c).getLong("lastAdhan",0)!=at){
+   if(WidgetState.alarm(c,d)&&event!=null&&event.optBoolean("alert")&&now>=at&&now-at<10*60000L&&WidgetState.prefs(c).getLong("lastAdhan",0)!=at){
     WidgetState.prefs(c).edit().putLong("lastAdhan",at).apply();
     if(!MainActivity.foreground)AdhanService.alert(c,d,event);
    }

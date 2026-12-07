@@ -23,6 +23,15 @@ final class WidgetState {
  }
  static synchronized void clear(Context c){prefs(c).edit().clear().apply();}
  static boolean alarm(Context c,JSONObject d){return d!=null&&d.optBoolean("confirmed")&&d.optBoolean("alarmEnabled");}
+ static String localHijri(long time){
+  try{
+   android.icu.util.IslamicCalendar cal=new android.icu.util.IslamicCalendar();
+   cal.setCalculationType(android.icu.util.IslamicCalendar.CalculationType.ISLAMIC_CIVIL);
+   cal.setTimeInMillis(time);
+   String[] months={"محرم","صفر","ربیع الاول","ربیع الثانی","جمادی الاول","جمادی الثانی","رجب","شعبان","رمضان","شوال","ذوالقعدہ","ذوالحجہ"};
+   return cal.get(android.icu.util.Calendar.DAY_OF_MONTH)+" "+months[cal.get(android.icu.util.Calendar.MONTH)]+" "+cal.get(android.icu.util.Calendar.YEAR)+" ہجری (تخمینی)";
+  }catch(RuntimeException ex){return "اسلامی تاریخ اپڈیٹ ہو رہی ہے";}
+ }
  static String day(JSONObject d,long time){
   SimpleDateFormat format=new SimpleDateFormat("yyyy-MM-dd",Locale.US);
   format.setTimeZone(TimeZone.getTimeZone(d==null?TimeZone.getDefault().getID():d.optString("zone",TimeZone.getDefault().getID())));

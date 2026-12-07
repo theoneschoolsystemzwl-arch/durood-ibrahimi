@@ -1239,7 +1239,7 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 </style>
 <link rel="stylesheet" href="./emerald.css?v=3">
 <link rel="stylesheet" href="./wazaif.css?v=manual-popup-save-only-20261130-v8">
-<link rel="stylesheet" href="./wazaif-rollover.css?v=wide-widget-20261207-v50">
+<link rel="stylesheet" href="./wazaif-rollover.css?v=auto-prayer-widget-20261207-v51">
 <script defer src="./pull-refresh.js?v=last-tap-duration-20261129-v1"></script>
 <link rel="stylesheet" href="./prayer-calendar-fix.css?v=ledger-no-scroll-20261123-v6">
 
@@ -2425,20 +2425,71 @@ function widgetBridge(){
  try{return window.DuroodAndroid||window.parent.DuroodAndroid||null;}catch{return null;}
 }
 function widgetKey(person){return "durood-home-widget-v1:"+person.uid;}
-function widgetEnabled(person){try{return !!person?.uid&&(localStorage.getItem(widgetKey(person))==="1"||(localStorage.getItem(widgetKey(person))===null&&Number(widgetBridge()?.homeWidgetVersion?.()||0)>=2));}catch{return false;}}
+function widgetEnabled(person){try{return !!person?.uid&&(Number(widgetBridge()?.homeWidgetVersion?.()||0)>=3||localStorage.getItem(widgetKey(person))==="1"||(localStorage.getItem(widgetKey(person))===null&&Number(widgetBridge()?.homeWidgetVersion?.()||0)>=2));}catch{return false;}}
 function widgetProfileMarkup(person){
- const native=typeof widgetBridge()?.pushHomeWidget==="function";
+ const native=typeof widgetBridge()?.pushHomeWidget==="function",automatic=Number(widgetBridge()?.homeWidgetVersion?.()||0)>=3;
  return '<section class="panel section"><h2>'+tr("Live home-screen widget","لائیو ڈیسک ٹاپ گیجٹ")+'</h2>'+
- '<label class="field"><span>'+tr("Live widget on my desktop","میرے ڈیسک ٹاپ پر لائیو گیجٹ")+'</span><input type="checkbox" id="durood-widget-enabled" '+(widgetEnabled(person)?"checked":"")+(native?"":" disabled")+'></label>'+
+ '<label class="field"><span>'+tr("Live widget on my desktop","میرے ڈیسک ٹاپ پر لائیو گیجٹ")+'</span><input type="checkbox" id="durood-widget-enabled" '+(widgetEnabled(person)?"checked":"")+(native&&!automatic?"":" disabled")+'></label>'+
  '<p class="muted">'+tr("Your name, photo and pending Wazaif are visible on your device home screen when enabled.","فعال ہونے پر آپ کا نام، تصویر اور بقایا وظائف فون کی ہوم اسکرین پر دکھیں گے۔")+'</p>'+
- (native?'<div class="form-actions"><button type="button" class="button secondary" id="durood-widget-pin">'+tr("Add widget to home screen","ہوم اسکرین پر گیجٹ لگائیں")+'</button><button type="button" class="button secondary" id="durood-widget-permissions">'+tr("Adhan alarm permissions","اذان الارم کی اجازت")+'</button></div>':
- '<p class="muted">'+tr("The browser version cannot install Android widgets. Use the optional Android widget APK.","براؤزر ورژن میں اصل Android گیجٹ شامل نہیں ہو سکتا۔ الگ گیجٹ APK استعمال کریں۔")+'</p><a class="button secondary" href="https://github.com/theoneschoolsystemzwl-arch/durood-ibrahimi/releases/tag/widget-v2" target="_blank" rel="noopener">'+tr("Android widget APK builds","Android گیجٹ APK")+'</a>')+
+ (native?'<div class="form-actions"><button type="button" class="button secondary" id="durood-widget-pin">'+tr("Add widget to home screen","ہوم اسکرین پر گیجٹ لگائیں")+'</button><button type="button" class="button secondary" id="durood-widget-permissions">'+tr("Adhan alarm permissions","اذان الارم کی اجازت")+'</button>'+(automatic?'<button type="button" class="button secondary" id="durood-widget-location">'+tr("Refresh automatic location","خودکار مقام اپڈیٹ کریں")+'</button><button type="button" class="button secondary" id="durood-remove-legacy">'+tr("Remove old APK","پرانی APK ہٹائیں")+'</button>':'')+'</div>':
+ '<p class="muted">'+tr("The browser version cannot install Android widgets. Use the optional Android widget APK.","براؤزر ورژن میں اصل Android گیجٹ شامل نہیں ہو سکتا۔ الگ گیجٹ APK استعمال کریں۔")+'</p><a class="button secondary" href="https://github.com/theoneschoolsystemzwl-arch/durood-ibrahimi/releases/tag/widget-v3" target="_blank" rel="noopener">'+tr("Android widget APK builds","Android گیجٹ APK")+'</a>')+
  '<p id="durood-widget-feedback" role="status" class="muted"></p></section>';
+}
+function widgetHijriDate(day){
+ try{const formatted=window.duroodHijri?.format(day,dashboardGroupSettings,language==="en");if(formatted&&formatted!=="—")return String(formatted);}catch{}
+ try{return new Intl.DateTimeFormat(language==="en"?"en-u-ca-islamic-civil":"ur-PK-u-ca-islamic-civil",{timeZone:"UTC",day:"numeric",month:"long",year:"numeric"}).format(new Date(day+"T12:00:00Z"))+(language==="en"?" (est.)":" (تخمینی)");}catch{return "—";}
+}
+let autoBrowserAttempt={},autoBrowserBusy=false;
+function setAutomaticPrayerLocation(person,loc){
+ if(!person?.uid||currentUser()?.uid!==person.uid)return false;
+ const config=prayerPrefs(person.id);
+ if(config.locationMode==="manual")return false;
+ const lat=Math.round(Number(loc.lat)*100)/100,lon=Math.round(Number(loc.lon)*100)/100;
+ let zone=String(loc.zone||Intl.DateTimeFormat().resolvedOptions().timeZone||"");
+ try{zone=new Intl.DateTimeFormat("en",{timeZone:zone}).resolvedOptions().timeZone;}catch{return false;}
+ const at=Number(loc.at)||Date.now();
+ if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180||!zone)return false;
+ try{zonedParts(Date.now(),zone);}catch{return false;}
+ if(at<(config.autoLocationAt||0)&&config.zone===zone)return false;
+ const changed=!config.confirmed||config.zone!==zone||Math.abs(config.lat-lat)>.02||Math.abs(config.lon-lon)>.02;
+ if(!changed){config.autoLocationAt=Math.max(at,config.autoLocationAt||0);return false;}
+ const regional=zone==="Asia/Karachi"?{method:"karachi",asr:2}:/^Asia\/(Jakarta|Pontianak|Makassar|Jayapura)$/.test(zone)?{method:"id",asr:1}:{method:"mwl",asr:1};
+ Object.assign(config,{lat,lon,zone,confirmed:true,locationMode:"auto",autoLocationAt:at,label:tr("Automatic location","خودکار مقام"),...regional});
+ // Do not clear today's alert history when location refreshes; each prayer should ring only once.
+ prayerCache.clear();monitorTimeKey="";timingPanelKey="";saveOfflineState();
+ setTimeout(()=>{if(currentUser()?.uid===person.uid){render({keepScroll:true});syncNativeWidget(true);}},0);
+ return true;
+}
+function refreshAutomaticPrayerLocation(person,force=false){
+ if(!person?.uid||document.hidden)return;
+ const config=prayerPrefs(person.id);if(config.locationMode==="manual")return;
+ const bridge=widgetBridge(),zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+ if(config.confirmed&&config.locationMode!=="manual"&&config.zone!==zone){config.confirmed=false;saveOfflineState();}
+ if(typeof bridge?.automaticPrayerLocation==="function"){
+  try{const data=bridge.automaticPrayerLocation();if(data)setAutomaticPrayerLocation(person,JSON.parse(data));}catch{}
+  return;
+ }
+ if(!navigator.geolocation||autoBrowserBusy)return;
+ if(!force&&Date.now()-(autoBrowserAttempt[person.uid]||0)<24*3600000)return;
+ autoBrowserAttempt[person.uid]=Date.now();autoBrowserBusy=true;
+ try{navigator.geolocation.getCurrentPosition(({coords,timestamp})=>{
+  autoBrowserBusy=false;setAutomaticPrayerLocation(person,{lat:coords.latitude,lon:coords.longitude,at:timestamp,zone:Intl.DateTimeFormat().resolvedOptions().timeZone});
+ },()=>{autoBrowserBusy=false;},{timeout:15000,maximumAge:60000,enableHighAccuracy:false});}catch{autoBrowserBusy=false;}
+}
+function enableAutomaticPrayerLocation(person,explicit=false){
+ if(!person?.uid)return;
+ const cfg=prayerPrefs(person.id);cfg.locationMode="auto";cfg.autoLocationAt=0;saveOfflineState();
+ if(explicit)try{widgetBridge()?.requestAutomaticPrayerLocation?.();}catch{}
+ refreshAutomaticPrayerLocation(person,true);
+ widgetFeedback(tr("Automatic location requested","خودکار مقام کی درخواست دے دی گئی ہے۔"));
+ setFeedback('prayer-location-feedback',tr("Locating your device.","آپ کی موجودہ جگہ معلوم کی جا رہی ہے۔"),true);
 }
 function widgetFeedback(value){const el=document.getElementById("durood-widget-feedback");if(el)el.textContent=value;}
 function syncNativeWidget(force=false){
  const bridge=widgetBridge(),person=currentUser();
- if(typeof bridge?.pushHomeWidget!=="function"||!person?.uid||window.parent.duroodLogoutBlocked?.())return;
+ if(!person?.uid||window.parent.duroodLogoutBlocked?.())return;
+ refreshAutomaticPrayerLocation(person);
+ if(typeof bridge?.pushHomeWidget!=="function")return;
  if(widgetSessionUid&&widgetSessionUid!==person.uid){try{bridge.clearHomeWidget();}catch{}widgetLastPayload="";widgetLastSync=0;}
  widgetSessionUid=person.uid;
  if(!widgetEnabled(person))return;
@@ -2449,7 +2500,7 @@ function syncNativeWidget(force=false){
  const dates={},prayerEvents=[];
  for(let i=0;i<15;i++){
   const key=shiftedPrayerDate(day,i);
-  dates[key]=String(window.duroodHijri?.format(key,dashboardGroupSettings,language==="en")||"—");
+  dates[key]=widgetHijriDate(key);
   if(config.confirmed){
    const times=prayerTimes(config,key);
    for(const [id,label] of prayers){
@@ -2485,6 +2536,8 @@ document.addEventListener("click",event=>{
   if(!widgetEnabled(person)){widgetFeedback(tr("Enable the widget first.","پہلے گیجٹ آن کریں۔"));return;}
   syncNativeWidget(true);try{bridge.pinHomeWidget();}catch{}
  }else if(id==="durood-widget-permissions")try{bridge.homeWidgetPermissions();}catch{}
+ else if(id==="durood-widget-location"){enableAutomaticPrayerLocation(person,true);}
+ else if(id==="durood-remove-legacy")try{bridge.removeLegacyApp?.();}catch{}
 });
 setInterval(()=>{if(!document.hidden)syncNativeWidget();},15000);
 window.addEventListener("durood-widget-sync",()=>syncNativeWidget());
@@ -4561,7 +4614,7 @@ function namazTiming(person) {
   return '<section class="panel namaz-card prayer-timing ur" aria-labelledby="prayer-timing-title">' +
     tr("<header class=\"namaz-heading\"><h1 id=\"prayer-timing-title\">Prayer Times</h1><p class=\"muted\">", '<header class="namaz-heading"><h1 id="prayer-timing-title">نماز کے اوقات</h1><p class="muted">') +
     esc(cityNames[config.label] || config.label) + ' · <bdi>'+esc(config.zone)+'</bdi></p></header>' +
-    (!config.confirmed ? tr("<p class=\"notice section\">These are sample times for Jakarta. Save your location for attendance and alarms.</p>", '<p class="notice section">یہ جکارتہ کے نمونہ اوقات ہیں۔ حاضری اور الارم کے لیے اپنا مقام محفوظ کریں۔</p>') : '') +
+    (!config.confirmed ? tr("<p class=\"notice section\">Waiting for your actual location. Displayed sample times must not be used for alerts.</p>", '<p class="notice section">اصل مقام کی اجازت کا انتظار ہے۔ یہ نمونہ اوقات اذان کے لیے استعمال نہیں ہوں گے۔</p>') : '') +
     '<div id="prayer-times-summary" class="section">' + timingSummary(config) + '</div>' +
     tr("<p class=\"prayer-note section\">Times are estimates. Check your local mosque schedule. ⁺¹ means next day, and ⁻¹ means previous day.</p>", '<p class="prayer-note section">اوقات حسابی اندازے ہیں۔ اپنے علاقے کے لیے مقامی مسجد کا شیڈول دیکھیں۔ ⁺¹ اگلی اور ⁻¹ پچھلی تاریخ کو ظاہر کرتا ہے۔</p>') +
     tr("<p class=\"prayer-note\">Tahajjud shows the last third of the night. Ishraq starts about 20 minutes after sunrise. Duha begins later, and Awwabin is between Maghrib and Isha. The Awwabin alert is 15 minutes after Maghrib begins.</p>", '<p class="prayer-note">تہجد میں آخری تہائی رات دکھائی گئی ہے۔ اشراق طلوع کے تقریباً 20 منٹ بعد، چاشت کا تجویز کردہ وقت اس کے بعد، اور اوّابین مغرب کے فرض کے بعد عشاء سے پہلے ہے۔ اوّابین کی یاد دہانی مغرب کے آغاز سے 15 منٹ بعد ہے۔</p>') +
@@ -4592,7 +4645,7 @@ function applyPrayerLocation(form,data) {
     current.sent = {};
     activePrayerAlert = null;
   }
-  Object.assign(current,{lat,lon,zone,method,asr,ishaLimit,label,confirmed:true});
+  Object.assign(current,{lat,lon,zone,method,asr,ishaLimit,label,confirmed:true,locationMode:'manual'});
   selectedNamazMonth = '';
   const saved = saveOfflineState();
   render({keepScroll:true});
@@ -4602,6 +4655,7 @@ function applyPrayerLocation(form,data) {
 }
 
 function requestPrayerLocation() {
+  if(currentUser()){enableAutomaticPrayerLocation(currentUser(),true);return;}
   const id = currentUserId;
   const form = document.getElementById('prayer-location');
   if (!navigator.geolocation) return setFeedback('prayer-location-feedback',tr("GPS is unavailable. Choose a city or enter its coordinates.", 'جی پی ایس دستیاب نہیں۔ شہر یا اپنے نقاط درج کریں۔'));
@@ -5446,8 +5500,8 @@ function topCornerControls(person){
 function nextPrayerCountdown(person,now=Date.now()){
  if(!person)return "";
  const config=prayerPrefs(person.id);
- if(!config.confirmed)return tr("Choose your city in Prayer settings to show the next prayer countdown.",
-  "اگلی نماز کا وقت دیکھنے کے لیے نماز کی ترتیبات میں اپنا مقام منتخب کریں۔");
+ if(!config.confirmed)return tr("Waiting for location permission to calculate the next prayer.",
+  "اگلی نماز کے لیے خودکار مقام کی اجازت درکار ہے۔");
  try{
    const parts=zonedParts(now,config.zone),key=parts.year+"-"+parts.month+"-"+parts.day;
    const today=prayerTimes(config,key);
@@ -6385,12 +6439,12 @@ document.addEventListener('keydown',event => {
 
 <script type="module">
 import "./profile-contacts.js";
-import "./wazaif.js?release=wide-widget-20261207-v50";
+import "./wazaif.js?release=auto-prayer-widget-20261207-v51";
 import {qazaReadSpark,qazaSaveSpark} from "./qaza-firebase.js?v=qaza-audit-1";
 import "./owner-recovery.js?v=recovery-bell-20261129-v4";
 import {auth,db} from "./firebase-client.js";
 import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=audit-safety-20261129-v1";
-import {loadMemberProfile,claimDeviceSession,watchDeviceSession,signOut,onAuthStateChanged,sessionId} from "./member-auth.js?release=wide-widget-20261207-v50";
+import {loadMemberProfile,claimDeviceSession,watchDeviceSession,signOut,onAuthStateChanged,sessionId} from "./member-auth.js?release=auto-prayer-widget-20261207-v51";
 import {globalDay,globalNow,globalDayEnd,globalWeekStart,syncGlobalClock} from "./global-clock.js";
 import {localReadingDate,readingsSpark,invitationSpark,memberActiveSpark,memberDeleteSpark,classifyLegacyMemberSpark,profileNameSpark,prayerSaveSpark,prayerMonthSpark,prayerHistorySpark,groupMessagesSpark,sendGroupMessageSpark,resetMemberSessionSpark} from "./spark-data.js?release=royal-group-wazifa-rates-20261203-v12";
 import {reauthenticateWithCredential,EmailAuthProvider,updatePassword,updateCurrentUser,signOut as firebaseSignOut} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";

@@ -1,4 +1,4 @@
-const RELEASE="wide-widget-20261207-v50";
+const RELEASE="auto-prayer-widget-20261207-v51";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}
@@ -76,7 +76,7 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
  function isInstalledPwa(){return standaloneQuery.matches||window.navigator.standalone===true;}
  function syncInstallButton(){
   const area=document.getElementById("pwa-install-area");
-  if(area)area.hidden=isInstalledPwa();
+  if(area)area.hidden=isInstalledPwa()||Number(window.DuroodAndroid?.homeWidgetVersion?.()||0)>=3;
  }
  window.addEventListener("beforeinstallprompt",event=>{
   event.preventDefault();pendingInstallPrompt=event;
@@ -93,7 +93,10 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
   if(!button||!help)return;
   syncInstallButton();
   button.addEventListener("click",async()=>{
-   if(isInstalledPwa()){syncInstallButton();return;}
+   if(isInstalledPwa()||Number(window.DuroodAndroid?.homeWidgetVersion?.()||0)>=3){syncInstallButton();return;}
+   if(/Android/i.test(navigator.userAgent)){
+    window.location.href="https://github.com/theoneschoolsystemzwl-arch/durood-ibrahimi/releases/download/widget-v3/Durood-Sharif-Widget.apk";return;
+   }
    if(pendingInstallPrompt){
     const prompt=pendingInstallPrompt;pendingInstallPrompt=null;
     try{
@@ -112,13 +115,13 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
 
 // Android browsers and older wrappers can offer the native APK, but Android must approve installation.
 function offerNativeWidget(){
- if(!/Android/i.test(navigator.userAgent)||Number(window.DuroodAndroid?.homeWidgetVersion?.()||0)>=2)return;
- try{if(sessionStorage.getItem("durood-widget-v2-offer-dismissed")==="1")return;}catch{}
+ if(!/Android/i.test(navigator.userAgent)||Number(window.DuroodAndroid?.homeWidgetVersion?.()||0)>=3)return;
+ try{if(sessionStorage.getItem("durood-widget-v3-offer-dismissed")==="1")return;}catch{}
  if(document.getElementById("native-widget-migration"))return;
  const bar=document.createElement("div");bar.id="native-widget-migration";
  bar.style.cssText="position:fixed;z-index:2147483646;bottom:max(54px,env(safe-area-inset-bottom));left:10px;right:10px;max-width:420px;margin:auto;padding:8px 12px;background:#064d39;color:white;border:1px solid #e6c979;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;font:600 12px system-ui;";
- const link=document.createElement("a");link.href="https://github.com/theoneschoolsystemzwl-arch/durood-ibrahimi/releases/download/widget-v2/Durood-Sharif-Widget.apk";link.target="_blank";link.rel="noopener";link.style.cssText="color:#ffe69a;text-decoration:underline;flex:1";link.textContent="نئی Android ویجٹ ایپ — APK انسٹال کریں";
- const dismiss=document.createElement("button");dismiss.type="button";dismiss.textContent="×";dismiss.setAttribute("aria-label","بند کریں");dismiss.style.cssText="background:transparent;color:white;border:0;font-size:20px";dismiss.onclick=()=>{try{sessionStorage.setItem("durood-widget-v2-offer-dismissed","1");}catch{}bar.remove();};
+ const link=document.createElement("a");link.href="https://github.com/theoneschoolsystemzwl-arch/durood-ibrahimi/releases/download/widget-v3/Durood-Sharif-Widget.apk";link.target="_blank";link.rel="noopener";link.style.cssText="color:#ffe69a;text-decoration:underline;flex:1";link.textContent="درود شریف 3.0 — نئی Android APK";
+ const dismiss=document.createElement("button");dismiss.type="button";dismiss.textContent="×";dismiss.setAttribute("aria-label","بند کریں");dismiss.style.cssText="background:transparent;color:white;border:0;font-size:20px";dismiss.onclick=()=>{try{sessionStorage.setItem("durood-widget-v3-offer-dismissed","1");}catch{}bar.remove();};
  bar.append(link,dismiss);document.body.append(bar);
 }
 window.addEventListener("load",offerNativeWidget);

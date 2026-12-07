@@ -13,6 +13,12 @@
   "theme_color": "#114837",
   "icons": [
     {
+      "src": "/durood-launcher.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any"
+    },
+    {
       "src": "/tasbih-calligraphy.webp",
       "sizes": "400x400",
       "type": "image/webp",

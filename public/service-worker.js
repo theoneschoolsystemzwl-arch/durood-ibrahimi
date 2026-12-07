@@ -5,7 +5,7 @@ const ALLOWED=new Set([
   "/","/index.html","/classic-app","/classic-app.html","/pull-refresh.js","/pwa.js","/arabic-fonts.css","/styles.css","/app.js","/community-pages.js",
   "/royal-showcase.js","/royal-wallet.js","/royal-history.js","/royal-catalog.js","/member-recovery.js","/owner-recovery.js","/password-change.js","/member-auth.js","/firebase-client.js","/ui-locale.js","/static-locale.js","/app-theme.js","/theme-contrast.css","/emerald.css","/prayer-calendar-fix.css",
   "/spark-data.js","/global-clock.js","/hijri-session.js","/profile-contacts.js","/wazaif.js","/wazifa-pdf.js","/wazaif-counter.js","/tasbih-durable-sync.js","/wazifa-sharing.js","/wazaif.css","/wazaif-rollover.css",
-  "/offline-session.js","/qaza-firebase.js","/group-side-rollup.js","/member-side-serial.js","/fonts/NotoNastaliqUrdu.woff","/manifest.webmanifest","/app-icon.svg","/about-founder-photo.svg","/about-teacher-photo.svg","/tasbih-calligraphy.webp","/wazifa-arch.svg","/dashboard-reference.css","/dashboard-arch.svg"
+  "/offline-session.js","/qaza-firebase.js","/group-side-rollup.js","/member-side-serial.js","/fonts/NotoNastaliqUrdu.woff","/manifest.webmanifest","/durood-launcher.webp","/app-icon.svg","/about-founder-photo.svg","/about-teacher-photo.svg","/tasbih-calligraphy.webp","/wazifa-arch.svg","/dashboard-reference.css","/dashboard-arch.svg"
 ]);
 const staticAllowed=url=>url.origin===self.location.origin?ALLOWED.has(url.pathname):url.origin==="https://www.gstatic.com"&&/^\/firebasejs\/13\.4\.0\/[A-Za-z0-9_.-]+\.js$/.test(url.pathname);
 self.addEventListener("install",()=>self.skipWaiting());

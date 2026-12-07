@@ -23,6 +23,8 @@ import android.view.Gravity;
 
 public final class MainActivity extends Activity {
     static volatile boolean foreground=false;
+    private PrayerLocation prayerLocation;
+    private boolean legacyPrompted=false;
     // Use the published and verified HTTPS website; Firebase Auth/Firestore still run online.
     private static final String WEB_URL = "https://durood-e-ibrahimi-global-c74e0.web.app/";
     private static final String WEB_HOST = "durood-e-ibrahimi-global-c74e0.web.app";
@@ -43,6 +45,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        prayerLocation=new PrayerLocation(this);
         getWindow().setStatusBarColor(Color.rgb(9,72,56));
         getWindow().setNavigationBarColor(Color.BLACK);
         root = new FrameLayout(this);
@@ -158,7 +161,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if(request==102){if(pendingFirstPin){pendingFirstPin=false;pinWidgetNow();}return;}
+        if(request==102){if(pendingFirstPin){pendingFirstPin=false;root.post(this::pinWidgetNow);}return;}
         if (request != PICK_IMAGE) return;
         Uri selected = result == RESULT_OK && data != null ? data.getData() : null;
         if (selected != null && "content".equals(selected.getScheme())) {
@@ -178,15 +181,42 @@ public final class MainActivity extends Activity {
         }
         android.widget.Toast.makeText(this,"Long press the home screen → Widgets → Durood Widget",android.widget.Toast.LENGTH_LONG).show();
     }
+    private boolean setupOfferedThisLaunch=false;
     private void defaultWidgetSetup(){
-        if(!foreground||getPreferences(MODE_PRIVATE).getBoolean("widgetSetupOffered",false))return;
-        getPreferences(MODE_PRIVATE).edit().putBoolean("widgetSetupOffered",true).apply();
-        new android.app.AlertDialog.Builder(this).setTitle("لائیو ڈیسک ٹاپ ویجٹ").setMessage("ہوم اسکرین پر نماز، اسلامی تاریخ اور بقایا وظائف دکھانے کے لیے Android کی اجازت دیں۔")
-            .setPositiveButton("اجازت دیں",(d,w)->{
+        if(!foreground||setupOfferedThisLaunch)return;
+        setupOfferedThisLaunch=true;
+        boolean widgetMissing=PrayerWidget.ids(this).length==0;
+        boolean offered=getPreferences(MODE_PRIVATE).getBoolean("widgetSetupOfferedV3",false);
+        if(offered&&!widgetMissing){prayerLocation.refresh(false);return;}
+        getPreferences(MODE_PRIVATE).edit().putBoolean("widgetSetupOfferedV3",true).apply();
+        pendingFirstPin=true;
+        new android.app.AlertDialog.Builder(this).setTitle("درود شریف — خودکار سیٹ اپ")
+            .setMessage("نماز کے خودکار اوقات، اسلامی تاریخ، اذان اور لائیو ویجٹ کے لیے فون کی اجازتیں مکمل کریں۔")
+            .setCancelable(false)
+            .setPositiveButton("سیٹ اپ شروع کریں",(d,w)->{
                 pendingFirstPin=true;
-                if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},101);return;}
-                finishFirstWidgetSetup();
-            }).setNegativeButton("بعد میں",null).show();
+                if(!prayerLocation.allowed()){requestPermissions(new String[]{PrayerLocation.PERMISSION},103);}
+                else{prayerLocation.refresh(true);continueWidgetSetup();}
+            }).show();
+    }
+    private void continueWidgetSetup(){
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},101);return;}
+        finishFirstWidgetSetup();
+    }
+    private void offerLegacyRemoval(){
+        if(legacyPrompted||!foreground||WidgetState.get(this)==null)return;
+        legacyPrompted=true;
+        for(String pkg:new String[]{"app.duroodibrahimi.online","com.theoneschoolsystemzw.duroodlive"}){
+            try{
+                getPackageManager().getPackageInfo(pkg,0);
+                new android.app.AlertDialog.Builder(this).setTitle("پرانی درود شریف ایپ")
+                    .setMessage("نئی ایپ تیار ہے۔ اگر پرانی ایپ کے تمام آف لائن وظائف sync ہو چکے ہیں تو اسے ہٹا دیں۔ Android آخری منظوری مانگے گا۔")
+                    .setPositiveButton("پرانی ایپ ہٹائیں",(dialog,which)->{
+                        try{startActivity(new Intent(Intent.ACTION_DELETE,Uri.parse("package:"+pkg)));}catch(RuntimeException ignored){}
+                    }).setNegativeButton("ریکارڈ ابھی sync نہیں ہوا",null).show();
+                return;
+            }catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
+        }
     }
     private void finishFirstWidgetSetup(){
         if(!pendingFirstPin)return;
@@ -207,6 +237,7 @@ public final class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){
         super.onRequestPermissionsResult(requestCode,permissions,results);
         if(requestCode==101){if(pendingFirstPin)finishFirstWidgetSetup();else requestExactWidgetAlarm();}
+        if(requestCode==103){if(prayerLocation.allowed())prayerLocation.refresh(true);if(pendingFirstPin)continueWidgetSetup();}
     }
     private boolean trustedPage() {
         // JavaScriptInterface runs off the UI thread; do not call WebView.getUrl().
@@ -233,10 +264,13 @@ public final class MainActivity extends Activity {
         if(root!=null)root.requestApplyInsets();
     }
     private final class ReaderControls {
-        @JavascriptInterface public int homeWidgetVersion(){return 2;}
+        @JavascriptInterface public int homeWidgetVersion(){return 3;}
+        @JavascriptInterface public String automaticPrayerLocation(){if(!trustedPage()||prayerLocation==null)return "";runOnUiThread(()->prayerLocation.refresh(false));return prayerLocation.snapshot();}
+        @JavascriptInterface public void requestAutomaticPrayerLocation(){if(!trustedPage())return;runOnUiThread(()->{if(prayerLocation.allowed())prayerLocation.refresh(true);else requestPermissions(new String[]{PrayerLocation.PERMISSION},103);});}
+        @JavascriptInterface public void removeLegacyApp(){if(!trustedPage())return;runOnUiThread(()->{legacyPrompted=false;offerLegacyRemoval();});}
         @JavascriptInterface public boolean pushHomeWidget(String payload){
             if(!trustedPage())return false;
-            try{WidgetState.save(MainActivity.this,payload);runOnUiThread(()->{PrayerWidget.refresh(MainActivity.this);defaultWidgetSetup();});return true;}
+            try{WidgetState.save(MainActivity.this,payload);runOnUiThread(()->{PrayerWidget.refresh(MainActivity.this);defaultWidgetSetup();if(!pendingFirstPin)offerLegacyRemoval();});return true;}
             catch(Exception e){return false;}
         }
         @JavascriptInterface public void clearHomeWidget(){
@@ -391,12 +425,14 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume(){
         foreground=true;
+        if(prayerLocation!=null&&prayerLocation.allowed()&&WidgetState.get(this)!=null)prayerLocation.refresh(false);
         PrayerWidget.refresh(this);
         super.onResume();
         if(web!=null)web.onResume();
     }
     @Override protected void onDestroy(){
         finishImage(null);
+        if(prayerLocation!=null)prayerLocation.finish();
         if(web!=null){
             root.removeView(web);
             web.destroy();
