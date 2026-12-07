@@ -886,3 +886,27 @@ assert(sharing.includes('tx.set(newItem,{...config,uid,total:0,today:0') && shar
  assert(markup.includes(photo)&&markup.includes("M3 A3")&&markup.includes("Level 2")&&markup.includes("Online · reading")&&markup.includes("Last reading")&&markup.includes("500"));
  assert(!markup.includes("Family · daily Wazifa"));
 }
+
+// Fixed-plan catch-up preserves the normal daily goal and spreads today's
+// outstanding balance over the future remaining reading days.
+{
+ const context={
+  readingDay:()=>"2026-12-07",
+  visibleWazifaPeriod:()=>({mode:"fixed",startDate:"2026-11-12",endDate:"2026-12-22"}),
+  dayOk:day=>/^\d{4}-\d{2}-\d{2}$/.test(day),
+  addDays:(day,n)=>new Date(Date.parse(day+"T12:00:00Z")+n*86400000).toISOString().slice(0,10),
+  selectedDayFigures:()=>({pending:16914,goal:18084,read:1170}),
+  targetForDay:()=>3049,pausedOn:()=>false,savedOn:()=>false
+ };
+ vm.createContext(context);
+ vm.runInContext(source.slice(source.indexOf("function redistributedDailyTarget("),source.indexOf("function fiveTargetProgress(")),context);
+ const result=context.redistributedDailyTarget({},{});
+ assert.equal(result.days,15);assert.equal(result.extra,1128);assert.equal(result.target,4177);
+ assert.equal(result.base,3049);
+ context.selectedDayFigures=()=>({pending:0,goal:3049,read:3049});
+ assert.equal(context.redistributedDailyTarget({},{}).extra,0);
+ context.selectedDayFigures=()=>({pending:50,goal:150,read:100});
+ assert.equal(context.redistributedDailyTarget({},{}, "2026-12-22").target,150);
+ context.visibleWazifaPeriod=()=>({mode:"daily",startDate:"2026-11-12",endDate:""});
+ assert.equal(context.redistributedDailyTarget({},{}),null);
+}

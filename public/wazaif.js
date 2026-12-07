@@ -1577,9 +1577,9 @@ function refreshHeroReader(){
  set("wz-time-all",durationText(t.total));
  updateWzSyncStatus();
  const bar=root.querySelector("#wz-hero-progress-bar");if(bar)bar.value=percent;
- const catchup=group?null:redistributedDailyTarget(w,record);
  const catchupRow=root.querySelector("#wz-catchup-row");
  if(catchupRow){
+  const catchup=group?null:redistributedDailyTarget(w,record);
   catchupRow.hidden=!catchup;
   if(catchup){
    set("wz-catchup-percent",catchup.percent.toFixed(2)+"%");
