@@ -1,4 +1,4 @@
-const RELEASE="auto-prayer-widget-20261207-v51";
+const RELEASE="top-apk-migration-20261207-v52";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}
@@ -76,7 +76,7 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
  function isInstalledPwa(){return standaloneQuery.matches||window.navigator.standalone===true;}
  function syncInstallButton(){
   const area=document.getElementById("pwa-install-area");
-  if(area)area.hidden=isInstalledPwa()||Number(window.DuroodAndroid?.homeWidgetVersion?.()||0)>=3;
+  if(area)area.hidden=/Android/i.test(navigator.userAgent)||isInstalledPwa()||Number(window.DuroodAndroid?.homeWidgetVersion?.()||0)>=3;
  }
  window.addEventListener("beforeinstallprompt",event=>{
   event.preventDefault();pendingInstallPrompt=event;
@@ -113,15 +113,50 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",bindInstallButton,{once:true});else bindInstallButton();
 
-// Android browsers and older wrappers can offer the native APK, but Android must approve installation.
-function offerNativeWidget(){
- if(!/Android/i.test(navigator.userAgent)||Number(window.DuroodAndroid?.homeWidgetVersion?.()||0)>=3)return;
- try{if(sessionStorage.getItem("durood-widget-v3-offer-dismissed")==="1")return;}catch{}
- if(document.getElementById("native-widget-migration"))return;
- const bar=document.createElement("div");bar.id="native-widget-migration";
- bar.style.cssText="position:fixed;z-index:2147483646;bottom:max(54px,env(safe-area-inset-bottom));left:10px;right:10px;max-width:420px;margin:auto;padding:8px 12px;background:#064d39;color:white;border:1px solid #e6c979;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;font:600 12px system-ui;";
- const link=document.createElement("a");link.href="https://github.com/theoneschoolsystemzwl-arch/durood-ibrahimi/releases/download/widget-v3/Durood-Sharif-Widget.apk";link.target="_blank";link.rel="noopener";link.style.cssText="color:#ffe69a;text-decoration:underline;flex:1";link.textContent="درود شریف 3.0 — نئی Android APK";
- const dismiss=document.createElement("button");dismiss.type="button";dismiss.textContent="×";dismiss.setAttribute("aria-label","بند کریں");dismiss.style.cssText="background:transparent;color:white;border:0;font-size:20px";dismiss.onclick=()=>{try{sessionStorage.setItem("durood-widget-v3-offer-dismissed","1");}catch{}bar.remove();};
- bar.append(link,dismiss);document.body.append(bar);
+// Old Android installations always receive a compact upgrade panel above the app.
+// The OS must confirm package installation / removal. Never delete offline records automatically.
+const APK_VERSION=3;
+const APK_URL="https://github.com/theoneschoolsystemzwl-arch/durood-ibrahimi/releases/download/widget-v3/Durood-Sharif-Widget.apk";
+function oldAndroidInstallation(){
+ return /Android/i.test(navigator.userAgent)&&Number(window.DuroodAndroid?.homeWidgetVersion?.()||0)<APK_VERSION;
 }
-window.addEventListener("load",offerNativeWidget);
+function offerNativeWidget(){
+ if(!oldAndroidInstallation()){
+  document.getElementById("native-widget-migration")?.remove();
+  document.body.classList.remove("native-widget-update");
+  document.documentElement.style.removeProperty("--native-update-height");
+  return;
+ }
+ if(document.getElementById("native-widget-migration"))return;
+ const style=document.createElement("style");style.id="native-widget-update-style";
+ style.textContent=`
+ body.native-widget-update{padding-top:var(--native-update-height,56px)!important}
+ body.native-widget-update .classic-frame{top:var(--native-update-height,56px)!important;bottom:0!important;height:calc(100% - var(--native-update-height,56px))!important}
+ #native-widget-migration{position:fixed;z-index:2147483646;top:0;left:0;right:0;box-sizing:border-box;padding:6px 10px;background:linear-gradient(110deg,#043d30,#12664a);color:#fff;border-bottom:2px solid #f1cf76;box-shadow:0 2px 6px #0003;font:600 12px/1.35 system-ui,sans-serif;display:flex;gap:8px;align-items:center;direction:ltr}
+ #native-widget-migration img{width:35px;height:35px;flex:none;border-radius:8px}
+ #native-widget-migration .upgrade-copy{flex:1;min-width:0;color:#fff;direction:rtl;text-align:right}
+ #native-widget-migration .upgrade-copy strong{display:block;font-size:13px;color:#fff3ca}
+ #native-widget-migration .upgrade-copy small{display:block;font-size:10px;color:#d8f4e6}
+ #native-widget-migration .upgrade-link{flex:none;max-width:142px;box-sizing:border-box;background:#f4d67e;color:#073b2f;font-weight:800;border-radius:8px;text-decoration:none;padding:8px 10px;text-align:center;font-size:12px;white-space:nowrap}
+ @media(max-width:360px){#native-widget-migration{gap:5px;padding:5px 7px}#native-widget-migration img{width:28px;height:28px}#native-widget-migration .upgrade-link{padding:7px;font-size:11px}}
+ `;
+ if(!document.getElementById(style.id))document.head.append(style);
+ const bar=document.createElement("aside");bar.id="native-widget-migration";bar.setAttribute("aria-label","درود شریف APK اپڈیٹ");
+ const icon=document.createElement("img");icon.src="/durood-launcher.webp";icon.alt="درود شریف";
+ const copy=document.createElement("div");copy.className="upgrade-copy";
+ const heading=document.createElement("strong");heading.textContent="درود شریف 3.0 — نئی APK";
+ const detail=document.createElement("small");
+ const oldVersion=Number(window.DuroodAndroid?.homeWidgetVersion?.()||0);
+ detail.textContent=oldVersion===2?"آف لائن ریکارڈ sync کریں؛ پرانی 2.0 APK ہٹا کر نئی انسٹال کریں۔":"آف لائن ریکارڈ sync کریں؛ نئی ایپ انسٹال کرکے پرانی ہٹائیں۔";
+ copy.append(heading,detail);
+ const link=document.createElement("a");link.className="upgrade-link";link.href=APK_URL;link.textContent="⬇ Install APK";link.setAttribute("aria-label","درود شریف 3.0 APK ڈاؤن لوڈ کریں");
+ // A direct, user-initiated navigation also works in the existing native WebView.
+ bar.append(icon,copy,link);
+ document.body.prepend(bar);document.body.classList.add("native-widget-update");
+ const measure=()=>document.documentElement.style.setProperty("--native-update-height",Math.ceil(bar.getBoundingClientRect().height)+"px");
+ measure();if(typeof ResizeObserver==="function")new ResizeObserver(measure).observe(bar);else window.addEventListener("resize",measure);
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",offerNativeWidget,{once:true});else offerNativeWidget();
+window.addEventListener("pageshow",offerNativeWidget);
+window.addEventListener("focus",offerNativeWidget);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)offerNativeWidget();});
