@@ -1209,26 +1209,26 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 }
 
 /* Personal progress labels: directly size the heading, arithmetic and percentage
-   so theme or inherited typography cannot override the approved additional 5% increase.
+   so theme or inherited typography cannot override the approved additional 10% increase.
    Track height and all other card typography remain untouched. */
 #wazaif-root .wz-hero-reader .wz-personal-progress .wz-progress-copy > b,
 #wazaif-root .wz-hero-reader .wz-five-target-copy > b {
- font-size:clamp(0.814968rem,3.374476875vw,1.158782625rem)!important;
+ font-size:clamp(0.8964648rem,3.7119245625vw,1.2746608875rem)!important;
 }
 #wazaif-root .wz-hero-reader .wz-personal-progress .wz-progress-copy > strong,
 #wazaif-root .wz-hero-reader .wz-five-target-copy > strong {
- font-size:clamp(0.7423849125rem,2.8714888125vw,1.148595525rem)!important;
+ font-size:clamp(0.81662340375rem,3.15863769375vw,1.2634550775rem)!important;
 }
 #wazaif-root .wz-hero-reader .wz-personal-progress .wz-progress-copy > small,
 #wazaif-root .wz-hero-reader .wz-five-target-copy > small {
- font-size:clamp(0.7640325rem,3.05613vw,1.04417775rem)!important;
+ font-size:clamp(0.84043575rem,3.361743vw,1.148595525rem)!important;
 }
 #wazaif-root .wz-hero-reader .wz-personal-progress .wz-hero-progress .wz-progress-copy > small {
- font-size:clamp(0.700363125rem,2.483105625vw,0.916839rem)!important;
+ font-size:clamp(0.7703994375rem,2.7314161875vw,1.0085229rem)!important;
 }
 #wazaif-root .wz-hero-reader .wz-personal-progress .wz-catchup-progress .wz-progress-copy > .wz-catchup-left {
- font-size:clamp(0.674895375rem,2.610444375vw,0.99324225rem)!important;
+ font-size:clamp(0.7423849125rem,2.8714888125vw,1.092566475rem)!important;
 }
 #wazaif-root .wz-hero-reader .wz-personal-progress .wz-catchup-left bdi {
- font-size:clamp(0.68762925rem,2.67411375vw,1.01871rem)!important;
+ font-size:clamp(0.756392175rem,2.941525125vw,1.120581rem)!important;
 }
