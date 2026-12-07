@@ -1239,8 +1239,8 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 </style>
 <link rel="stylesheet" href="./emerald.css?v=3">
 <link rel="stylesheet" href="./wazaif.css?v=manual-popup-save-only-20261130-v8">
-<link rel="stylesheet" href="./wazaif-rollover.css?v=tasbih-progress-font-direct-20261207-v60">
-<script defer src="./pull-refresh.js?v=last-tap-duration-20261129-v1"></script>
+<link rel="stylesheet" href="./wazaif-rollover.css?v=safe-live-update-20261207-v61">
+<script defer src="./pull-refresh.js?v=safe-live-update-20261207-v61"></script>
 <link rel="stylesheet" href="./prayer-calendar-fix.css?v=ledger-no-scroll-20261123-v6">
 
 <style>.tree-node .tree-member-label{display:inline-flex;align-items:center;gap:.8em}</style>
@@ -2542,12 +2542,19 @@ document.addEventListener("click",event=>{
 setInterval(()=>{if(!document.hidden)syncNativeWidget();},15000);
 window.addEventListener("durood-widget-sync",()=>syncNativeWidget());
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncNativeWidget(true);});
+function appVersionMarkup(){
+ const apk=Number(widgetBridge()?.homeWidgetVersion?.()||0);
+ const stylesheet=document.querySelector('link[href*="wazaif-rollover.css"]');
+ const webRelease=(stylesheet&&new URL(stylesheet.href).searchParams.get("v"))||"";
+ const webVersion=webRelease.match(/v(\d+)$/i)?.[1];
+ return '<section class="panel section"><h2>'+tr("App version & updates","ایپ ورژن اور اپڈیٹ")+'</h2><p><strong>'+tr("Web version","ویب ورژن")+': </strong><bdi>'+ (webVersion?'V'+webVersion:'—') +'</bdi></p><p><strong>'+tr("Android APK version","Android APK ورژن")+': </strong><bdi>'+(apk?Number(apk).toFixed(1):tr("Google / web app","گوگل / ویب ایپ"))+'</bdi></p><p class="muted">'+tr("New web versions load automatically when the dashboard is idle. Your active reading is not interrupted.","ڈیش بورڈ خالی ہونے پر نئی ویب اپڈیٹ خود لوڈ ہوگی۔ فعال تسبیح میں رکاوٹ نہیں ہوگی۔")+'</p><button type="button" class="button secondary" data-durood-refresh>↻ '+tr("Check & load latest version","تازہ ترین ورژن چیک اور لوڈ کریں")+'</button></section>';
+}
 function settings(person) {
   let activeCode = '';
   for (const [code,invite] of invites) {
     if (invite.by === person.id && !invite.used && !invite.revoked && code !== starterCode && code !== legacyStarterCode) activeCode = code;
   }
-  return heading(tr("Profile & Settings", 'پروفائل اور ترتیبات')) + royalEntryMarkup() + themePicker(person) + widgetProfileMarkup(person) + (person.isOwner?welcomeSettingsMarkup():'') +
+  return heading(tr("Profile & Settings", 'پروفائل اور ترتیبات')) + royalEntryMarkup() + appVersionMarkup() + themePicker(person) + widgetProfileMarkup(person) + (person.isOwner?welcomeSettingsMarkup():'') +
     (person.id === 1 ? tr("<section class=\"panel section\"><div class=\"panel-head\"><h2>Owner settings</h2>", '<section class="panel section"><div class="panel-head"><h2>مالک کی ترتیبات</h2>') +
       tr("<button class=\"button secondary\" data-action=\"nav\" data-value=\"directory\">Manage users</button></div>", '<button class="button secondary" data-action="nav" data-value="directory">صارفین کا انتظام</button></div>') +
       ur(tr("Select a member to suspend, restore or delete their account.", 'ممبر منتخب کر کے اس کا اکاؤنٹ بند، بحال یا حذف کریں۔'),'p','muted') + '</section><div class="section"></div>' : '') +
@@ -6439,7 +6446,7 @@ document.addEventListener('keydown',event => {
 
 <script type="module">
 import "./profile-contacts.js";
-import "./wazaif.js?release=tasbih-progress-font-direct-20261207-v60";
+import "./wazaif.js?release=safe-live-update-20261207-v61";
 import {qazaReadSpark,qazaSaveSpark} from "./qaza-firebase.js?v=qaza-audit-1";
 import "./owner-recovery.js?v=recovery-bell-20261129-v4";
 import {auth,db} from "./firebase-client.js";

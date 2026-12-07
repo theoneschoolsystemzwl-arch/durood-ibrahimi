@@ -1,55 +1,70 @@
-const RELEASE="tasbih-progress-font-direct-20261207-v60";
-const seenKey="durood-update-refresh-attempt";
-function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
-function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}
-let checking=false,prompted=false,updateButton=null,offeredVersion=null,hideTimer=null;
-function hideUpdate(){clearTimeout(hideTimer);updateButton?.remove();updateButton=null;}
-function acceptRefresh(){
- if(offeredVersion){markAttempt(offeredVersion);hideUpdate();}
+const RELEASE="safe-live-update-20261207-v61";
+const seenKey="durood-update-refresh-v2";
+const IDLE_MS=12000, RETRY_MS=60000, NOTICE_MS=10000;
+let checking=false,updateButton=null,offeredVersion=null,hideTimer=null,lastNotice=0,lastActivity=Date.now();
+let memoryAttempt=null;
+const observedDocuments=new WeakSet();
+function trackActivity(doc){
+ if(!doc||observedDocuments.has(doc))return;
+ observedDocuments.add(doc);lastActivity=Date.now();
+ for(const name of ["pointerdown","touchstart","keydown","input","change","submit","scroll"]){
+  doc.addEventListener(name,()=>{lastActivity=Date.now();},{capture:true,passive:true});
+ }
 }
-window.addEventListener("durood:refresh-accepted",acceptRefresh);
-// A cache-busted navigation came from an explicit refresh. If a stale shell
-// survived it, do not block the dashboard with the same notice again.
-let refreshed=new URL(location.href).searchParams.has("_refresh");
-if(refreshed){
- try{const clean=new URL(location.href);clean.searchParams.delete("_refresh");history.replaceState(history.state,"",clean.href);}catch{}
+trackActivity(document);
+function dashboardDoc(){
+ try{const frame=document.getElementById("classic-frame");if(!frame||frame.hidden||!document.body.classList.contains("classic-active"))return null;
+  const doc=frame.contentDocument;if(!doc||doc.location.origin!==location.origin)return null;trackActivity(doc);return doc;
+ }catch{return null;}
+}
+function hasEditingFocus(doc){return !!doc?.activeElement?.matches?.("input,textarea,select,[contenteditable=true]");}
+function canAutoRefresh(){
+ if(document.hidden||navigator.onLine===false||Date.now()-lastActivity<IDLE_MS||document.querySelector("dialog[open]")||hasEditingFocus(document))return false;
+ const doc=dashboardDoc();
+ // Never reload an active counter, form, unready iframe, or open dialog automatically.
+ return !!doc&&Date.now()-lastActivity>=IDLE_MS&&!!doc.querySelector('.nav[data-value="overview"][aria-current="page"]')&&!doc.querySelector("dialog[open],.wz-hero-reader")&&!hasEditingFocus(doc);
+}
+window.duroodAutoRefreshAllowed=canAutoRefresh;
+function lastAttempt(){try{return JSON.parse(sessionStorage.getItem(seenKey)||"null")||memoryAttempt;}catch{return memoryAttempt;}}
+function markAttempt(version){memoryAttempt={version,at:Date.now()};try{sessionStorage.setItem(seenKey,JSON.stringify(memoryAttempt));}catch{}}
+function mayAttempt(version){const a=lastAttempt();return !a||a.version!==version||Date.now()-a.at>=RETRY_MS;}
+function hideUpdate(){clearTimeout(hideTimer);updateButton?.remove();updateButton=null;}
+window.addEventListener("durood:refresh-accepted",()=>{if(offeredVersion)markAttempt(offeredVersion);hideUpdate();});
+window.duroodWebRelease=RELEASE;
+try{const url=new URL(location.href);if(url.searchParams.has("_refresh")){url.searchParams.delete("_refresh");history.replaceState(history.state,"",url.href);}}catch{}
+// Do not permanently suppress an update after a notice expires or a stale offline shell reloads.
+function offerUpdate(version){
+ if(updateButton||Date.now()-lastNotice<RETRY_MS)return;
+ lastNotice=Date.now();offeredVersion=version;
+ const button=document.createElement("button");updateButton=button;
+ button.type="button";button.textContent="نئی اپڈیٹ دستیاب ہے — ریفریش کریں";
+ button.style.cssText="position:fixed;z-index:2147483647;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:8px 12px;border:1px solid #8de1ac;border-radius:10px;background:#064d39;color:white;font-size:12px;font-weight:bold;max-width:90%;cursor:pointer";
+ button.onclick=()=>{if(typeof window.duroodRefreshPage==="function")void window.duroodRefreshPage();};
+ document.body.appendChild(button);hideTimer=setTimeout(hideUpdate,NOTICE_MS);
 }
 async function checkRelease(){
- if(checking||navigator.onLine===false)return;
- checking=true;
+ if(checking||document.hidden||navigator.onLine===false)return;
+ checking=true;dashboardDoc();
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
  try{
-  const res=await fetch("/release.json?t="+Date.now(),{cache:"no-store"});
+  const res=await fetch("/release.json?t="+Date.now(),{cache:"no-store",signal:controller.signal});
   if(!res.ok)return;
-  const data=await res.json();
-  if(typeof data.version!=="string"||!data.version)return;
-  if(data.version===RELEASE){refreshed=false;hideUpdate();offeredVersion=null;prompted=false;return;}
-  if(attemptedRelease()===data.version||prompted)return;
-  if(refreshed){refreshed=false;markAttempt(data.version);return;}
-  prompted=true;offeredVersion=data.version;
-  const button=document.createElement("button");updateButton=button;
-  button.type="button";button.textContent="نئی اپڈیٹ دستیاب ہے — ریفریش کریں";
-  button.style.cssText="position:fixed;z-index:2147483647;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:8px 12px;border:1px solid #8de1ac;border-radius:10px;background:#064d39;color:white;font-size:12px;font-weight:bold;max-width:90%;cursor:pointer";
-  button.onclick=async()=>{
-   const frame=document.getElementById("classic-frame");
-   try{
-    if(typeof window.duroodRefreshPage==="function"){await window.duroodRefreshPage();return;}
-    if(frame?.contentDocument&&!frame.contentDocument.dispatchEvent(new frame.contentWindow.CustomEvent("durood:before-refresh",{cancelable:true})))return;
-    if(!document.dispatchEvent(new CustomEvent("durood:before-refresh",{cancelable:true})))return;
-    acceptRefresh();
-    if("serviceWorker" in navigator)await navigator.serviceWorker.getRegistration().then(r=>r?.update()).catch(()=>{});
-   }catch(e){console.debug("Update refresh",e);}
-   const url=new URL(location.href);url.searchParams.set("_refresh",String(Date.now()));location.replace(url.href);
-  };
-  document.body.appendChild(button);
-  // A notice must never remain over the bottom navigation indefinitely.
-  hideTimer=setTimeout(hideUpdate,12000);
- }catch(e){console.debug("Release check unavailable",e);}
- finally{checking=false;}
+  const data=await res.json();if(typeof data.version!=="string"||!data.version)return;
+  if(data.version===RELEASE){hideUpdate();offeredVersion=null;return;}
+  if(offeredVersion!==data.version){hideUpdate();lastNotice=0;}offeredVersion=data.version;
+  if(mayAttempt(data.version)&&canAutoRefresh()&&typeof window.duroodRefreshPage==="function"){
+   const started=await window.duroodRefreshPage({automatic:true});if(started)return;
+  }
+  offerUpdate(data.version);
+ }catch(error){console.debug("Release check unavailable",error);}
+ finally{clearTimeout(timer);checking=false;}
 }
 window.addEventListener("load",checkRelease);
 window.addEventListener("focus",checkRelease);
+window.addEventListener("pageshow",checkRelease);
+window.addEventListener("online",checkRelease);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)void checkRelease();});
-setInterval(()=>{if(!document.hidden)void checkRelease();},60000);
+setInterval(()=>{if(!document.hidden)void checkRelease();},15000);
 // Update the service worker without forcing a reload in the middle of a
 // Firebase session, a form submission, or a recitation count.
 if("serviceWorker" in navigator && location.protocol==="https:"){

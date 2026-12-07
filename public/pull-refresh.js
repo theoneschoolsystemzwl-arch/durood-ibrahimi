@@ -35,52 +35,44 @@
    indicator.style.transform="translate(-50%,-125%)";
   },delay);
  }
- async function fetchLatest(){
-  if(refreshing)return;
+ function refreshAllowed(){
   const before=new CustomEvent("durood:before-refresh",{cancelable:true});
-  let allowed=document.dispatchEvent(before);
   try{
+   let allowed=document.dispatchEvent(before);
    if(window.top!==window&&window.top.location.origin===location.origin)
     allowed=window.top.document.dispatchEvent(new window.top.CustomEvent("durood:before-refresh",{cancelable:true}))&&allowed;
-   else {const frame=document.getElementById("classic-frame");if(frame?.contentDocument&&frame.contentWindow)
+   else {const frame=document.getElementById("classic-frame");if(frame&&!frame.hidden&&frame.contentDocument&&frame.contentWindow)
     allowed=frame.contentDocument.dispatchEvent(new frame.contentWindow.CustomEvent("durood:before-refresh",{cancelable:true}))&&allowed;}
-  }catch(error){console.debug("Refresh guard unavailable",error);}
-  if(!allowed){
-   show("گنتی محفوظ ہو رہی ہے، دوبارہ کوشش کریں");
-   hide(1800);
-   return;
+   return allowed;
+  }catch(error){console.debug("Refresh guard unavailable",error);return false;}
+ }
+ async function fetchLatest(options={}){
+  const automatic=options.automatic===true;
+  if(refreshing)return false;
+  const safe=()=>!automatic||window.duroodAutoRefreshAllowed?.()===true;
+  if(!safe()||!refreshAllowed()){
+   if(!automatic){show("گنتی محفوظ ہو رہی ہے، دوبارہ کوشش کریں");hide(1800);}return false;
   }
-  if(navigator.onLine===false){
-   show("انٹرنیٹ دستیاب نہیں، دوبارہ کوشش کریں");
-   hide(1800);
-   return;
-  }
+  if(navigator.onLine===false){if(!automatic){show("انٹرنیٹ دستیاب نہیں، دوبارہ کوشش کریں");hide(1800);}return false;}
   refreshing=true;
-  // Only acknowledge the update after all save guards and connectivity checks pass.
-  try{window.top.dispatchEvent(new window.top.Event("durood:refresh-accepted"));}catch{window.dispatchEvent(new Event("durood:refresh-accepted"));}
-  show("اپ ڈیٹ چیک ہو رہی ہے…",90);
-  // Network-first service worker and cache-busted navigation fetch the new shell.
-  // Never wait indefinitely on a worker update, or remove offline fallback assets.
+  if(!automatic)show("اپ ڈیٹ چیک ہو رہی ہے…",90);
   if("serviceWorker" in navigator){
    try{await Promise.race([
      navigator.serviceWorker.getRegistration().then(reg=>reg?.update()).catch(()=>{}),
      new Promise(resolve=>setTimeout(resolve,1200))
    ]);}catch(error){console.debug("Refresh SW update skipped",error);}
   }
-  // The dashboard runs in a same-origin iframe: reload its parent too so the
-  // login portal, embedded dashboard, styles and scripts are all refreshed.
+  // A tap or form edit may have started during the worker update. Recheck before navigating.
+  if(!safe()||!refreshAllowed()||navigator.onLine===false){refreshing=false;hide();return false;}
+  try{window.top.dispatchEvent(new window.top.Event("durood:refresh-accepted"));}catch{window.dispatchEvent(new Event("durood:refresh-accepted"));}
+  show("نئی اپ ڈیٹ لوڈ ہو رہی ہے…",90);
   try{
    const topWindow=window.top;
    if(topWindow!==window&&topWindow.location.origin===location.origin){
-    const latest=new URL(topWindow.location.href);
-    latest.searchParams.set("_refresh",String(Date.now()));
-    topWindow.location.replace(latest.href);
-    return;
+    const latest=new URL(topWindow.location.href);latest.searchParams.set("_refresh",String(Date.now()));topWindow.location.replace(latest.href);return true;
    }
   }catch(error){console.debug("Parent refresh unavailable",error);}
-  const latest=new URL(location.href);
-  latest.searchParams.set("_refresh",String(Date.now()));
-  location.replace(latest.href);
+  const latest=new URL(location.href);latest.searchParams.set("_refresh",String(Date.now()));location.replace(latest.href);return true;
  }
  window.duroodRefreshPage=fetchLatest;
  document.addEventListener("click",event=>{
