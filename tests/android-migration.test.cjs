@@ -20,11 +20,13 @@ test('replacement targets only recognized Durood packages and excludes itself',(
  assert.match(detector,/CATEGORY_LAUNCHER/);
  assert.match(detector,/exactOrigin\(start\)/);
  assert.match(manifest,/REQUEST_DELETE_PACKAGES/);
+ assert.match(manifest,/package="app.duroodibrahimi.global"/);
+ assert.match(detector,/"app.duroodibrahimi.widget"/);
 });
 test('release and install entry points agree',()=>{
- assert.match(manifest,/android:versionCode="5"/);
- assert.match(main,/homeWidgetVersion\(\)\{return 5;/);
- assert.match(pwa,/const APK_VERSION=5;/);
- assert.match(pwa,/releases\/download\/widget-v5\//);
- assert.match(ci,/gh release create widget-v5/);
+ assert.match(manifest,/android:versionCode="6"/);
+ assert.match(main,/homeWidgetVersion\(\)\{return 6;/);
+ assert.match(pwa,/const APK_VERSION=6;/);
+ assert.match(pwa,/releases\/download\/widget-v6\//);
+ assert.match(ci,/gh release create widget-v6/);
 });
