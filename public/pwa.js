@@ -1,4 +1,4 @@
-const RELEASE="tasbih-thin-daily-bars-20261207-v57";
+const RELEASE="tasbih-progress-font-20261207-v58";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}

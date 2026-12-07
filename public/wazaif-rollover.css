@@ -903,7 +903,7 @@ body.wz-immersive-reader #wazaif-root .wz-hero-content{
  padding-bottom:max(24px,env(safe-area-inset-bottom))!important;
 }
 .wz-hero-reader .wz-session-card .wz-progress-trio .wz-hero-progress .wz-progress-copy small{
- font-size:clamp(.55rem,1.95vw,.72rem);
+ font-size:clamp(.605rem,2.145vw,.792rem);
  color:#e3fae8;
 }
 .wz-hero-reader .wz-reader-fullscreen[aria-pressed="true"]{
@@ -1075,10 +1075,10 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 .wz-hero-reader .wz-session-card .wz-personal-progress .wz-progress-line>span{
  order:0;flex:none;width:100%;min-width:0;max-width:none;
  display:flex;flex-direction:row;justify-content:space-between;align-items:center;
- gap:3px;white-space:nowrap;text-align:start;font-size:clamp(.64rem,2.65vw,.91rem);line-height:1.2;
+ gap:3px;white-space:nowrap;text-align:start;font-size:clamp(.704rem,2.915vw,1.001rem);line-height:1.2;
 }
 .wz-hero-reader .wz-session-card .wz-personal-progress .wz-progress-line>span small{
- font-size:clamp(.60rem,2.4vw,.82rem);line-height:1.35;
+ font-size:clamp(.66rem,2.64vw,.902rem);line-height:1.35;
 }
 .wz-hero-reader .wz-session-card .wz-personal-progress .wz-progress-line>progress{
  order:1;width:100%;min-width:0;height:5px;min-height:5px;max-height:5px;box-sizing:border-box;direction:ltr;display:block;
@@ -1137,23 +1137,23 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
  font-size:clamp(.53rem,2.05vw,.82rem);letter-spacing:-.025em;
 }
 .wz-hero-reader .wz-session-card .wz-personal-progress .wz-catchup-progress>span .wz-catchup-left{
- font-size:clamp(.53rem,2.05vw,.78rem);white-space:nowrap;
+ font-size:clamp(.583rem,2.255vw,.858rem);white-space:nowrap;
 }
 .wz-hero-reader .wz-session-card .wz-personal-progress .wz-catchup-left bdi{
- color:#ffe19c;font:850 clamp(.54rem,2.1vw,.8rem)/1.2 system-ui,sans-serif;
+ color:#ffe19c;font:850 clamp(.594rem,2.31vw,.88rem)/1.2 system-ui,sans-serif;
 }
 
 /* Stable reader: preserve both track dimensions and increase only the equations. */
 .wz-hero-reader .wz-session-card .wz-personal-progress .wz-progress-line>span strong{
- font:800 clamp(.583rem,2.255vw,.902rem)/1.2 system-ui,sans-serif;
+ font:800 clamp(.6413rem,2.4805vw,.9922rem)/1.2 system-ui,sans-serif;
  letter-spacing:-.025em;white-space:nowrap;font-variant-numeric:tabular-nums;
  min-width:0;
 }
 .wz-hero-reader .wz-session-card .wz-personal-progress .wz-hero-progress>span strong{
- font-size:clamp(.583rem,2.255vw,.902rem);
+ font-size:clamp(.6413rem,2.4805vw,.9922rem);
 }
 .wz-hero-reader .wz-session-card .wz-personal-progress .wz-catchup-progress>span strong{
- font-size:clamp(.583rem,2.255vw,.902rem);
+ font-size:clamp(.6413rem,2.4805vw,.9922rem);
 }
 /* One stable status row: the pending-count notice appears alongside the
    motor status rather than adding an extra row below the counter controls. */
@@ -1195,13 +1195,13 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 .wz-hero-reader .wz-daily-toolbar .wz-five-target-copy{
  display:flex;align-items:center;justify-content:space-between;gap:3px;
  direction:rtl;white-space:nowrap;min-width:0;
- font:900 clamp(.64rem,2.65vw,.91rem)/1.2 system-ui,sans-serif;
+ font:900 clamp(.704rem,2.915vw,1.001rem)/1.2 system-ui,sans-serif;
 }
 .wz-hero-reader .wz-daily-toolbar .wz-five-target-copy small{
- font:750 clamp(.60rem,2.4vw,.82rem)/1.35 var(--ur,serif);color:inherit;
+ font:750 clamp(.66rem,2.64vw,.902rem)/1.35 var(--ur,serif);color:inherit;
 }
 .wz-hero-reader .wz-daily-toolbar .wz-five-target-copy strong{
- font:800 clamp(.583rem,2.255vw,.902rem)/1.2 system-ui,sans-serif;
+ font:800 clamp(.6413rem,2.4805vw,.9922rem)/1.2 system-ui,sans-serif;
  letter-spacing:-.025em;white-space:nowrap;font-variant-numeric:tabular-nums;
 }
 .wz-hero-reader .wz-daily-toolbar .wz-five-target-copy b{
