@@ -917,3 +917,9 @@ assert(source.includes('(catchup?\'hidden\':\'\')'),"Hide the original daily bar
 assert(source.includes('originalRow.hidden=!!catchup'),"Preserve two visible bars as the current period changes");
 assert(source.includes('fmt(catchup.base)+" + "+fmt(catchup.extra)+" = "+fmt(catchup.target)'));
 assert(!source.includes('id="wz-catchup-count"'),"No additional catch-up detail line");
+
+// Both independently updated daily progress indicators share one compact row.
+assert(source.includes('class="wz-dual-target-track"><progress id="wz-catchup-daily-bar"'));
+assert(source.includes('catchupDailyBar.value=dailyPercent'));
+assert(source.includes('catchupBar.value=catchup.percent'));
+assert(source.includes('set("wz-catchup-daily-percent",dailyPercent.toFixed(2)+"%")'));

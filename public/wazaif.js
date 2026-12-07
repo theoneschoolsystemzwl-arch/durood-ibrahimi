@@ -1472,8 +1472,9 @@ function readerMarkup(group){
  '<span class="wz-progress-copy"><small>روزانہ ہدف</small><small id="wz-daily-progress-detail" dir="ltr">0 / '+fmtSigned(s.dailyGoal)+'</small><b id="wz-daily-progress-label" dir="ltr">0.00%</b></span>'+
  '<progress id="wz-daily-progress-bar" max="100" value="0" aria-label="'+(group?"منتخب تاریخ کے روزانہ ہدف کی پیش رفت":"آج کے اصل روزانہ ہدف کی پیش رفت")+'"></progress></div>')+
  (group?"":'<div id="wz-catchup-row" class="wz-catchup-progress wz-progress-line" '+(catchup?'':'hidden')+'>'+
- '<span class="wz-progress-copy"><small>روزانہ + بقایا</small><strong id="wz-catchup-detail" dir="ltr">'+(catchup?fmt(catchup.base)+" + "+fmt(catchup.extra)+" = "+fmt(catchup.target):"")+'</strong><b id="wz-catchup-percent" dir="ltr">'+(catchup?catchup.percent.toFixed(2):'0.00')+'%</b></span>'+
- '<progress id="wz-catchup-bar" max="100" value="'+(catchup?.percent??0)+'" aria-label="بقایا سمیت نئے روزانہ ہدف کی پیش رفت"></progress></div>')+'</div>'+
+ '<span class="wz-progress-copy"><small>روزانہ + بقایا</small><strong id="wz-catchup-detail" dir="ltr">'+(catchup?fmt(catchup.base)+" + "+fmt(catchup.extra)+" = "+fmt(catchup.target):"")+'</strong><span class="wz-dual-target-percent" dir="ltr"><b id="wz-catchup-daily-percent" title="اصل روزانہ ہدف کی پیش رفت">0.00%</b><b id="wz-catchup-percent" title="بقایا سمیت روزانہ ہدف کی پیش رفت">'+(catchup?catchup.percent.toFixed(2):'0.00')+'%</b></span></span>'+
+ '<div class="wz-dual-target-track"><progress id="wz-catchup-daily-bar" max="100" value="0" aria-label="اصل روزانہ ہدف کی پیش رفت"></progress>'+
+ '<progress id="wz-catchup-bar" max="100" value="'+(catchup?.percent??0)+'" aria-label="بقایا سمیت نئے روزانہ ہدف کی پیش رفت"></progress></div></div>')+'</div>'+
  '<div class="wz-daily-toolbar">'+
  '<div class="wz-reader-feedback" aria-label="ساؤنڈ، وائبریشن اور فل سکرین">'+
  '<div class="wz-feedback-control">'+
@@ -1599,6 +1600,8 @@ function refreshHeroReader(){
  set("wz-daily-progress-label",dailyPercent.toFixed(2)+"%");
  set("wz-daily-progress-detail",fmt(dailyRead)+" / "+fmtSigned(dailyTarget));
  const dayBar=root.querySelector("#wz-daily-progress-bar");if(dayBar)dayBar.value=dailyPercent;
+ set("wz-catchup-daily-percent",dailyPercent.toFixed(2)+"%");
+ const catchupDailyBar=root.querySelector("#wz-catchup-daily-bar");if(catchupDailyBar)catchupDailyBar.value=dailyPercent;
  const dial=root.querySelector("#wz-dial");
  const ringCycle=state.tapQueue>0?(state.tapQueue%100||100):0;
  dial.style.setProperty("--wz-ring",ringCycle+"%");
