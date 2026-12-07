@@ -1,4 +1,4 @@
-const RELEASE="tasbih-progress-font-5percent-20261207-v59";
+const RELEASE="tasbih-progress-font-direct-20261207-v60";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}

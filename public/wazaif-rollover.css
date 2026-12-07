@@ -1207,3 +1207,28 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 .wz-hero-reader .wz-daily-toolbar .wz-five-target-copy b{
  font-variant-numeric:tabular-nums;color:#ff8b98;
 }
+
+/* Personal progress labels: directly size the heading, arithmetic and percentage
+   so theme or inherited typography cannot override the approved adjustment.
+   Track height and all other card typography remain untouched. */
+#wazaif-root .wz-hero-reader .wz-personal-progress .wz-progress-copy > b,
+#wazaif-root .wz-hero-reader .wz-five-target-copy > b {
+ font-size:clamp(0.77616rem,3.2137875vw,1.1036025rem)!important;
+}
+#wazaif-root .wz-hero-reader .wz-personal-progress .wz-progress-copy > strong,
+#wazaif-root .wz-hero-reader .wz-five-target-copy > strong {
+ font-size:clamp(0.70703325rem,2.73475125vw,1.0939005rem)!important;
+}
+#wazaif-root .wz-hero-reader .wz-personal-progress .wz-progress-copy > small,
+#wazaif-root .wz-hero-reader .wz-five-target-copy > small {
+ font-size:clamp(0.72765rem,2.9106vw,0.994455rem)!important;
+}
+#wazaif-root .wz-hero-reader .wz-personal-progress .wz-hero-progress .wz-progress-copy > small {
+ font-size:clamp(0.6670125rem,2.3648625vw,0.87318rem)!important;
+}
+#wazaif-root .wz-hero-reader .wz-personal-progress .wz-catchup-progress .wz-progress-copy > .wz-catchup-left {
+ font-size:clamp(0.6427575rem,2.4861375vw,0.945945rem)!important;
+}
+#wazaif-root .wz-hero-reader .wz-personal-progress .wz-catchup-left bdi {
+ font-size:clamp(0.654885rem,2.546775vw,0.9702rem)!important;
+}
