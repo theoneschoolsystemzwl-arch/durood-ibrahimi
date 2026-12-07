@@ -12,3 +12,6 @@ The approved emerald/gold icon is bundled. After verified login, the first-run s
 
 ## Version 4
 Detect the original Chrome WebAPK by querying HTTPS handlers only for the two verified Firebase host aliases and validating the WebAPK package/manifest metadata or exact host intent filter. The new app prompts for OS uninstall confirmation after account initialization, never removes Chrome or other sites, and never deletes offline records without the user's confirmation. Ordinary launcher shortcuts (not independently installed packages) must be removed by long-pressing the icon. The old green icon and the new gold icon can coexist during migration. A stable release signing key is still required for in-place upgrades from future builds; earlier randomly test-signed packages cannot be updated in place.
+
+## Version 5
+On first open, requests the Android uninstall confirmation directly for verified legacy Durood packages before any login, widget setup or offline sync. No other applications, Chrome itself, or the new package are targeted. If a user cancels Android confirmation, the app remains available; the migration can be retried on the next launch or from Profile. A plain home-screen shortcut is not a package and requires manual removal.

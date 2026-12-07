@@ -44,11 +44,11 @@ jobs:
           path: android-widget/dist/Durood-Sharif-Widget.apk
           if-no-files-found: error
           retention-days: 30
-      - name: Publish version 4 APK (first successful build only)
+      - name: Publish version 5 APK (first successful build only)
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view widget-v4 >/dev/null 2>&1; then
-            gh release create widget-v4 android-widget/dist/Durood-Sharif-Widget.apk --target "$GITHUB_SHA" --title "Durood Sharif Global Widget 4.0" --notes "Detects the old Google/Chrome WebAPK for the verified Durood website; offers Android uninstall confirmation after new login. Preserves prayer alerts and launcher widget. Android must approve installation. Existing test APKs signed with a different key require a one-time reinstall. Sync your data before removing any old app." --prerelease
+          if ! gh release view widget-v5 >/dev/null 2>&1; then
+            gh release create widget-v5 android-widget/dist/Durood-Sharif-Widget.apk --target "$GITHUB_SHA" --title "Durood Sharif Global Widget 5.0" --notes "On first open, before login or widget setup, requests Android uninstall confirmation for verified legacy Durood apps. Preserves prayer alerts and launcher widget. Android must approve installation and removal. Existing test APKs signed with a different key require a one-time reinstall." --prerelease
           fi

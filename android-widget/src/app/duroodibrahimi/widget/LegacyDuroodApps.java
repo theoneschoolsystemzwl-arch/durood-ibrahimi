@@ -54,11 +54,19 @@ final class LegacyDuroodApps {
   for(String host:ORIGINS){
    Intent view=new Intent(Intent.ACTION_VIEW,Uri.parse("https://"+host+"/")).addCategory(Intent.CATEGORY_BROWSABLE);
    try{
-    for(ResolveInfo info:pm.queryIntentActivities(view,PackageManager.MATCH_DEFAULT_ONLY|PackageManager.GET_RESOLVED_FILTER)){
+    for(ResolveInfo info:pm.queryIntentActivities(view,PackageManager.GET_RESOLVED_FILTER)){
      if(authorizedWebApk(pm,info)&&!c.getPackageName().equals(info.activityInfo.packageName))found.add(info.activityInfo.packageName);
     }
    }catch(RuntimeException ignored){}
   }
+  // Some WebAPKs expose their start URL in metadata but not a default HTTPS
+  // handler. Query launcher entries only; still require the verified origin.
+  try{
+   Intent launcher=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+   for(ResolveInfo info:pm.queryIntentActivities(launcher,PackageManager.GET_RESOLVED_FILTER)){
+    if(authorizedWebApk(pm,info)&&!c.getPackageName().equals(info.activityInfo.packageName))found.add(info.activityInfo.packageName);
+   }
+  }catch(RuntimeException ignored){}
   for(String p:NATIVE)try{pm.getPackageInfo(p,0);if(!c.getPackageName().equals(p))found.add(p);}catch(PackageManager.NameNotFoundException|RuntimeException ignored){}
   return new ArrayList<>(found);
  }
