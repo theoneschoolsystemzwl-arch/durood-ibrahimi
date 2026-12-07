@@ -952,3 +952,12 @@ assert(source.includes('id="wz-catchup-remaining"'));
 assert(readerMarkupSource.includes('id="wz-overall-detail"'));
 assert(source.includes('set("wz-overall-detail",overallProgressDetail(s.totalGoal,total))'));
 assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===signature'));
+
+// The red bar uses exactly the same selected-date figures as the five tiles.
+{
+ const ctx=vm.createContext({fmt:n=>new Intl.NumberFormat("en").format(n),fmtSigned:n=>new Intl.NumberFormat("en").format(n)});
+ vm.runInContext(source.slice(source.indexOf("function fiveTargetProgress("),source.indexOf("function fiveTargetLine(")),ctx);
+ assert.equal(ctx.fiveTargetDetail({goal:18084,read:3596}),"18,084 − 3,596 = 14,488");
+ assert.equal(ctx.fiveTargetProgress({goal:18084,read:3596}).toFixed(2),"19.88");
+ assert.equal(ctx.fiveTargetProgress({goal:18084,read:3597}).toFixed(2),"19.89");
+}

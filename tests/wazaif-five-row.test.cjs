@@ -264,6 +264,13 @@ assert.equal(dayFiguresContext.fiveTargetProgress({goal:100,read:0}),0,"new day 
 assert.equal(dayFiguresContext.fiveTargetProgress({goal:100,read:50}),50,"local taps advance the line immediately");
 assert.equal(dayFiguresContext.fiveTargetProgress({goal:100,read:110}),100,"completed target fills green");
 assert.equal(dayFiguresContext.fiveTargetProgress({goal:0,read:0}),100,"zero remaining goal is complete and avoids division");
+assert.equal(dayFiguresContext.fiveTargetDetail({goal:18084,read:3596}),"18,084 − 3,596 = 14,488");
+assert.equal(dayFiguresContext.fiveTargetProgress({goal:18084,read:3596}).toFixed(2),"19.88");
+assert.equal(dayFiguresContext.fiveTargetDetail({goal:100,read:110}),"100 − 110 = -10");
+assert(src.includes('id="wz-five-target-detail"')&&src.includes('id="wz-five-target-percent"'));
+assert(src.includes('set("wz-five-target-detail",fiveTargetDetail(d))'));
+assert(src.includes('set("wz-five-target-percent",next.toFixed(2)+"%")'));
+assert(css.includes("height:5px;min-height:5px;max-height:5px"),"thin upper tracks");
 assert(reader.includes('(group?"":fiveTargetLine(w,record))'),"line only in personal reader");
 assert(reader.indexOf('fiveTargetLine(w,record)')<reader.indexOf('fiveFigureMarkup(group,w,record)'),"line immediately above the five boxes");
 // Unified neon counting card and 100-tap ring cycle (UI only).

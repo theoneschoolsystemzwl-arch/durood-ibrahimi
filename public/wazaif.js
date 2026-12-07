@@ -1162,11 +1162,15 @@ function fiveTargetProgress(d){
  const read=Math.max(0,Number(d.read)||0);
  return goal>0?Math.min(100,100*read/goal):100;
 }
+function fiveTargetDetail(d){
+ return fmtSigned(d.goal)+" − "+fmt(d.read)+" = "+fmtSigned(d.goal-d.read);
+}
 function fiveTargetLine(w,record){
  const day=state.draftDay||readingDay();
  const d=selectedDayFigures(false,w,record,day);
  const percent=fiveTargetProgress(d);
- return '<progress class="wz-five-target-line" id="wz-five-target-line" max="100" value="'+percent+'" aria-label="آج کے باقی ہدف کی تکمیل" dir="rtl"></progress>';
+ return '<div class="wz-five-target-row"><span class="wz-five-target-copy"><small>روزانہ ہدف</small><strong id="wz-five-target-detail" dir="ltr">'+fiveTargetDetail(d)+'</strong><b id="wz-five-target-percent" dir="ltr">'+percent.toFixed(2)+'%</b></span>'+
+ '<progress class="wz-five-target-line" id="wz-five-target-line" max="100" value="'+percent+'" aria-label="آج کے باقی ہدف کی تکمیل" dir="rtl"></progress></div>';
 }
 function fiveFigureMarkup(group,w,record){
  const day=group?groupReadingDay():state.draftDay||readingDay();
@@ -1597,7 +1601,11 @@ function refreshHeroReader(){
  for(const [id,value] of [["wz-five-goal",d.goal],["wz-five-tasbih",d.tasbih],
   ["wz-five-manual",d.manual],["wz-five-read",d.read],["wz-five-pending",d.pending]])set(id,fmtSigned(value));
  const fiveLine=root.querySelector("#wz-five-target-line");
- if(fiveLine&&!group){const next=fiveTargetProgress(d);if(fiveLine.value!==next)fiveLine.value=next;}
+ if(fiveLine&&!group){
+  const next=fiveTargetProgress(d);if(fiveLine.value!==next)fiveLine.value=next;
+  set("wz-five-target-detail",fiveTargetDetail(d));
+  set("wz-five-target-percent",next.toFixed(2)+"%");
+ }
  const pendingCell=root.querySelector("#wz-five-pending");
  if(pendingCell){pendingCell.classList.toggle("is-pending",d.pending>0);
   pendingCell.classList.toggle("is-done",d.pending<=0);}

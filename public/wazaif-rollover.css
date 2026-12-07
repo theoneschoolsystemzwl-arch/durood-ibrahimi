@@ -1057,7 +1057,7 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 /* Allow vertical scrolling across the dial; JS accepts only completed stationary taps. */
 #wazaif-root #wz-dial{touch-action:pan-y;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 
-/* Personal daily due: one unlabelled red track, green completion from right. */
+/* Personal daily due: thin red track, green completion from right. */
 .wz-hero-reader .wz-daily-toolbar .wz-five-target-line{display:block;appearance:none;-webkit-appearance:none;width:100%;height:5px;min-height:5px;margin:0;padding:0;flex:none;border:0;border-radius:99px;overflow:hidden;background:#ed263b;color:#16e875;direction:rtl;}
 .wz-hero-reader .wz-daily-toolbar .wz-five-target-line::-webkit-progress-bar{background:#ed263b;border-radius:99px;}
 .wz-hero-reader .wz-daily-toolbar .wz-five-target-line::-webkit-progress-value{background:#16e875;border-radius:99px;transition:width .16s linear;}
@@ -1081,7 +1081,7 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
  font-size:clamp(.60rem,2.4vw,.82rem);line-height:1.35;
 }
 .wz-hero-reader .wz-session-card .wz-personal-progress .wz-progress-line>progress{
- order:1;width:100%;min-width:0;height:8px;direction:ltr;display:block;
+ order:1;width:100%;min-width:0;height:5px;min-height:5px;max-height:5px;box-sizing:border-box;direction:ltr;display:block;
 }
 .wz-hero-reader .wz-session-card .wz-personal-progress .wz-catchup-progress>span strong{
  font:800 clamp(.57rem,2.3vw,.84rem)/1.2 system-ui,sans-serif;white-space:nowrap;
@@ -1186,3 +1186,24 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
  font-variant-numeric:tabular-nums;
 }
 .wz-hero-reader .wz-session-card{overflow-anchor:none}
+
+/* Daily target equation above the original thin red/green line. */
+.wz-hero-reader .wz-daily-toolbar .wz-five-target-row{
+ display:grid;grid-template-columns:minmax(0,1fr);gap:1px;width:100%;
+ min-width:0;flex:none;
+}
+.wz-hero-reader .wz-daily-toolbar .wz-five-target-copy{
+ display:flex;align-items:center;justify-content:space-between;gap:3px;
+ direction:rtl;white-space:nowrap;min-width:0;
+ font:900 clamp(.64rem,2.65vw,.91rem)/1.2 system-ui,sans-serif;
+}
+.wz-hero-reader .wz-daily-toolbar .wz-five-target-copy small{
+ font:750 clamp(.60rem,2.4vw,.82rem)/1.35 var(--ur,serif);color:inherit;
+}
+.wz-hero-reader .wz-daily-toolbar .wz-five-target-copy strong{
+ font:800 clamp(.583rem,2.255vw,.902rem)/1.2 system-ui,sans-serif;
+ letter-spacing:-.025em;white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+.wz-hero-reader .wz-daily-toolbar .wz-five-target-copy b{
+ font-variant-numeric:tabular-nums;color:#ff8b98;
+}
