@@ -1461,19 +1461,18 @@ function readerMarkup(group){
  (group?"":heroStat(s.continuing?"مجموعی باقی":"باقی",fmt(s.left),"hourglass","wz-hero-left",overallDue(s.left))+
  heroStat(s.continuing?"کل ہدف":"مجموعی ہدف",fmt(s.totalGoal),"target","wz-hero-goal"))+
  '</div>')+
- '<div class="wz-progress-trio'+(group?'':' wz-personal-progress')+'" role="group" aria-label="مجموعی، روزانہ اور تقسیم شدہ ہدف">'+
+ '<div class="wz-progress-trio'+(group?'':' wz-personal-progress')+'" role="group" aria-label="مجموعی اور روزانہ ہدف">'+
  (group?"":'<div class="wz-hero-progress wz-progress-line">'+
  '<span class="wz-progress-copy"><small>مجموعی ہدف</small><b id="wz-hero-progress-label" dir="ltr">'+progress.toFixed(2)+'%</b></span>'+
  '<progress id="wz-hero-progress-bar" max="100" value="'+progress+'" aria-label="مجموعی تکمیل"></progress></div>')+
  (group?'<div class="wz-daily-progress wz-progress-line">'+
  '<progress id="wz-daily-progress-bar" max="100" value="0" aria-label="'+(group?"منتخب تاریخ کے روزانہ ہدف کی پیش رفت":"آج کے اصل روزانہ ہدف کی پیش رفت")+'"></progress>'+
  '<span class="wz-progress-copy"><b id="wz-daily-progress-label" dir="ltr">0.00%</b>'+
- '<small id="wz-daily-progress-detail" dir="ltr">0 / '+fmtSigned(s.dailyGoal)+'</small></span></div>':'<div class="wz-daily-progress wz-progress-line">'+
- '<span class="wz-progress-copy"><small>ایک دن کا اصل ہدف</small><small id="wz-daily-progress-detail" dir="ltr">0 / '+fmtSigned(s.dailyGoal)+'</small><b id="wz-daily-progress-label" dir="ltr">0.00%</b></span>'+
+ '<small id="wz-daily-progress-detail" dir="ltr">0 / '+fmtSigned(s.dailyGoal)+'</small></span></div>':'<div id="wz-daily-row" class="wz-daily-progress wz-progress-line" '+(catchup?'hidden':'')+'>'+
+ '<span class="wz-progress-copy"><small>روزانہ ہدف</small><small id="wz-daily-progress-detail" dir="ltr">0 / '+fmtSigned(s.dailyGoal)+'</small><b id="wz-daily-progress-label" dir="ltr">0.00%</b></span>'+
  '<progress id="wz-daily-progress-bar" max="100" value="0" aria-label="'+(group?"منتخب تاریخ کے روزانہ ہدف کی پیش رفت":"آج کے اصل روزانہ ہدف کی پیش رفت")+'"></progress></div>')+
  (group?"":'<div id="wz-catchup-row" class="wz-catchup-progress wz-progress-line" '+(catchup?'':'hidden')+'>'+
- '<span class="wz-progress-copy"><small>بقایا سمیت نیا روزانہ ہدف</small><b id="wz-catchup-percent" dir="ltr">'+(catchup?catchup.percent.toFixed(2):'0.00')+'%</b></span>'+
- '<div class="wz-catchup-detail"><span id="wz-catchup-detail" dir="rtl"></span><strong id="wz-catchup-count" dir="ltr"></strong></div>'+
+ '<span class="wz-progress-copy"><small>روزانہ + بقایا</small><strong id="wz-catchup-detail" dir="ltr">'+(catchup?fmt(catchup.base)+" + "+fmt(catchup.extra)+" = "+fmt(catchup.target):"")+'</strong><b id="wz-catchup-percent" dir="ltr">'+(catchup?catchup.percent.toFixed(2):'0.00')+'%</b></span>'+
  '<progress id="wz-catchup-bar" max="100" value="'+(catchup?.percent??0)+'" aria-label="بقایا سمیت نئے روزانہ ہدف کی پیش رفت"></progress></div>')+'</div>'+
  '<div class="wz-daily-toolbar">'+
  '<div class="wz-reader-feedback" aria-label="ساؤنڈ، وائبریشن اور فل سکرین">'+
@@ -1581,12 +1580,14 @@ function refreshHeroReader(){
  if(catchupRow){
   const catchup=group?null:redistributedDailyTarget(w,record);
   catchupRow.hidden=!catchup;
+  const originalRow=root.querySelector("#wz-daily-row");
+  if(originalRow)originalRow.hidden=!!catchup;
   if(catchup){
    set("wz-catchup-percent",catchup.percent.toFixed(2)+"%");
-   set("wz-catchup-detail",catchup.days?
-    "بقایا "+fmt(catchup.due)+" ÷ "+fmt(catchup.days)+" دن = روزانہ +"+fmt(catchup.extra):
-    "باقی دن نہیں — آج کا بقایا "+fmt(catchup.due));
-   set("wz-catchup-count",fmt(catchup.read)+" / "+fmt(catchup.target));
+   set("wz-catchup-detail",catchup.days?fmt(catchup.base)+" + "+fmt(catchup.extra)+" = "+fmt(catchup.target):fmt(catchup.read)+" / "+fmt(catchup.target));
+   catchupRow.title=catchup.days?
+    "بقایا "+fmt(catchup.due)+" ÷ "+fmt(catchup.days)+" دن؛ آج "+fmt(catchup.read)+" / "+fmt(catchup.target):
+    "آج کا بقایا "+fmt(catchup.due);
    const catchupBar=root.querySelector("#wz-catchup-bar");if(catchupBar)catchupBar.value=catchup.percent;
   }
  }

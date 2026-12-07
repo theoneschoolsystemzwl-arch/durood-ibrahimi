@@ -910,3 +910,10 @@ assert(sharing.includes('tx.set(newItem,{...config,uid,total:0,today:0') && shar
  context.visibleWazifaPeriod=()=>({mode:"daily",startDate:"2026-11-12",endDate:""});
  assert.equal(context.redistributedDailyTarget({},{}),null);
 }
+
+// A fixed personal plan must show the catch-up bar instead of the original
+// separate daily bar; all three values share the same header as the percentage.
+assert(source.includes('(catchup?\'hidden\':\'\')'),"Hide the original daily bar when the combined target is available");
+assert(source.includes('originalRow.hidden=!!catchup'),"Preserve two visible bars as the current period changes");
+assert(source.includes('fmt(catchup.base)+" + "+fmt(catchup.extra)+" = "+fmt(catchup.target)'));
+assert(!source.includes('id="wz-catchup-count"'),"No additional catch-up detail line");

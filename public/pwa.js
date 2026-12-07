@@ -1,4 +1,4 @@
-const RELEASE="redistributed-daily-target-20261207-v43";
+const RELEASE="compact-two-target-bars-20261207-v44";
 const seenKey="durood-update-refresh-attempt";
 function attemptedRelease(){try{return sessionStorage.getItem(seenKey);}catch{return null;}}
 function markAttempt(version){try{sessionStorage.setItem(seenKey,version);}catch{}}
