@@ -1239,8 +1239,8 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 </style>
 <link rel="stylesheet" href="./emerald.css?v=3">
 <link rel="stylesheet" href="./wazaif.css?v=manual-popup-save-only-20261130-v8">
-<link rel="stylesheet" href="./wazaif-rollover.css?v=safe-live-update-20261207-v64">
-<script defer src="./pull-refresh.js?v=safe-live-update-20261207-v64"></script>
+<link rel="stylesheet" href="./wazaif-rollover.css?v=offline-recovery-20261208-v65">
+<script defer src="./pull-refresh.js?v=offline-recovery-20261208-v65"></script>
 <link rel="stylesheet" href="./prayer-calendar-fix.css?v=ledger-no-scroll-20261123-v6">
 
 <style>.tree-node .tree-member-label{display:inline-flex;align-items:center;gap:.8em}</style>
@@ -6446,11 +6446,11 @@ document.addEventListener('keydown',event => {
 
 <script type="module">
 import "./profile-contacts.js";
-import "./wazaif.js?release=safe-live-update-20261207-v64";
+import "./wazaif.js?release=offline-recovery-20261208-v65";
 import {qazaReadSpark,qazaSaveSpark} from "./qaza-firebase.js?v=qaza-audit-1";
 import "./owner-recovery.js?v=recovery-bell-20261129-v4";
 import {auth,db} from "./firebase-client.js";
-import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=audit-safety-20261129-v1";
+import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=offline-recovery-20261208-v65";
 import {loadMemberProfile,claimDeviceSession,watchDeviceSession,signOut,onAuthStateChanged,sessionId} from "./member-auth.js?release=auto-prayer-widget-20261207-v51";
 import {globalDay,globalNow,globalDayEnd,globalWeekStart,syncGlobalClock} from "./global-clock.js";
 import {localReadingDate,readingsSpark,invitationSpark,memberActiveSpark,memberDeleteSpark,classifyLegacyMemberSpark,profileNameSpark,prayerSaveSpark,prayerMonthSpark,prayerHistorySpark,groupMessagesSpark,sendGroupMessageSpark,resetMemberSessionSpark} from "./spark-data.js?release=royal-group-wazifa-rates-20261203-v12";

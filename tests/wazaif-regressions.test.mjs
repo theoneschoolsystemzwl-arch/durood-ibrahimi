@@ -963,9 +963,9 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
 }
 
 // Reader V64: the feedback controls sit immediately above Arabic, and neither
-// runtime diagnostic takes visual space. Pause/Play preserves animation phase.
+// runtime diagnostic takes visual space in the healthy state. Sync failures are visible. Pause/Play preserves animation phase.
 {
- assert(!readerMarkupSource.includes('id="wz-sync-status"')&&!readerMarkupSource.includes('id="wz-motor-status"'));
+ assert(readerMarkupSource.includes('id="wz-sync-status" class="wz-help" role="status" hidden')&&!readerMarkupSource.includes('id="wz-motor-status"'));
  assert(readerMarkupSource.indexOf('class="wz-reader-feedback"')>readerMarkupSource.indexOf('class="wz-reader-controls-row'));
  assert(readerMarkupSource.indexOf('class="wz-reader-feedback"')<readerMarkupSource.indexOf('arabicTickerMarkup('));
  const markup=source.slice(source.indexOf("function arabicTickerMarkup("),source.indexOf("let wzTickerAnimation="));

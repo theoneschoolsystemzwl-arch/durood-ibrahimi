@@ -1,7 +1,7 @@
 // Authenticated Wazaif: one owner-controlled group task and private member tasks.
 // No personal task is ever stored in another member's browser or Firestore path.
 import {auth,db} from "./firebase-client.js";
-import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=reader-notify-20261207-v64";
+import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=offline-recovery-20261208-v65";
 import {readingDay,groupReadingDay,recordPersonalWazifa,recordGroupWazifaOnly} from "./wazaif-counter.js?v=group-rates-20261203-v1";
 import {collection,doc,onSnapshot,query,limit,serverTimestamp,setDoc,updateDoc,deleteDoc,runTransaction,getDocFromServer,getDocsFromServer,where,startAfter,orderBy}
   from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
@@ -258,9 +258,12 @@ function setWzText(el,value){
 }
 function updateWzSyncStatus(){
  const save=$('[data-wazifa-action="save-taps"]');if(!save)return;
- const {error,online}=wzSync.status();
- const message=error&&error!=="offline"?"محفوظ کرنے میں خرابی: "+error:!online?"انٹرنیٹ بند ہے۔":"";
+ const {error,online,busy}=wzSync.status();
+ const id=state.mode==="group-reader"?"_group_":state.readerId;
+ const pending=wzSync.pending(id);
+ const message=error&&error!=="offline"?"سنک میں خرابی: "+error:pending&&!online?"انٹرنیٹ بند ہے؛ گنتی محفوظ ہے۔":pending&&busy?"گنتی سنک ہو رہی ہے…":"";
  if(save.title!==message)save.title=message;
+ const note=$("#wz-sync-status");if(note){note.hidden=!message;setWzText(note,message);}
 }
 function resetWzSession(){
  state.tapQueue=0;state.lastTapAt=0;state.clockMs=0;state.clockStart=null;
@@ -1559,6 +1562,7 @@ function readerMarkup(group){
  '<div id="wz-record-history">'+history+'</div>'+
   
  
+ '<p id="wz-sync-status" class="wz-help" role="status" hidden></p>'+
  '<p id="wz-session-note" class="wz-help" role="status"></p>'+
  
  '<p id="wz-hero-error" class="wz-error" '+(state.error?'':'hidden')+'>'+esc(state.error)+'</p>'+
@@ -2364,7 +2368,10 @@ async function drain(){
  try{
   try{updateWzSyncStatus();}catch{}
   await wzSync.flush(id);state.tapQueue=wzSync.pending(id);
-  if(!state.tapQueue){state.error="";resetWzSession();}else persistDraft();
+  if(!state.tapQueue&&!wzSync.status().error){
+   state.error="";resetWzSession();
+   const note=$("#wz-session-note");if(note)note.textContent="گنتی Firebase میں محفوظ ہو گئی۔";
+  }else persistDraft();
  }catch(error){setError(error);persistDraft();}
  finally{
   state.tapBusy=false;

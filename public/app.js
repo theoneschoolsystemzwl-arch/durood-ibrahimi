@@ -1,8 +1,8 @@
 import {prepareApproval,requestOwnerApproval,approveRecovery,checkRecoveryCode,redeemRecoveryCode} from "./member-recovery.js";
 import {auth,db} from "./firebase-client.js";
-import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=audit-safety-20261129-v1";
+import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=offline-recovery-20261208-v65";
 import {globalDay} from "./global-clock.js";
-import {createOfflineSession} from "./offline-session.js";
+import {createOfflineSession} from "./offline-session.js?v=offline-recovery-20261208-v65";
 import "./password-change.js";
 import {
   login, register, createInvitation, setMemberActive, updateMyProfile, loadMemberProfile,
@@ -37,7 +37,17 @@ let dashboardTimer;
 let authGeneration=0;
 let nullAuthTimer=null;
 let lastAuthenticatedUid=null;
-const offlineSession=createOfflineSession({auth,db,isVerified:uid=>!logoutBlocked()&&appState.profile?.uid===uid,blocked:logoutBlocked});
+const offlineSession=createOfflineSession({auth,db,isVerified:uid=>!logoutBlocked()&&appState.profile?.uid===uid,blocked:logoutBlocked,onReconnect:uid=>{
+ if(logoutBlocked()||auth.currentUser?.uid!==uid)return;
+ if(appState.profile?.uid===uid&&classicReadyUid===uid){
+  window.dispatchEvent(new Event("durood:offline-handoff"));
+  try{const child=$("#classic-frame")?.contentWindow;if(child)child.dispatchEvent(new child.Event("durood:offline-handoff"));}catch{}
+  void offlineSession.flushPrayers();
+ }else{
+  // Authenticated cold offline launch: re-enter normal verified startup.
+  location.reload();
+ }
+}});
 const SESSION_RECOVERY_MS=15000;
 function sessionText(ur,en,id){return window.duroodLocale?.message(window.duroodStaticLocale?.selection()||'ur',{ur,en,id})||ur;}
 function recoveryText(){return sessionText('محفوظ لاگ اِن بحال کیا جا رہا ہے…','Restoring your saved login…','Memulihkan login tersimpan…');}
@@ -413,7 +423,7 @@ function showOriginalDashboardIfReady(){
   // Give the iframe its full viewport layout before hydration, but keep it
   // visually invisible and non-interactive until it signals readiness.
   frame.hidden=false;
-  frame.src="./classic-app.html?release=safe-live-update-20261207-v64";
+  frame.src="./classic-app.html?release=offline-recovery-20261208-v65";
 }
 // A ready message can arrive while Firebase briefly reports null during its
 // initial shared-storage handoff. Remember it; reveal only on verified auth.

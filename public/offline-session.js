@@ -1,5 +1,5 @@
 // Restricted offline workspace; Firebase Auth is still required. No credentials are cached here.
-import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=audit-safety-20261129-v1";
+import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=offline-recovery-20261208-v65";
 import {globalDay} from "./global-clock.js";
 import {readingDay} from "./wazaif-counter.js";
 import {doc,setDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
@@ -9,10 +9,10 @@ const key=(uid,kind)=>"durood-offline-v1-"+uid+"-"+kind;
 function read(uid,kind,fallback){try{return JSON.parse(localStorage.getItem(key(uid,kind))||"null")??fallback;}catch{return fallback;}}
 function write(uid,kind,value){try{localStorage.setItem(key(uid,kind),JSON.stringify(value));return true;}catch{return false;}}
 function allowed(task,day){return task&&day>=task.startDate&&!(task.pausePeriods||[]).some(p=>day>=p.startDate&&(!p.endDate||day<p.endDate))&&(task.kind!=="fixed"||day<=task.endDate||(task.continuePeriods||[]).some(p=>day>=p.startDate&&(p.mode==="daily"||day<=p.endDate))||!!(task.continueStartDate&&day>=task.continueStartDate));}
-export function createOfflineSession({auth,db,isVerified,blocked}){
+export function createOfflineSession({auth,db,isVerified,blocked,onReconnect=null}){
  let active=null,host=null,busy=false,selected=null,prayerDay=null;
  const uidNow=()=>auth.currentUser?.uid;
- const sync=(prefix)=>createDurableTasbihSync({prefix,getUid:uidNow,send:async()=>{throw Error("Offline journal waits for verified dashboard");},onChange:()=>updateCount()});
+ const sync=(prefix)=>createDurableTasbihSync({prefix,localOnly:true,getUid:uidNow,send:async()=>{throw Error("Offline journal waits for verified dashboard");},onChange:()=>updateCount()});
  const group=sync("durood-classic-counts-v3"),personal=sync("durood-wazaif-sync-v3");
  const authorized=uid=>!!uid&&uid===uidNow()&&!blocked();
  const cached=uid=>read(uid,"verified",false)===true;
@@ -39,12 +39,13 @@ export function createOfflineSession({auth,db,isVerified,blocked}){
  function open(uid){if(navigator.onLine!==false||!authorized(uid)||!cached(uid))return false;if(active===uid&&host)return true;
   hide();active=uid;group.start(uid);personal.start(uid);const list=tasks(uid);selected=read(uid,"selected",null);if(!list.some(t=>t.id===selected))selected=list[0]?.id||null;prayerDay=readingDay();
   host=document.createElement("main");host.dir="rtl";host.setAttribute("aria-label","آف لائن عبادت");host.style.cssText="position:fixed;inset:0;z-index:2147483646;background:#073c31;color:white;padding:20px;overflow:auto;font:16px system-ui;text-align:center;box-sizing:border-box";
-  host.innerHTML='<h2>آف لائن عبادت</h2><p>لاگ اِن برقرار ہے۔ انٹرنیٹ آنے پر محفوظ ریکارڈ خودکار منتقل ہوگا۔</p><section><label>وظیفہ <select data-task style="max-width:100%;padding:10px"></select></label><p data-arabic style="font-size:23px;line-height:1.8;white-space:pre-wrap;max-height:160px;overflow:auto"></p><p>فون میں محفوظ، زیر التوا گنتی</p><button type="button" data-tap style="width:180px;height:180px;border-radius:50%;border:6px solid #a0d6b4;background:#126b4c;color:white;font-size:50px;touch-action:manipulation"><span data-count>0</span></button><p data-note role="status"></p></section><hr><h2>نماز کی حاضری</h2><input data-day type="date"><div data-prayers></div><p>دیگر سیٹنگز انٹرنیٹ آنے پر دستیاب ہوں گی۔</p>';
+  host.innerHTML='<h2>آف لائن عبادت</h2><p>لاگ اِن برقرار ہے۔ انٹرنیٹ آنے پر محفوظ ریکارڈ خودکار منتقل ہوگا۔</p><section><label>وظیفہ <select data-task style="max-width:100%;padding:10px"></select></label><p data-arabic style="font-size:23px;line-height:1.8;white-space:pre-wrap;max-height:160px;overflow:auto"></p><p>فون میں محفوظ، زیر التوا گنتی</p><button type="button" data-tap style="width:180px;height:180px;border-radius:50%;border:6px solid #a0d6b4;background:#126b4c;color:white;font-size:50px;touch-action:manipulation"><span data-count>0</span></button><p><button type="button" data-save style="padding:12px 24px;border:2px solid #60a5fa;border-radius:12px;background:#084c76;color:white;font-weight:bold">محفوظ کریں</button></p><p data-note role="status"></p></section><hr><h2>نماز کی حاضری</h2><input data-day type="date"><div data-prayers></div><p>دیگر سیٹنگز انٹرنیٹ آنے پر دستیاب ہوں گی۔</p>';
   document.body.append(host);const select=host.querySelector("[data-task]");for(const t of list){const opt=document.createElement("option");opt.value=t.id;opt.textContent=t.title||t.name||"وظیفہ";select.append(opt);}select.value=selected||"";select.disabled=!selected;
-  const tap=host.querySelector("[data-tap]"),note=host.querySelector("[data-note]");tap.disabled=!selected;if(!selected)note.textContent="وظائف کا محفوظ فہرست ریکارڈ موجود نہیں۔";
+  const tap=host.querySelector("[data-tap]"),note=host.querySelector("[data-note]"),save=host.querySelector("[data-save]");tap.disabled=!selected;if(!selected)note.textContent="وظائف کا محفوظ فہرست ریکارڈ موجود نہیں۔";
   const showArabic=()=>{host.querySelector("[data-arabic]").textContent=list.find(t=>t.id===selected)?.arabic||"";};showArabic();
   select.onchange=()=>{selected=select.value;selectTask(uid,selected);showArabic();updateCount();};
   tap.onclick=()=>{if(!authorized(uid)||navigator.onLine!==false||!selected)return;const t=tasks(uid).find(t=>t.id===selected);if(!t){note.textContent="اس تاریخ کو وظیفہ دستیاب نہیں۔";return;}const day=selected.startsWith("_")?globalDay():readingDay();if(!currentSync().enqueue({taskId:selected,day,count:1,source:"tasbih"})){note.textContent="فون میں محفوظ نہیں ہوا۔";return;}note.textContent="فون میں محفوظ";updateCount();};
+  save.onclick=()=>{if(!authorized(uid)||!selected)return;note.textContent=currentSync().saveLocal()?"گنتی محفوظ ہے؛ انٹرنیٹ آنے پر خودکار سنک ہوگا۔":"گنتی محفوظ کرنے میں خرابی؛ دوبارہ کوشش کریں۔";updateCount();};
   const date=host.querySelector("[data-day]");date.value=prayerDay;date.max=readingDay();
   function renderPrayers(){const area=host.querySelector("[data-prayers]");area.replaceChildren();const local=read(uid,"prayers",{})[prayerDay]||{},ops=pending(uid);for(const [prayer,label] of Object.entries(names)){const row=document.createElement("label");row.style.cssText="display:flex;justify-content:space-between;align-items:center;padding:8px";row.textContent=label;const input=document.createElement("select");input.style.padding="7px";for(const [value,text] of Object.entries(modes)){const opt=document.createElement("option");opt.value=value;opt.textContent=text;input.append(opt);}input.value=ops[prayerDay+"|"+prayer]?.status||local[prayer]||"clear";input.onchange=()=>{if(!queue(uid,prayerDay,{[prayer]:input.value})){note.textContent="نماز فون میں محفوظ نہیں ہوئی۔";renderPrayers();}else note.textContent="نماز فون میں محفوظ ہے۔";};row.append(input);area.append(row);}}
   date.onchange=()=>{if(date.value&&date.value<=readingDay()){prayerDay=date.value;renderPrayers();}};renderPrayers();updateCount();return true;
@@ -53,7 +54,17 @@ export function createOfflineSession({auth,db,isVerified,blocked}){
  window.duroodCacheGroup=(uid,g)=>{if(authorized(uid))write(uid,"group",g?{title:g.title,active:g.active,countAsDurood:g.countAsDurood,arabic:typeof g.arabic==="string"&&g.arabic.length<=150000&&!g.arabic.startsWith("data:")?g.arabic:""}:null);};
  window.duroodSelectOfflineTask=selectTask;window.duroodQueuePrayer=queue;window.duroodCachePrayers=cachePrayers;
  window.addEventListener("offline",()=>{if(uidNow())open(uidNow());});
- window.addEventListener("online",()=>{if(active){hide();location.reload();}else void flushPrayers();},true);
+ window.addEventListener("online",()=>{
+  if(active){
+   const uid=active;
+   // Seal both journals before any online writer can replay them.
+   if(!group.saveLocal()||!personal.saveLocal())return;
+   hide();
+   // Keep the loaded reader alive. Only cold offline launches need to load
+   // the dashboard; do not force a reload while a transaction is in flight.
+   if(onReconnect)onReconnect(uid);else location.reload();
+  }else void flushPrayers();
+ },true);
  setInterval(()=>{if(navigator.onLine!==false&&Object.keys(pending(uidNow())).length)void flushPrayers();},20000);
  return {open,hide,remember,flushPrayers};
 }

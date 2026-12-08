@@ -16,7 +16,7 @@ function storage(){
   removeItem(k){values.delete(k);}
  };
 }
-function client(store,send,locks=null,autoSaveMs=0){
+function client(store,send,locks=null,autoSaveMs=0,localOnly=false){
  const navigator={onLine:true,...(locks?{locks}:{})};
  const timers=[],events={};
  const context=vm.createContext({
@@ -26,7 +26,7 @@ function client(store,send,locks=null,autoSaveMs=0){
   window:{addEventListener(name,fn){events[name]=fn;}},document:{hidden:false,addEventListener(name,fn){events[name]=fn;}}
  });
  vm.runInContext(source+"\nthis.createSync=createDurableTasbihSync;",context);
- const sync=context.createSync({prefix,getUid:()=>uid,send,autoSaveMs});
+ const sync=context.createSync({prefix,getUid:()=>uid,send,autoSaveMs,localOnly});
  sync.start(uid);
  return {sync,navigator,timers,events};
 }
@@ -101,6 +101,28 @@ const tap={taskId:"WAZIFA00123",day,source:"tasbih",count:1,durationMs:0,interva
  assert.equal(sent.slice(2).reduce((n,op)=>n+op.durationMs,0),7515000);
  assert.equal(batched.sync.pending(),0);
  batched.events.pagehide?.();
+ // APK offline screen: 2,505 taps written locally, Save seals the batch without
+ // transmitting, cold refresh restores them, then online handoff submits once.
+ const apkStore=storage(),apkCalls=[];
+ const offlineWriter=client(apkStore,async()=>{throw Error("Offline screen must never transmit");},locks,0,true);
+ offlineWriter.navigator.onLine=false;
+ for(let i=0;i<2505;i++)assert(offlineWriter.sync.enqueue(tap));
+ assert.equal(offlineWriter.sync.pending(tap.taskId),2505);
+ assert(offlineWriter.sync.saveLocal());
+ assert.equal(offlineWriter.sync.pending(tap.taskId),2505,"Offline Save cannot clear the dial");
+ offlineWriter.events.pagehide?.();offlineWriter.sync.stop();
+ const offlineRefresh=client(apkStore,async()=>{throw Error("Offline screen must never transmit");},locks,0,true);
+ assert.equal(offlineRefresh.sync.pending(tap.taskId),2505);
+ await offlineRefresh.events.online();await offlineRefresh.sync.flush();
+ assert.equal(offlineRefresh.sync.pending(tap.taskId),2505,"Only verified dashboard can send");
+ assert(offlineRefresh.sync.saveLocal());offlineRefresh.sync.stop();
+ const apkDashboard=client(apkStore,async op=>apkCalls.push(op),locks);
+ await apkDashboard.sync.resumeOnReconnect();
+ assert.deepEqual(apkCalls.map(op=>op.count),[1000,1000,505]);
+ assert.equal(apkCalls.reduce((sum,op)=>sum+op.count,0),2505);
+ assert.equal(apkDashboard.sync.pending(),0);
+ await apkDashboard.sync.resumeOnReconnect();
+ assert.equal(apkCalls.length,3,"Reconnect must not count acknowledged batches twice");
  // Same browser, two live tabs: each immutable entry survives the other's save.
  const shared=storage();
  const tabA=client(shared,send),tabB=client(shared,send);

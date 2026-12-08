@@ -2,7 +2,7 @@
 // Every accepted tap is written to its own immutable localStorage record BEFORE the UI increments.
 // Distinct records avoid lost updates when two tabs share the same browser storage.
 // Firebase transactions use that record's stable id as a sync receipt to prevent double counting.
-export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},autoSaveMs=0,autoSaveTaskId=null,notifyStatus=true}){
+export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},autoSaveMs=0,autoSaveTaskId=null,notifyStatus=true,localOnly=false}){
  let ownerUid=null,busy=false,timer=null,timerDue=0,lastError="",retryAfter=0,quotaFailures=0,reconnectRequested=false,recovery=false;
  // A page owns its mutable draft under a browser-wide Web Lock. A different
  // page may recover it only after that lock is released. Without Web Locks,
@@ -107,6 +107,11 @@ export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},auto
   return days;
  }
  function status(){return {pending:pending(),error:lastError,online:navigator.onLine!==false,busy};}
+ // A local-only offline screen is a journal writer, never a competing sender.
+ // Explicitly seal before returning to the authenticated dashboard.
+ function saveLocal(){
+  try{sealOwnDraft();return true;}catch(error){lastError="فون کی محفوظ گنتی بند کرنے میں خرابی ہے۔";notify();return false;}
+ }
  function start(uid){
   if(!uid||ownerUid===uid)return;
   try{sealOwnDraft();}catch{}
@@ -182,27 +187,29 @@ export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},auto
  // submit pending records using the same immutable receipt IDs.
  function schedule(delay=0){
   notify();
-  if(!ownerUid||getUid()!==ownerUid||navigator.onLine===false||busy||!recovery||!pending())return;
+  if(localOnly||!ownerUid||getUid()!==ownerUid||navigator.onLine===false||busy||!recovery||!pending())return;
   const now=Date.now(),due=Math.max(now+Math.max(0,delay),retryAfter);
   if(timer!==null&&timerDue<=due)return;
   clearTimeout(timer);timerDue=due;
   timer=setTimeout(()=>{
    timer=null;timerDue=0;
-   if(!ownerUid||getUid()!==ownerUid||navigator.onLine===false||busy||!recovery||!pending())return;
+   if(localOnly||!ownerUid||getUid()!==ownerUid||navigator.onLine===false||busy||!recovery||!pending())return;
    if(Date.now()<retryAfter){schedule(retryAfter-Date.now());return;}
    void flush();
   },Math.max(0,due-now));
  }
  async function resumeOnReconnect(){
+  if(localOnly){notify();return;}
   if(!ownerUid||getUid()!==ownerUid||navigator.onLine===false){notify();return;}
   recovery=pending()>0;
   if(busy){reconnectRequested=true;return;}
   if(recovery)await flush();else notify();
  }
  async function flush(taskId=null){
+  if(localOnly){saveLocal();return;}
   if(busy)return;
   if(!ownerUid||getUid()!==ownerUid){lastError="auth-required";notify();return;}
-  if(navigator.onLine===false){lastError="offline";notify();return;}
+  if(navigator.onLine===false){recovery=true;lastError="offline";notify();return;}
   if(Date.now()<retryAfter){recovery=true;lastError="resource-exhausted: "+Math.ceil((retryAfter-Date.now())/1000)+"s";schedule(retryAfter-Date.now());return;}
   clearTimeout(timer);timer=null;timerDue=0;
   try{sealOwnDraft();}catch(error){recovery=true;lastError=String(error?.message||error);notify();schedule(20000);return;}
@@ -245,6 +252,7 @@ export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},auto
  function stop(){try{sealOwnDraft();}catch{}clearIdle();clearTimeout(timer);timer=null;timerDue=0;ownerUid=null;reconnectRequested=false;recovery=false;lastError="";retryAfter=0;quotaFailures=0;notify();}
  window.addEventListener("pagehide",()=>{try{sealOwnDraft();}catch{}finally{draftLease=false;releaseLease?.();}requestAutoSave();});
  window.addEventListener("pageshow",()=>{acquireLease();schedule(0);});
+ window.addEventListener("durood:offline-handoff",()=>void resumeOnReconnect());
  document.addEventListener("visibilitychange",()=>{if(document.hidden){try{sealOwnDraft();}catch{}requestAutoSave();}});
  window.addEventListener("offline",()=>{clearTimeout(timer);timer=null;timerDue=0;if(ownerUid&&pending()>0){recovery=true;lastError="offline";}notify();});
  window.addEventListener("online",()=>resumeOnReconnect());
@@ -253,6 +261,7 @@ export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},auto
   if(event.key===legacyKey(ownerUid))migrateLegacy(ownerUid);
   notify();if(navigator.onLine!==false)schedule(10000);
  });
+ window.addEventListener("focus",()=>{if(recovery)void resumeOnReconnect();});
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)schedule(0);});
- return {start,stop,enqueue,pending,byDay,status,schedule,flush};
+ return {start,stop,enqueue,pending,byDay,status,schedule,flush,saveLocal,resumeOnReconnect};
 }
