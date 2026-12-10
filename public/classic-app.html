@@ -1239,8 +1239,8 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 </style>
 <link rel="stylesheet" href="./emerald.css?v=3">
 <link rel="stylesheet" href="./wazaif.css?v=manual-popup-save-only-20261130-v8">
-<link rel="stylesheet" href="./wazaif-rollover.css?v=offline-recovery-20261208-v65">
-<script defer src="./pull-refresh.js?v=offline-recovery-20261208-v65"></script>
+<link rel="stylesheet" href="./wazaif-rollover.css?v=group-daily-ledger-20261210-v66">
+<script defer src="./pull-refresh.js?v=group-daily-ledger-20261210-v66"></script>
 <link rel="stylesheet" href="./prayer-calendar-fix.css?v=ledger-no-scroll-20261123-v6">
 
 <style>.tree-node .tree-member-label{display:inline-flex;align-items:center;gap:.8em}</style>
@@ -1289,7 +1289,7 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 .reader-history .durood-ledger-heading{display:flex;gap:7px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:6px;font-size:.82rem;font-weight:800}
 .reader-history .durood-ledger-status{color:#ffad99}
 .reader-history .is-complete .durood-ledger-status{color:#79ffc1}
-.reader-history .durood-ledger-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;direction:rtl}
+.reader-history .durood-ledger-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;direction:rtl}
 .reader-history .durood-ledger-cell{min-width:0;display:grid;gap:2px;justify-items:center;text-align:center;border:1px solid #24745d;border-radius:8px;padding:5px 2px;background:#002c24}
 .reader-history .durood-ledger-cell small{font:700 clamp(.55rem,2.1vw,.72rem)/1.7 var(--ur,serif);color:#daeee5;overflow-wrap:anywhere}
 .reader-history .durood-ledger-cell strong{font-size:clamp(.76rem,3.1vw,1.08rem);line-height:1.4;overflow-wrap:anywhere}
@@ -1298,7 +1298,7 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 .reader-history .durood-ledger-cell.is-remaining strong{color:#ffad9b}
 .reader-history .durood-ledger-times{display:flex;flex-wrap:wrap;gap:3px 12px;margin-top:6px;font-size:.67rem;color:#c0dfd2;line-height:1.5}
 .reader-history .durood-ledger-more{list-style:none;text-align:center;padding:8px}
-@media(max-width:390px){.reader-history .durood-ledger-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
 
 
 /* Header controls belong to the account/name corner; no detached top row. */
@@ -1350,8 +1350,8 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 .reader .reader-group-strip small{display:block;color:var(--read-mute);font-size:clamp(.58rem,2.05vw,.78rem);line-height:1.35}
 .reader .reader-group-strip strong{display:block;font-size:clamp(.95rem,4.2vw,1.35rem);line-height:1.25;overflow-wrap:anywhere}
 .reader .reader-daily-strip .reader-metric{text-align:center}
-.reader .group-counter-grid>.reader-daily-strip{grid-template-columns:minmax(0,1.35fr) repeat(3,minmax(0,1fr));gap:3px;align-items:stretch}
-.reader .reader-daily-strip button[data-group-daily-goal]{min-width:0;min-height:38px;padding:4px 3px;font-size:clamp(.58rem,2.1vw,.8rem);line-height:1.55;white-space:normal;overflow-wrap:anywhere;align-self:stretch}
+.reader .group-counter-grid>.reader-daily-strip{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;align-items:stretch}
+.reader .reader-daily-strip button[data-group-daily-goal]{grid-column:1/-1;min-width:0;min-height:38px;padding:4px 3px;font-size:clamp(.58rem,2.1vw,.8rem);line-height:1.55;white-space:normal;overflow-wrap:anywhere;align-self:stretch}
 .reader .reader-daily-strip .reader-metric{padding:4px 2px}
 .reader .group-counter-grid>.reader-group-strip{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:4px 0;background:transparent;border:0}
 .reader .group-counter-grid>.reader-group-strip>div{border:1px solid var(--read-line);border-radius:7px;background:var(--read-panel);padding:4px 2px;display:grid;align-content:center;gap:3px}
@@ -3709,7 +3709,7 @@ function historyRows(person,today) {
     '"><small>'+name+'</small><strong>'+displayNumber(number)+'</strong></div>';
   const rows=records.slice(-readerHistoryLimit).reverse().map(r=>{
     const {day,entry,goal,tasbih,manual,count,previousDue,previousCredit,remaining}=r;
-    const completed=remaining===0,netGoal=Math.max(0,goal+previousDue-previousCredit);
+    const completed=remaining===0;
     const status=completed?tr('✓ Completed','✓ ہدف مکمل'):
       tr('● Outstanding ','● بقایا ')+displayNumber(remaining);
     const measured=durationLabel(Number(entry.ms)||0);
@@ -3718,13 +3718,13 @@ function historyRows(person,today) {
       '"><div class="durood-ledger-heading"><time datetime="'+day+'">'+
       esc(joinDate.format(parseDay(day)))+'</time><span class="durood-ledger-status">'+status+
       '</span></div><div class="durood-ledger-grid">'+
-      cell(tr('Goal','ہدف'),netGoal)+
-      cell(tr('Previous due','پچھلا بقایا'),previousDue)+
-      cell(tr('Tasbih','تسبیح'),tasbih,'is-tasbih')+
-      cell(tr('Manual','دستی'),manual,'is-manual')+
-      cell(tr('Total','کل'),count)+
+      cell(tr('Daily goal','روزانہ ہدف'),goal)+
+      cell(tr('Previous due','پچھلا بقایا ہدف'),previousDue)+
+      cell(tr('Read today','آج پڑھا گیا'),count,'is-tasbih')+
       cell(tr('Remaining','باقی'),remaining,completed?'is-complete':'is-remaining')+
-      '</div><div class="durood-ledger-times"><span>'+tr('Tasbih time','تسبیح کا وقت')+
+      '</div><div class="durood-ledger-times"><span>'+tr('Tasbih','تسبیح')+' '+displayNumber(tasbih)+'</span><span>'+tr('Manual','دستی')+' '+displayNumber(manual)+'</span>'+
+      (previousCredit?'<span>'+tr('Previous credit','پہلے کی اضافی تلاوت')+' '+displayNumber(previousCredit)+'</span>':'')+
+      '<span>'+tr('Tasbih time','تسبیح کا وقت')+
       ' <bdi dir="ltr">'+measured+'</bdi></span><span>'+
       tr('Estimated manual time','دستی تخمینی وقت')+' <bdi dir="ltr">'+estimate+'</bdi>'+
       (entry.unestimated?tr(' · unavailable',' · وقت نامعلوم'):'')+'</span></div></li>';
@@ -3756,6 +3756,13 @@ const duroodIbrahimi = '<p>اللَّهُمَّ صَلِّ عَلَىٰ مُحَ
 function wazaifLanding(){
   return '<section id="wazaif-root" class="wazifa-host"><p>وظائف کی فہرست لوڈ ہو رہی ہے…</p></section>';
 }
+// Four daily figures: the original daily goal must never be replaced by its net value.
+function groupDailyBalance(goal,priorGoal,priorRead,todayRead){
+  if([goal,priorGoal,priorRead,todayRead].some(n=>!Number.isSafeInteger(n)||n<0))return {previousDue:null,remaining:null};
+  const previousDue=Math.max(0,priorGoal-priorRead);
+  const previousCredit=Math.max(0,priorRead-priorGoal);
+  return {previousDue,remaining:Math.max(0,goal+previousDue-previousCredit-todayRead)};
+}
 // Group reader summary uses saved records, not unsaved taps or mixed-gender aggregates.
 window.duroodGroupCounterSummary=(asDurood=true)=>{
  const person=currentUser();
@@ -3771,6 +3778,11 @@ window.duroodGroupCounterSummary=(asDurood=true)=>{
  const joinedDay=joined?globalDateKey(joined):null;
  const membershipDays=joinedDay&&targetDateValid(joinedDay)&&joinedDay<=today?Math.round((Date.parse(today+"T00:00:00Z")-Date.parse(joinedDay+"T00:00:00Z"))/targetDayMs):null;
  const annualGoal=memberSessionPlan({joined:joinedDay,daily:memberReaderGoalRows},today,targetProjectionPeriod(dashboardGroupSettings,today)).annual;
+ const scope=person.uid+"|"+String(window.duroodCurrentSide||"");
+ const confirmedToday=asDurood?(readerServerScope===scope&&Number.isSafeInteger(readerServerTotals[today])?readerServerTotals[today]+(Number(readerServerManual[today])||0):null):ownToday;
+ const priorGoal=joinedDay&&Array.isArray(memberReaderGoalRows)?accruedMemberTarget({joined:joinedDay,daily:memberReaderGoalRows},joinedDay,targetAddDays(today,-1)):null;
+ const priorRead=total!==null&&confirmedToday!==null&&total>=confirmedToday?total-confirmedToday:null;
+ const dailyBalance=groupDailyBalance(goal,priorGoal,priorRead,ownToday);
  const identity=groupIdentity(person);
  const leader=identity?.membership?users.find(p=>p.uid===person.inviterUid&&p.gender===person.gender):identity?.owned?person:null;
  const joinedCode=leader&&identity?serial(leader.id)+" "+(identity.membership?identity.membership.replace(/[0-9]+$/,""):identity.owned)+"1":"—";
@@ -3785,7 +3797,7 @@ window.duroodGroupCounterSummary=(asDurood=true)=>{
    return counts.every(n=>Number.isSafeInteger(n)&&n>=0)?formatNumber(counts.reduce((a,b)=>a+b,0)):"—";
  })();
  return {joined:joined?joinDate.format(joined):null,readDays,membershipDays,annual,total,annualGoal,goal,today:ownToday,joinedCode,ownedCode,
- remaining:goal!==null&&ownToday!==null?Math.max(0,goal-ownToday):null,
+ previousDue:asDurood?dailyBalance.previousDue:null,remaining:asDurood?dailyBalance.remaining:goal!==null&&ownToday!==null?Math.max(0,goal-ownToday):null,
  groupTotal:person.isOwner?valid(dashboardGroupStats?.total):null,
   joinedGroup:joinedGroupName(person.id),ownedGroup:ownedGroupName(person.id),joinedGroupTotal,
   ownedGroupTotal:hasGroup(person.id)?groupWirdText(person):"—"};
@@ -3804,16 +3816,19 @@ function groupCounterBoxes(){
  info(tr("Joined group total","شامل گروپ کا ورد"),"read-joined-group-total")+
  info(tr("My group","اپنا گروپ"),"read-owned-group")+
  info(tr("Own group total","اپنے گروپ کا ورد"),"read-global")+'</div>'+
- '<div class="reader-daily-strip"><button type="button" class="button secondary" data-group-daily-goal>'+tr("Save goal for the first time","پہلی دفعہ ہدف محفوظ کریں")+'</button>'+box(tr("Daily goal","روزانہ ہدف"),"read-target")+box(tr("Today read","آج پڑھا"),"read-today")+box(tr("Remaining","باقی"),"read-remaining")+'</div></div>';
+ '<div class="reader-daily-strip"><button type="button" class="button secondary" data-group-daily-goal>'+tr("Save goal for the first time","پہلی دفعہ ہدف محفوظ کریں")+'</button>'+box(tr("Daily goal","روزانہ ہدف"),"read-target")+box(tr("Previous due","پچھلا بقایا ہدف"),"read-previous-due")+box(tr("Read today","آج پڑھا گیا"),"read-today")+box(tr("Remaining","باقی"),"read-remaining")+'</div></div>';
 }
 function refreshGroupCounterBoxes(){
- if(!document.getElementById("read-joined"))return;
+ if(!document.getElementById("read-joined"))return {};
  const s=window.duroodGroupCounterSummary();
  const fmt=n=>Number.isSafeInteger(n)&&n>=0?formatNumber(n):"—";
- for(const [id,value] of [["read-joined",s.joined||"—"],["read-days",fmt(s.membershipDays)],["read-global",s.ownedGroupTotal||"—"],["read-joined-group",s.joinedCode||"—"],["read-joined-group-total",s.joinedGroupTotal||"—"],["read-owned-group",s.ownedCode||"—"],["read-all",fmt(s.total)],["read-annual-goal",fmt(s.annualGoal)],["read-community-total",dashboardTotalText()],["read-target",fmt(s.goal)],["read-today",fmt(s.today)],["read-remaining",fmt(s.remaining)]]){
+ for(const [id,value] of [["read-joined",s.joined||"—"],["read-days",fmt(s.membershipDays)],["read-global",s.ownedGroupTotal||"—"],["read-joined-group",s.joinedCode||"—"],["read-joined-group-total",s.joinedGroupTotal||"—"],["read-owned-group",s.ownedCode||"—"],["read-all",fmt(s.total)],["read-annual-goal",fmt(s.annualGoal)],["read-community-total",dashboardTotalText()],["read-target",fmt(s.goal)],["read-previous-due",fmt(s.previousDue)],["read-today",fmt(s.today)],["read-remaining",fmt(s.remaining)]]){
   const node=document.getElementById(id);if(node)node.textContent=value;
  }
+ const goalButton=document.querySelector('.reader-daily-strip [data-group-daily-goal]');
+ if(goalButton)goalButton.textContent=s.goal==null?tr("Save goal for the first time","پہلی دفعہ ہدف محفوظ کریں"):tr("Edit daily goal","روزانہ ہدف تبدیل کریں");
  const node=document.getElementById("read-remaining");if(node)node.style.color=s.remaining==null?"":s.remaining===0?"#6effa0":"#ff777f";
+ return s;
 }
 function tasbih() {
   const group=window.duroodWazaif?.groupData?.();
@@ -3891,7 +3906,7 @@ function updateReader() {
   // Count every completed recitation as on the Wazaif reader.
   const rate = live.count>0 && live.ms>0 ? live.ms/live.count : priorPace(person.id);
   const verifiedTotal=verifiedOwnDuroodTotal();
-  refreshGroupCounterBoxes();
+  const summary=refreshGroupCounterBoxes();
   const taps=Object.values(readerPendingTotals).reduce((n,v)=>n+(Number(v)||0),0);
   set('session-count',formatNumber(taps));set('group-unsaved',formatNumber(taps));
   const saveButton=document.querySelector('[data-action="save-durood"]');
@@ -3902,12 +3917,13 @@ function updateReader() {
   set('pace-sec',rate ? tasbihPaceWholeFormat.format(rate / 1000) : '—');
   set('pace-minute',rate ? tasbihPaceWholeFormat.format(60000 / rate) : '—');
   set('pace-hour',rate ? formatNumber(Math.round(3600000 / rate)) : '—');
-  const percent = goal>0?Math.min(100,Math.round(count * 1000 / goal)/10):0;
-  const remaining = Math.max(0,goal - count);
+  const remaining=summary.remaining??Math.max(0,goal-count);
+  const effectiveGoal=summary.remaining==null?goal:(remaining>0?count+remaining:Math.min(goal,count));
+  const percent=remaining===0&&goal>0?100:effectiveGoal>0?Math.min(100,Math.round(count*1000/effectiveGoal)/10):0;
   set('read-goal-note', !goal ? (hasMemberDailyGoal()?tr("Daily goal: 0","روزانہ ہدف: 0"):tr("Set your daily goal","اپنا روزانہ ہدف مقرر کریں")) : remaining ? formatNumber(remaining) + tr(" left today · ", ' آج باقی · ') + percent + '%' : tr("Daily goal reached · ", 'روزانہ ہدف پورا · ') + percent + '%');
   const progress = document.getElementById('read-progress');
-  progress.max = goal||1;
-  progress.value = Math.min(goal,count);
+  progress.max = 100;
+  progress.value = percent;
   // The dial updates instantly. Rebuild the long dated history once after a
   // short burst of taps instead of rerendering every row for every recitation.
   clearTimeout(readerHistoryTimer);
@@ -6446,11 +6462,11 @@ document.addEventListener('keydown',event => {
 
 <script type="module">
 import "./profile-contacts.js";
-import "./wazaif.js?release=offline-recovery-20261208-v65";
+import "./wazaif.js?release=group-daily-ledger-20261210-v66";
 import {qazaReadSpark,qazaSaveSpark} from "./qaza-firebase.js?v=qaza-audit-1";
 import "./owner-recovery.js?v=recovery-bell-20261129-v4";
 import {auth,db} from "./firebase-client.js";
-import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=offline-recovery-20261208-v65";
+import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=group-daily-ledger-20261210-v66";
 import {loadMemberProfile,claimDeviceSession,watchDeviceSession,signOut,onAuthStateChanged,sessionId} from "./member-auth.js?release=auto-prayer-widget-20261207-v51";
 import {globalDay,globalNow,globalDayEnd,globalWeekStart,syncGlobalClock} from "./global-clock.js";
 import {localReadingDate,readingsSpark,invitationSpark,memberActiveSpark,memberDeleteSpark,classifyLegacyMemberSpark,profileNameSpark,prayerSaveSpark,prayerMonthSpark,prayerHistorySpark,groupMessagesSpark,sendGroupMessageSpark,resetMemberSessionSpark} from "./spark-data.js?release=royal-group-wazifa-rates-20261203-v12";

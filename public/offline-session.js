@@ -1,5 +1,5 @@
 // Restricted offline workspace; Firebase Auth is still required. No credentials are cached here.
-import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=offline-recovery-20261208-v65";
+import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=group-daily-ledger-20261210-v66";
 import {globalDay} from "./global-clock.js";
 import {readingDay} from "./wazaif-counter.js";
 import {doc,setDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";

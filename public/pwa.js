@@ -1,4 +1,4 @@
-const RELEASE="offline-recovery-20261208-v65";
+const RELEASE="group-daily-ledger-20261210-v66";
 const seenKey="durood-update-refresh-v2";
 const IDLE_MS=12000, RETRY_MS=60000, NOTICE_MS=10000;
 let checking=false,updateButton=null,offeredVersion=null,hideTimer=null,lastNotice=0,lastActivity=Date.now();
