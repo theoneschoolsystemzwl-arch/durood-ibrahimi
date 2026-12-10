@@ -299,11 +299,13 @@ function nav(app,section){
    if(paidDay)assert.equal(ownerData.qaza.done?.[paidPrayer]?.[paidDay],true,
      "Paid Qaza did not persist on device");
    nav(app,"settings");
-   const themeInput=app.document.querySelector('input[name="ui-theme"][value="blue"]');
+   const themeInput=app.document.querySelector('input[name="ui-theme"][value="prism-ocean"]');
    assert(themeInput,"Profile theme radio button missing");
+   assert.equal(app.document.querySelectorAll('input[name="ui-theme"]').length,12);
+   assert.equal(app.document.querySelectorAll('.theme-option .toss-theme-swatches i').length,144);
    themeInput.checked=true;
    themeInput.dispatchEvent(new app.window.Event("change",{bubbles:true}));
-   assert.equal(app.document.documentElement.dataset.theme,"blue",
+   assert.equal(app.document.documentElement.dataset.theme,"prism-ocean",
      "Changing profile theme did not apply");
 
 
@@ -329,7 +331,7 @@ function nav(app,section){
      assert.equal(restored.document.querySelector("#qaza-target").value,"15");
      if(paidDay)assert.equal(JSON.parse(restored.window.localStorage.getItem(ownerPrivateKey))
        .qaza.done?.[paidPrayer]?.[paidDay],true,"Paid Qaza was lost after reload");
-     assert.equal(restored.document.documentElement.dataset.theme,"blue",
+     assert.equal(restored.document.documentElement.dataset.theme,"prism-ocean",
        "Owner theme was lost after reload");
      assert.equal(restored.errors.length,0,restored.errors.map(String).join("\n"));
    }finally{await new Promise(resolve=>setTimeout(resolve,0));restored.dom.window.close();}

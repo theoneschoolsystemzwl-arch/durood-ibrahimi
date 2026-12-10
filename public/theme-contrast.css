@@ -99,6 +99,90 @@
  --ui-nav:#06463a;
  color-scheme:dark;
 }
+:root[data-theme="prism-ocean"]{
+ --ui-page:#100d2d;--ui-surface:#142044;--ui-raised:#1e2a64;--ui-field:#2c4494;
+ --ui-ink:#f7f9fc;--ui-muted:#f7f9fc;--ui-line:#4d81f4;--ui-primary:#abedfa;--ui-on-primary:#100d2d;
+ --ui-accent:#abedfa;--ui-selected:#abedfa;--ui-on-selected:#100d2d;
+ --ui-good:#80f5a9;--ui-bad:#ff9ca8;--ui-manual:#ffe08a;--ui-hero:#1e2a64;--ui-nav:#223f72;
+ --toss-glow:#a03bf2;--toss-detail:#1ab4f0;--toss-angle:145deg;color-scheme:dark;
+}
+:root[data-theme="royal-mosaic"]{
+ --ui-page:#1b0b26;--ui-surface:#25184f;--ui-raised:#3c1e65;--ui-field:#602e9b;
+ --ui-ink:#fbf9fd;--ui-muted:#fbf9fd;--ui-line:#976cf6;--ui-primary:#f7d9fd;--ui-on-primary:#1b0b26;
+ --ui-accent:#f7d9fd;--ui-selected:#f7d9fd;--ui-on-selected:#1b0b26;
+ --ui-good:#80f5a9;--ui-bad:#ff9ca8;--ui-manual:#ffe08a;--ui-hero:#3c1e65;--ui-nav:#3c2e99;
+ --toss-glow:#0f6cee;--toss-detail:#f77ece;--toss-angle:115deg;color-scheme:dark;
+}
+:root[data-theme="garden-studio"]{
+ --ui-page:#0a1222;--ui-surface:#11223a;--ui-raised:#143143;--ui-field:#234b76;
+ --ui-ink:#f6fbfb;--ui-muted:#f6fbfb;--ui-line:#0c90bd;--ui-primary:#7af7e0;--ui-on-primary:#0a1222;
+ --ui-accent:#7af7e0;--ui-selected:#7af7e0;--ui-on-selected:#0a1222;
+ --ui-good:#80f5a9;--ui-bad:#ff9ca8;--ui-manual:#ffe08a;--ui-hero:#143143;--ui-nav:#1a4558;
+ --toss-glow:#7357f4;--toss-detail:#0db8d2;--toss-angle:165deg;color-scheme:dark;
+}
+:root[data-theme="sunset-gallery"]{
+ --ui-page:#210a1a;--ui-surface:#351341;--ui-raised:#52193d;--ui-field:#81265b;
+ --ui-ink:#fdf9fb;--ui-muted:#fdf9fb;--ui-line:#f23b90;--ui-primary:#fdd9e8;--ui-on-primary:#210a1a;
+ --ui-accent:#fdd9e8;--ui-selected:#fdd9e8;--ui-on-selected:#210a1a;
+ --ui-good:#80f5a9;--ui-bad:#ff9ca8;--ui-manual:#ffe08a;--ui-hero:#52193d;--ui-nav:#6d2163;
+ --toss-glow:#5c5ff5;--toss-detail:#c990f8;--toss-angle:120deg;color-scheme:dark;
+}
+:root[data-theme="nordic-canvas"]{
+ --ui-page:#0e0e2e;--ui-surface:#1e1954;--ui-raised:#1e2965;--ui-field:#5d461c;
+ --ui-ink:#fbf9f5;--ui-muted:#fbf9f5;--ui-line:#ce6d0d;--ui-primary:#f9e0a4;--ui-on-primary:#0e0e2e;
+ --ui-accent:#f9e0a4;--ui-selected:#f9e0a4;--ui-on-selected:#0e0e2e;
+ --ui-good:#80f5a9;--ui-bad:#ff9ca8;--ui-manual:#ffe08a;--ui-hero:#1e2965;--ui-nav:#2c3594;
+ --toss-glow:#9147f3;--toss-detail:#f38e4b;--toss-angle:90deg;color-scheme:dark;
+}
+:root[data-theme="candy-boutique"]{
+ --ui-page:#100d2d;--ui-surface:#27174e;--ui-raised:#21266d;--ui-field:#3537b3;
+ --ui-ink:#faf9fd;--ui-muted:#faf9fd;--ui-line:#677df5;--ui-primary:#d4e3fc;--ui-on-primary:#100d2d;
+ --ui-accent:#d4e3fc;--ui-selected:#d4e3fc;--ui-on-selected:#100d2d;
+ --ui-good:#80f5a9;--ui-bad:#ff9ca8;--ui-manual:#ffe08a;--ui-hero:#21266d;--ui-nav:#482b92;
+ --toss-glow:#d00db3;--toss-detail:#0cbe8f;--toss-angle:150deg;color-scheme:dark;
+}
+:root[data-theme="desert-atlas"]{
+ --ui-page:#091411;--ui-surface:#10261d;--ui-raised:#16342e;--ui-field:#235241;
+ --ui-ink:#f3fbf8;--ui-muted:#f3fbf8;--ui-line:#0a9a4d;--ui-primary:#7ff7d7;--ui-on-primary:#091411;
+ --ui-accent:#7ff7d7;--ui-selected:#7ff7d7;--ui-on-selected:#091411;
+ --ui-good:#80f5a9;--ui-bad:#ff9ca8;--ui-manual:#ffe08a;--ui-hero:#16342e;--ui-nav:#1f4742;
+ --toss-glow:#a4640a;--toss-detail:#0cbcad;--toss-angle:105deg;color-scheme:dark;
+}
+:root[data-theme="alpine-paper"]{
+ --ui-page:#091410;--ui-surface:#10261f;--ui-raised:#16342e;--ui-field:#235240;
+ --ui-ink:#f3fbf9;--ui-muted:#f3fbf9;--ui-line:#0a9962;--ui-primary:#8bf8b5;--ui-on-primary:#091410;
+ --ui-accent:#8bf8b5;--ui-selected:#8bf8b5;--ui-on-selected:#091410;
+ --ui-good:#80f5a9;--ui-bad:#ff9ca8;--ui-manual:#ffe08a;--ui-hero:#16342e;--ui-nav:#1e4745;
+ --toss-glow:#d03e0d;--toss-detail:#0cbabf;--toss-angle:135deg;color-scheme:dark;
+}
+:root[data-theme="midnight-jewel"]{
+ --ui-page:#0a1417;--ui-surface:#122429;--ui-raised:#173235;--ui-field:#245154;
+ --ui-ink:#f6fafc;--ui-muted:#f6fafc;--ui-line:#0a94a4;--ui-primary:#6ff6f6;--ui-on-primary:#0a1417;
+ --ui-accent:#6ff6f6;--ui-selected:#6ff6f6;--ui-on-selected:#0a1417;
+ --ui-good:#80f5a9;--ui-bad:#ff9ca8;--ui-manual:#ffe08a;--ui-hero:#173235;--ui-nav:#224650;
+ --toss-glow:#d10db1;--toss-detail:#76a9f6;--toss-angle:125deg;color-scheme:dark;
+}
+:root[data-theme="noir-aurora"]{
+ --ui-page:#1d0d18;--ui-surface:#351735;--ui-raised:#4a2040;--ui-field:#71316f;
+ --ui-ink:#fdf8fc;--ui-muted:#fdf8fc;--ui-line:#e12af1;--ui-primary:#fcd8f6;--ui-on-primary:#1d0d18;
+ --ui-accent:#fcd8f6;--ui-selected:#fcd8f6;--ui-on-selected:#1d0d18;
+ --ui-good:#80f5a9;--ui-bad:#ff9ca8;--ui-manual:#ffe08a;--ui-hero:#4a2040;--ui-nav:#672c4f;
+ --toss-glow:#bb550c;--toss-detail:#0cbe92;--toss-angle:155deg;color-scheme:dark;
+}
+:root[data-theme="velvet-lounge"]{
+ --ui-page:#0b121b;--ui-surface:#12242a;--ui-raised:#1b3140;--ui-field:#2d4c68;
+ --ui-ink:#f6fafc;--ui-muted:#f6fafc;--ui-line:#3386f2;--ui-primary:#bae9fb;--ui-on-primary:#0b121b;
+ --ui-accent:#bae9fb;--ui-selected:#bae9fb;--ui-on-selected:#0b121b;
+ --ui-good:#80f5a9;--ui-bad:#ff9ca8;--ui-manual:#ffe08a;--ui-hero:#1b3140;--ui-nav:#21464d;
+ --toss-glow:#bd530c;--toss-detail:#0cbe92;--toss-angle:105deg;color-scheme:dark;
+}
+:root[data-theme="cosmic-onyx"]{
+ --ui-page:#101408;--ui-surface:#192510;--ui-raised:#263316;--ui-field:#434f22;
+ --ui-ink:#f8faf3;--ui-muted:#f8faf3;--ui-line:#4e980a;--ui-primary:#bbf459;--ui-on-primary:#101408;
+ --ui-accent:#bbf459;--ui-selected:#bbf459;--ui-on-selected:#101408;
+ --ui-good:#80f5a9;--ui-bad:#ff9ca8;--ui-manual:#ffe08a;--ui-hero:#263316;--ui-nav:#2d471f;
+ --toss-glow:#de260e;--toss-detail:#d2a00d;--toss-angle:170deg;color-scheme:dark;
+}
 :root[data-theme]{
  --paper:var(--ui-page)!important;--surface:var(--ui-surface)!important;--raised:var(--ui-raised)!important;
  --ink:var(--ui-ink)!important;--deep:var(--ui-ink)!important;--muted:var(--ui-muted)!important;
@@ -356,3 +440,22 @@
 :root[data-theme] body:not(.wz-immersive-reader) .shell .main {
   padding-bottom:calc(var(--durood-dock-height) + 14px);
 }
+
+/* TOSS Master palette cards: six luminous and six crystal designs. */
+:root[data-theme] body .theme-grid .theme-option{display:grid;grid-template-columns:14px minmax(0,1fr);align-items:center;gap:5px;padding:7px;min-width:0}
+:root[data-theme] body .theme-grid .theme-option .theme-preview{grid-column:1/-1;display:grid;grid-template-columns:25% 1fr;grid-template-rows:12px 1fr;gap:4px;height:54px;padding:5px;border:1px solid var(--preview-edge);border-radius:7px;background:linear-gradient(var(--preview-angle),var(--preview-surface),var(--preview-glow));box-shadow:inset 0 0 10px var(--preview-surface)}
+.theme-preview i{display:block;border-radius:3px;background:var(--preview-surface);border:1px solid var(--preview-edge)}
+.theme-preview i:first-child{grid-column:1/-1;background:var(--preview-accent)}
+.theme-preview i:last-child{background:linear-gradient(125deg,var(--preview-edge),var(--preview-surface))}
+:root[data-theme] body .theme-grid .theme-option .toss-theme-swatches{grid-column:1/-1}
+.toss-theme-swatches{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:1px;min-width:0;width:100%;height:12px;direction:ltr}
+.toss-theme-swatches i{display:block;min-width:0;border-radius:2px}
+:root[data-theme] body #portal-theme{flex-wrap:wrap}
+:root[data-theme] body #portal-theme-swatches{flex:0 0 100%;max-width:220px}
+
+/* Apply the same coordinated crystal/luminous surfaces across the app without changing layout or status colors. */
+:root[data-theme] body :is(.panel,.auth-card,.brand-head,.profile-card,.wz-card,.group-card,.member-card,.community-card,.rank-card,.qaza-card,.namaz-card):not(.theme-option){
+ background-image:linear-gradient(var(--toss-angle,145deg),var(--ui-surface),var(--ui-raised))!important;
+ box-shadow:inset 0 1px 0 var(--ui-line),0 3px 10px #0004!important;
+}
+:root[data-theme] body .theme-grid .theme-option:has(input:checked){outline:2px solid var(--ui-line);outline-offset:1px}

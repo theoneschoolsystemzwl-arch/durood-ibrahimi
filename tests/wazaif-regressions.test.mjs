@@ -722,7 +722,7 @@ console.log("Wazifa regression checks passed (numbering, fixed continuation, dat
  assert.equal(normalize(null).duration,30);assert.equal(normalize({duration:10,repeat:0,enabled:false,message:"Welcome",showName:false}).repeat,0);
  assert.equal(normalize({duration:999,message:""}).duration,30);assert.equal(normalize({enabled:false}).enabled,false);
  assert(classic.includes("person.isOwner?welcomeSettingsMarkup()"));assert(classic.includes('currentProfile.role!=="owner"'));
- const themes=fs.readFileSync("public/app-theme.js","utf8");assert(themes.includes('white:')&&themes.includes('blue:')&&themes.includes('pink:')&&themes.includes('red:')&&themes.includes('emerald:'));
+ const themes=fs.readFileSync("public/app-theme.js","utf8");const presets=JSON.parse(themes.match(/const presets=(\[.*\]);/)[1]);assert.equal(presets.length,12);assert.equal(new Set(presets.map(t=>t.id)).size,12);for(const t of presets)assert.equal(t.colors.length,12);
 }
 
 // Every decorative theme supplies readable paired foreground and background colors.
@@ -730,7 +730,7 @@ console.log("Wazifa regression checks passed (numbering, fixed continuation, dat
  const css=fs.readFileSync("public/theme-contrast.css","utf8");
  const luminance=hex=>{const rgb=hex.match(/[0-9a-f]{2}/gi).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]};
  const contrast=(a,b)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
- for(const theme of ["white","blue","pink","red","emerald"]){
+ for(const theme of ["prism-ocean","royal-mosaic","garden-studio","sunset-gallery","nordic-canvas","candy-boutique","desert-atlas","alpine-paper","midnight-jewel","noir-aurora","velvet-lounge","cosmic-onyx"]){
   const block=css.match(new RegExp(':root\\[data-theme="'+theme+'"\\]\\{([^}]+)\\}'))[1];
   const t=Object.fromEntries([...block.matchAll(/--ui-([a-z-]+):\s*(#[0-9a-f]{6})/gi)].map(m=>[m[1],m[2]]));
   for(const [a,b] of [["ink","page"],["ink","surface"],["ink","field"],["ink","raised"],["muted","field"],["on-primary","primary"],["on-selected","selected"],["good","surface"],["bad","surface"],["manual","surface"]])assert(contrast(t[a],t[b])>=4.5,theme+" "+a+"/"+b+" contrast "+contrast(t[a],t[b]));

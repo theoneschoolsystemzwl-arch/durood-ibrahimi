@@ -1623,8 +1623,8 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 recovery-notices[hidden]{display:none!important}
 #wz-dashboard-pending .wz-pending-empty{margin:6px 0;text-align:center;font-size:.83rem;color:#cde8d9}
 </style>
-<script src="./app-theme.js?v=theme-contrast-20261127-v2"></script>
-<link rel="stylesheet" href="./theme-contrast.css?v=reader-button-colors-20261129-v2">
+<script src="./app-theme.js?v=toss-12-themes-20261211"></script>
+<link rel="stylesheet" href="./theme-contrast.css?v=toss-12-themes-20261211">
 <style id="prayer-attendance-status-palette">
 /* Fixed semantic colors across all themes; unmarked and upcoming cells remain unchanged. */
 :root[data-theme] body .namaz-card :is(button.namaz-jamat){background:#a7e6b5!important;border-color:#6ab981!important;color:#15452b!important;--namaz-text:#15452b}
@@ -2373,17 +2373,11 @@ function genderField(value) {
   return '<label class="field">' + tr('Gender','جنس') + '<input readonly value="' + esc(label) + '"></label>';
 }
 
-let appThemes = {
-   'white': {name:tr("White – Pearl","سفید"),primary:'#ffffff',accent:'#a27b28'},
-   'blue': {name:tr("Blue – Royal","نیلا"),primary:'#102e57',accent:'#f5d486'},
-   'pink': {name:tr("Pink – Rose","گلابی"),primary:'#ffe0eb',accent:'#ad346a'},
-   'red': {name:tr("Red – Ruby","سرخ"),primary:'#591521',accent:'#ffd18a'},
-   'emerald': {name:tr("Green – Emerald","سبز"),primary:'#005043',accent:'#f7d571'}
- };
+let appThemes = window.duroodTheme.memberOptions();
 
 function selectedTheme(id) {
   const key = memberThemes[id]||window.duroodTheme?.stored();
-  return window.duroodTheme?.normalize(key)||(Object.hasOwn(appThemes,key)?key:'emerald');
+  return window.duroodTheme?.normalize(key)||(Object.hasOwn(appThemes,key)?key:'desert-atlas');
 }
 
 function applyMemberTheme(id) {
@@ -2392,11 +2386,12 @@ function applyMemberTheme(id) {
 }
 
 function themePicker(person) {
-  return tr("<section class=\"panel section\"><fieldset class=\"theme-picker\"><legend>App theme</legend><div class=\"theme-grid\">", '<section class="panel section"><fieldset class="theme-picker"><legend>ایپ کی تھیم</legend><div class="theme-grid">') +
-    Object.entries(appThemes).map(([key,theme])=>'<label class="theme-option"><input type="radio" name="ui-theme" value="'+key+'"'+
-      (selectedTheme(person.id)===key?' checked':'')+'><span aria-hidden="true" class="theme-swatch" style="--swatch-primary:'+theme.primary+
-      ';--swatch-accent:'+theme.accent+'"></span><span>'+theme.name+'</span></label>').join('') +
-    '</div></fieldset>' + feedback('theme-feedback') + '</section>';
+  return '<section class="panel section"><fieldset class="theme-picker"><legend>'+tr("App theme","ایپ کی تھیم")+'</legend>'+
+    '<div class="theme-grid">'+Object.entries(appThemes).map(([key,theme])=>'<label class="theme-option">'+
+      '<span aria-hidden="true" class="theme-preview" style="--preview-surface:'+theme.primary+';--preview-accent:'+theme.accent+';--preview-edge:'+theme.edge+';--preview-glow:'+theme.glow+';--preview-angle:'+theme.angle+'deg"><i></i><i></i><i></i></span>'+
+      '<input type="radio" name="ui-theme" value="'+key+'"'+(selectedTheme(person.id)===key?' checked':'')+'><span>'+esc(theme.name)+'</span>'+
+      '<span class="toss-theme-swatches" aria-hidden="true">'+theme.colors.map(c=>'<i style="background-color:'+c+'"></i>').join('')+'</span></label>').join('')+
+    '</div></fieldset>'+feedback('theme-feedback')+'</section>';
 }
 
 function saveMemberTheme(theme) {
@@ -3433,7 +3428,7 @@ function restoreMemberPrivateSettings(uid,id) {
   try { saved=JSON.parse(localStorage.getItem(memberPrivateStorageKey(uid))||'null'); } catch {}
   const legacy=loadOfflineState();
   const theme=saved?.theme ?? legacy?.themes?.[id];
-  if(typeof theme==='string')memberThemes[id]=window.duroodTheme?.normalize(theme)||'emerald';
+  if(typeof theme==='string')memberThemes[id]=window.duroodTheme?.normalize(theme)||'desert-atlas';
   const prefs=saved?.prayerPrefs ?? legacy?.prayerSettings?.[id];
   if(prefs && typeof prefs==='object' && !Array.isArray(prefs) &&
       Number.isFinite(Number(prefs.lat)) && Number.isFinite(Number(prefs.lon)) &&
@@ -5474,13 +5469,7 @@ function refreshLocale() {
     ['annual',tr("Yearly", 'سالانہ')], ['all',tr("All time", 'ہمہ وقت')]
   ];
   genderLabels = {Male:tr("Male", 'مرد'),Female:tr("Female", 'عورت'),Other:tr("Other", 'دیگر'),'Prefer not to say':tr("Prefer not to say", 'ظاہر نہیں کرنا')};
-  appThemes = {
-   'white': {name:tr("White – Pearl","سفید"),primary:'#ffffff',accent:'#a27b28'},
-   'blue': {name:tr("Blue – Royal","نیلا"),primary:'#102e57',accent:'#f5d486'},
-   'pink': {name:tr("Pink – Rose","گلابی"),primary:'#ffe0eb',accent:'#ad346a'},
-   'red': {name:tr("Red – Ruby","سرخ"),primary:'#591521',accent:'#ffd18a'},
-   'emerald': {name:tr("Green – Emerald","سبز"),primary:'#005043',accent:'#f7d571'}
- };
+  appThemes = window.duroodTheme.memberOptions();
   prayers = [
     ['fajr',tr("Fajr", 'فجر')], ['dhuhr',tr("Dhuhr", 'ظہر')], ['asr',tr("Asr", 'عصر')], ['maghrib',tr("Maghrib", 'مغرب')], ['isha',tr("Isha", 'عشاء')]
   ];
