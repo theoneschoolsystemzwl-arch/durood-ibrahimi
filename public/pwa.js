@@ -1,4 +1,4 @@
-const RELEASE="group-goal-heading-20261210-v67";
+const RELEASE="toss-12-themes-20261211-v68";
 const seenKey="durood-update-refresh-v2";
 const IDLE_MS=12000, RETRY_MS=60000, NOTICE_MS=10000;
 let checking=false,updateButton=null,offeredVersion=null,hideTimer=null,lastNotice=0,lastActivity=Date.now();
