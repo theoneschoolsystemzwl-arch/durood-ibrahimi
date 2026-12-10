@@ -1,7 +1,7 @@
 // Authenticated Wazaif: one owner-controlled group task and private member tasks.
 // No personal task is ever stored in another member's browser or Firestore path.
 import {auth,db} from "./firebase-client.js";
-import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=group-daily-ledger-20261210-v66";
+import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=group-goal-heading-20261210-v67";
 import {readingDay,groupReadingDay,recordPersonalWazifa,recordGroupWazifaOnly} from "./wazaif-counter.js?v=group-rates-20261203-v1";
 import {collection,doc,onSnapshot,query,limit,serverTimestamp,setDoc,updateDoc,deleteDoc,runTransaction,getDocFromServer,getDocsFromServer,where,startAfter,orderBy}
   from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";

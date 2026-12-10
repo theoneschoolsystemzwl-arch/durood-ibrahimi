@@ -1239,8 +1239,8 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 </style>
 <link rel="stylesheet" href="./emerald.css?v=3">
 <link rel="stylesheet" href="./wazaif.css?v=manual-popup-save-only-20261130-v8">
-<link rel="stylesheet" href="./wazaif-rollover.css?v=group-daily-ledger-20261210-v66">
-<script defer src="./pull-refresh.js?v=group-daily-ledger-20261210-v66"></script>
+<link rel="stylesheet" href="./wazaif-rollover.css?v=group-goal-heading-20261210-v67">
+<script defer src="./pull-refresh.js?v=group-goal-heading-20261210-v67"></script>
 <link rel="stylesheet" href="./prayer-calendar-fix.css?v=ledger-no-scroll-20261123-v6">
 
 <style>.tree-node .tree-member-label{display:inline-flex;align-items:center;gap:.8em}</style>
@@ -1351,7 +1351,9 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 .reader .reader-group-strip strong{display:block;font-size:clamp(.95rem,4.2vw,1.35rem);line-height:1.25;overflow-wrap:anywhere}
 .reader .reader-daily-strip .reader-metric{text-align:center}
 .reader .group-counter-grid>.reader-daily-strip{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;align-items:stretch}
-.reader .reader-daily-strip button[data-group-daily-goal]{grid-column:1/-1;min-width:0;min-height:38px;padding:4px 3px;font-size:clamp(.58rem,2.1vw,.8rem);line-height:1.55;white-space:normal;overflow-wrap:anywhere;align-self:stretch}
+.reader .group-reader-title-row{display:flex;align-items:center;gap:6px;min-width:0}
+.reader .group-reader-title-row h2{min-width:0;line-height:1.6}
+.reader .group-reader-title-row button[data-group-daily-goal]{flex:0 0 auto;min-height:34px;padding:3px 7px;font-size:clamp(.58rem,2.1vw,.8rem);line-height:1.55;white-space:normal;max-width:130px}
 .reader .reader-daily-strip .reader-metric{padding:4px 2px}
 .reader .group-counter-grid>.reader-group-strip{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:4px 0;background:transparent;border:0}
 .reader .group-counter-grid>.reader-group-strip>div{border:1px solid var(--read-line);border-radius:7px;background:var(--read-panel);padding:4px 2px;display:grid;align-content:center;gap:3px}
@@ -3816,7 +3818,7 @@ function groupCounterBoxes(){
  info(tr("Joined group total","شامل گروپ کا ورد"),"read-joined-group-total")+
  info(tr("My group","اپنا گروپ"),"read-owned-group")+
  info(tr("Own group total","اپنے گروپ کا ورد"),"read-global")+'</div>'+
- '<div class="reader-daily-strip"><button type="button" class="button secondary" data-group-daily-goal>'+tr("Save goal for the first time","پہلی دفعہ ہدف محفوظ کریں")+'</button>'+box(tr("Daily goal","روزانہ ہدف"),"read-target")+box(tr("Previous due","پچھلا بقایا ہدف"),"read-previous-due")+box(tr("Read today","آج پڑھا گیا"),"read-today")+box(tr("Remaining","باقی"),"read-remaining")+'</div></div>';
+ '<div class="reader-daily-strip">'+box(tr("Daily goal","روزانہ ہدف"),"read-target")+box(tr("Previous due","پچھلا بقایا ہدف"),"read-previous-due")+box(tr("Read today","آج پڑھا گیا"),"read-today")+box(tr("Remaining","باقی"),"read-remaining")+'</div></div>';
 }
 function refreshGroupCounterBoxes(){
  if(!document.getElementById("read-joined"))return {};
@@ -3825,7 +3827,7 @@ function refreshGroupCounterBoxes(){
  for(const [id,value] of [["read-joined",s.joined||"—"],["read-days",fmt(s.membershipDays)],["read-global",s.ownedGroupTotal||"—"],["read-joined-group",s.joinedCode||"—"],["read-joined-group-total",s.joinedGroupTotal||"—"],["read-owned-group",s.ownedCode||"—"],["read-all",fmt(s.total)],["read-annual-goal",fmt(s.annualGoal)],["read-community-total",dashboardTotalText()],["read-target",fmt(s.goal)],["read-previous-due",fmt(s.previousDue)],["read-today",fmt(s.today)],["read-remaining",fmt(s.remaining)]]){
   const node=document.getElementById(id);if(node)node.textContent=value;
  }
- const goalButton=document.querySelector('.reader-daily-strip [data-group-daily-goal]');
+ const goalButton=document.querySelector('.group-reader-title-row [data-group-daily-goal]');
  if(goalButton)goalButton.textContent=s.goal==null?tr("Save goal for the first time","پہلی دفعہ ہدف محفوظ کریں"):tr("Edit daily goal","روزانہ ہدف تبدیل کریں");
  const node=document.getElementById("read-remaining");if(node)node.style.color=s.remaining==null?"":s.remaining===0?"#6effa0":"#ff777f";
  return s;
@@ -3843,7 +3845,7 @@ function tasbih() {
     '<p><b>'+tr('How to recite:','پڑھنے کا طریقہ:')+'</b> '+esc(description)+'</p>'+
     '<p><b>'+tr('Purpose:','مقصد:')+'</b> '+esc(purpose)+'</p></section>' +
     tr("<section class=\"reader\" aria-label=\"Tasbih counter\"><div class=\"reader-inner\">", '<section class="reader" aria-label="تسبیح کا شمار"><div class="reader-inner">') +
-    '<div class="panel-head"><h2 data-reader-group-title>'+esc(headingTitle)+'</h2><div class="reader-actions">' +
+    '<div class="panel-head"><div class="group-reader-title-row"><h2 data-reader-group-title>'+esc(headingTitle)+'</h2><button type="button" class="button secondary" data-group-daily-goal>'+tr("Save goal for the first time","پہلی دفعہ ہدف محفوظ کریں")+'</button></div><div class="reader-actions">' +
     '<button class="button" data-action="reader-sound" aria-pressed="' + soundEnabled + tr("\">Sound ", '">آواز ') + (soundEnabled ? tr("On", 'چالو') : tr("Off", 'بند')) +
     '</button><button class="button" data-action="reader-vibrate" aria-pressed="' + Boolean(prayerPrefs(currentUserId).readerVibrate) +
     tr("\">Vibrate ", '">وائبریشن ') + (prayerPrefs(currentUserId).readerVibrate ? tr("On", 'چالو') : tr("Off", 'بند')) +
@@ -6462,11 +6464,11 @@ document.addEventListener('keydown',event => {
 
 <script type="module">
 import "./profile-contacts.js";
-import "./wazaif.js?release=group-daily-ledger-20261210-v66";
+import "./wazaif.js?release=group-goal-heading-20261210-v67";
 import {qazaReadSpark,qazaSaveSpark} from "./qaza-firebase.js?v=qaza-audit-1";
 import "./owner-recovery.js?v=recovery-bell-20261129-v4";
 import {auth,db} from "./firebase-client.js";
-import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=group-daily-ledger-20261210-v66";
+import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=group-goal-heading-20261210-v67";
 import {loadMemberProfile,claimDeviceSession,watchDeviceSession,signOut,onAuthStateChanged,sessionId} from "./member-auth.js?release=auto-prayer-widget-20261207-v51";
 import {globalDay,globalNow,globalDayEnd,globalWeekStart,syncGlobalClock} from "./global-clock.js";
 import {localReadingDate,readingsSpark,invitationSpark,memberActiveSpark,memberDeleteSpark,classifyLegacyMemberSpark,profileNameSpark,prayerSaveSpark,prayerMonthSpark,prayerHistorySpark,groupMessagesSpark,sendGroupMessageSpark,resetMemberSessionSpark} from "./spark-data.js?release=royal-group-wazifa-rates-20261203-v12";

@@ -1,8 +1,8 @@
 import {prepareApproval,requestOwnerApproval,approveRecovery,checkRecoveryCode,redeemRecoveryCode} from "./member-recovery.js";
 import {auth,db} from "./firebase-client.js";
-import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=group-daily-ledger-20261210-v66";
+import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=group-goal-heading-20261210-v67";
 import {globalDay} from "./global-clock.js";
-import {createOfflineSession} from "./offline-session.js?v=group-daily-ledger-20261210-v66";
+import {createOfflineSession} from "./offline-session.js?v=group-goal-heading-20261210-v67";
 import "./password-change.js";
 import {
   login, register, createInvitation, setMemberActive, updateMyProfile, loadMemberProfile,
@@ -423,7 +423,7 @@ function showOriginalDashboardIfReady(){
   // Give the iframe its full viewport layout before hydration, but keep it
   // visually invisible and non-interactive until it signals readiness.
   frame.hidden=false;
-  frame.src="./classic-app.html?release=group-daily-ledger-20261210-v66";
+  frame.src="./classic-app.html?release=group-goal-heading-20261210-v67";
 }
 // A ready message can arrive while Firebase briefly reports null during its
 // initial shared-storage handoff. Remember it; reveal only on verified auth.

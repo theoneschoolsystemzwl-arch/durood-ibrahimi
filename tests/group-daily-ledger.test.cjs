@@ -16,3 +16,9 @@ test('daily history keeps actual target even with previous credits and shows sav
  for(const [label,n] of [['روزانہ ہدف',100],['پچھلا بقایا ہدف',0],['آج پڑھا گیا',226],['باقی',0]])assert(latest.includes('<small>'+label+'</small><strong>'+n+'</strong>'),label);
  assert(latest.includes('ہدف مکمل'));assert(latest.includes('دستی 26'));
 });
+test('the red goal editor is adjacent to the group title and the four figures remain alone',()=>{
+ const header=cut('function tasbih()', 'function updateClock()');
+ assert.match(header,/group-reader-title-row"><h2 data-reader-group-title>.*?<\/h2><button[^>]+data-group-daily-goal/);
+ assert(!cut('function groupCounterBoxes()', 'function refreshGroupCounterBoxes()').includes('data-group-daily-goal'));
+ assert(src.includes("document.querySelector('.group-reader-title-row [data-group-daily-goal]')"));
+});
