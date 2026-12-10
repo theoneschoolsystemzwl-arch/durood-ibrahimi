@@ -1,4 +1,4 @@
-const RELEASE="toss-master-theme-system-20261211-v69";
+const RELEASE="theme-rollback-20261211-v70";
 const seenKey="durood-update-refresh-v2";
 const IDLE_MS=12000, RETRY_MS=60000, NOTICE_MS=10000;
 let checking=false,updateButton=null,offeredVersion=null,hideTimer=null,lastNotice=0,lastActivity=Date.now();

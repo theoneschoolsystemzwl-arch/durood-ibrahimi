@@ -736,7 +736,7 @@ console.log("Wazifa regression checks passed (numbering, fixed continuation, dat
   for(const [a,b] of [["ink","page"],["ink","surface"],["ink","field"],["ink","raised"],["muted","field"],["on-primary","primary"],["on-selected","selected"],["good","surface"],["bad","surface"],["manual","surface"]])assert(contrast(t[a],t[b])>=4.5,theme+" "+a+"/"+b+" contrast "+contrast(t[a],t[b]));
  }
  assert(css.includes("-webkit-text-fill-color:var(--ui-ink)!important"));
- assert(css.includes("input[readonly]")&&css.includes("::placeholder")&&css.includes("adv-theme-demo"));
+ assert(css.includes("input[readonly]")&&css.includes("::placeholder")&&css.includes("theme-option"));
 }
 
 // The audit footer keeps both genders separate and totals only confirmed member rows.
