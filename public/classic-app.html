@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" dir="ltr" data-theme="emerald">
+<html lang="en" dir="ltr" data-theme="prism-ocean">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -763,11 +763,6 @@ dialog .form-actions { justify-content: flex-end; }
 .qaza-column p,.qaza-next-empty { font-size:.72rem; color:hsl(calc(var(--theme-hue) - 4.38) calc(18.18% * var(--theme-saturation)) 34.51%); text-align:center; margin-top:6px; }
 .qaza-column .qaza-paid-start { border-top:1px dashed #92b7c9; padding-top:5px; margin-top:2px; }
 @media(min-width:650px) { .qaza-next-grid,.qaza-columns { gap:7px; } .qaza-column ol { gap:6px; } }
-:root[data-theme="navy-silver"] { --theme-hue:220; --theme-accent:215; --theme-accent-saturation:.24; --theme-saturation:.84; }
-:root[data-theme="maroon-gold"] { --theme-hue:346; --theme-accent:41; --theme-accent-saturation:1; --theme-saturation:.86; }
-:root[data-theme="plum-lavender"] { --theme-hue:269; --theme-accent:273; --theme-accent-saturation:.64; --theme-saturation:.78; }
-:root[data-theme="teal-copper"] { --theme-hue:184; --theme-accent:25; --theme-accent-saturation:.9; --theme-saturation:.91; }
-:root[data-theme="charcoal-amber"] { --theme-hue:224; --theme-accent:36; --theme-accent-saturation:.95; --theme-saturation:.24; }
 
 body { font-family:var(--ur); line-height:1.8; }
 h1,h2,.brand-title,.profile-copy strong { letter-spacing:normal; line-height:1.65; }
@@ -799,23 +794,6 @@ input[name=username], input[name=phone], input[name=invite], input[name=recovery
 .pill bdi { white-space:nowrap; }
 .ledger-card th,.ledger-card td { font-size:clamp(.72rem,3.1vw,.92rem); }
 .reader-actions button { line-height:1.6; }
-.theme-grid { min-width:0; }
-
-.theme-picker { border:0; padding:2px 0 0; margin:0; min-width:0; }
-.theme-picker legend { margin-bottom:4px; font-weight:800; color:var(--deep); }
-.theme-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
-.theme-option {
-  display:flex; align-items:center; gap:5px; padding:5px 6px; min-height:43px; border:1px solid var(--line);
-  border-radius:9px; background:#fff; cursor:pointer; font-size:clamp(.74rem,3.15vw,.88rem); line-height:1.5;
-}
-.theme-option:has(input:checked) { background:var(--mint); border-color:var(--emerald); font-weight:750; }
-.theme-option:focus-within { outline:2px solid var(--gold); outline-offset:1px; }
-.theme-option input { margin:0; padding:0; min-height:0; width:14px; height:14px; flex:none; accent-color:var(--green); }
-.theme-option .theme-swatch {
-  width:23px; height:16px; border:1px solid #0002; border-radius:4px; flex:none;
-  background:linear-gradient(115deg,var(--swatch-primary) 65%,var(--swatch-accent) 65%);
-}
-@media(min-width:620px) { .theme-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 :root {
   --ur:"Noto Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;
   --gold-light:hsl(var(--theme-accent) calc(85% * var(--theme-accent-saturation)) 76%);
@@ -1623,8 +1601,8 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 recovery-notices[hidden]{display:none!important}
 #wz-dashboard-pending .wz-pending-empty{margin:6px 0;text-align:center;font-size:.83rem;color:#cde8d9}
 </style>
-<script src="./app-theme.js?v=toss-12-themes-20261211"></script>
-<link rel="stylesheet" href="./theme-contrast.css?v=toss-12-themes-20261211">
+<script src="./app-theme.js?v=toss-master-theme-system-20261211-v69"></script>
+<link rel="stylesheet" href="./theme-contrast.css?v=toss-master-theme-system-20261211-v69">
 <style id="prayer-attendance-status-palette">
 /* Fixed semantic colors across all themes; unmarked and upcoming cells remain unchanged. */
 :root[data-theme] body .namaz-card :is(button.namaz-jamat){background:#a7e6b5!important;border-color:#6ab981!important;color:#15452b!important;--namaz-text:#15452b}
@@ -1660,14 +1638,6 @@ recovery-notices[hidden]{display:none!important}
   border-color:var(--prayer-settings-border)!important;
 }
 /* Preserve the existing light settings cards in the green theme. */
-:root[data-theme=emerald] body .prayer-timing .prayer-details {
-  --prayer-settings-bg:#f7fbf8;
-  --prayer-settings-ink:#143c31;
-  --prayer-settings-muted:#34594b;
-  --prayer-settings-good:#12683c;
-  --prayer-settings-bad:#9e263b;
-  --prayer-settings-border:#9ebfb1;
-}
 :root[data-theme] body .prayer-timing .prayer-details :is(summary,label,.field,legend,h1,h2,h3,h4,strong) {
   color:var(--prayer-settings-ink)!important;
   -webkit-text-fill-color:var(--prayer-settings-ink)!important;
@@ -2373,25 +2343,22 @@ function genderField(value) {
   return '<label class="field">' + tr('Gender','جنس') + '<input readonly value="' + esc(label) + '"></label>';
 }
 
-let appThemes = window.duroodTheme.memberOptions();
+let appThemes = window.duroodTheme.memberOptions(), memberThemeDraft=null;
 
 function selectedTheme(id) {
   const key = memberThemes[id]||window.duroodTheme?.stored();
-  return window.duroodTheme?.normalize(key)||(Object.hasOwn(appThemes,key)?key:'desert-atlas');
+  return window.duroodTheme?.normalize(key)||(Object.hasOwn(appThemes,key)?key:'prism-ocean');
 }
 
 function applyMemberTheme(id) {
-  const theme=selectedTheme(id);
+  if(section!=='settings'||memberThemeDraft?.id!==id)memberThemeDraft=null;
+  const theme=memberThemeDraft?.theme||selectedTheme(id);
   if(window.duroodTheme)window.duroodTheme.apply(theme,false);else document.documentElement.dataset.theme=theme;
 }
 
 function themePicker(person) {
-  return '<section class="panel section"><fieldset class="theme-picker"><legend>'+tr("App theme","ایپ کی تھیم")+'</legend>'+
-    '<div class="theme-grid">'+Object.entries(appThemes).map(([key,theme])=>'<label class="theme-option">'+
-      '<span aria-hidden="true" class="theme-preview" style="--preview-surface:'+theme.primary+';--preview-accent:'+theme.accent+';--preview-edge:'+theme.edge+';--preview-glow:'+theme.glow+';--preview-angle:'+theme.angle+'deg"><i></i><i></i><i></i></span>'+
-      '<input type="radio" name="ui-theme" value="'+key+'"'+(selectedTheme(person.id)===key?' checked':'')+'><span>'+esc(theme.name)+'</span>'+
-      '<span class="toss-theme-swatches" aria-hidden="true">'+theme.colors.map(c=>'<i style="background-color:'+c+'"></i>').join('')+'</span></label>').join('')+
-    '</div></fieldset>'+feedback('theme-feedback')+'</section>';
+  const saved=selectedTheme(person.id),selected=memberThemeDraft?.id===person.id?memberThemeDraft.theme:saved;
+  return '<div class="panel section">'+window.duroodTheme.themePanel(saved,selected)+feedback('theme-feedback')+'</div>';
 }
 
 function saveMemberTheme(theme) {
@@ -2400,6 +2367,7 @@ function saveMemberTheme(theme) {
   window.duroodTheme?.apply(theme,true);
   applyMemberTheme(currentUserId);
   const saved = saveOfflineState();
+  render({keepScroll:true});
   setFeedback('theme-feedback',saved?tr("Theme saved for this member.", 'اس رکن کی تھیم محفوظ ہو گئی۔'):tr("Theme changed for this session. Your browser could not save it.", 'رنگ اس نشست کے لیے بدل گئے۔ مستقل سیو دستیاب نہیں۔'),saved);
 }
 
@@ -3428,7 +3396,7 @@ function restoreMemberPrivateSettings(uid,id) {
   try { saved=JSON.parse(localStorage.getItem(memberPrivateStorageKey(uid))||'null'); } catch {}
   const legacy=loadOfflineState();
   const theme=saved?.theme ?? legacy?.themes?.[id];
-  if(typeof theme==='string')memberThemes[id]=window.duroodTheme?.normalize(theme)||'desert-atlas';
+  if(typeof theme==='string')memberThemes[id]=window.duroodTheme?.normalize(theme)||'prism-ocean';
   const prefs=saved?.prayerPrefs ?? legacy?.prayerSettings?.[id];
   if(prefs && typeof prefs==='object' && !Array.isArray(prefs) &&
       Number.isFinite(Number(prefs.lat)) && Number.isFinite(Number(prefs.lon)) &&
@@ -5830,6 +5798,15 @@ app.addEventListener('click',event=>{
   }
 },true);
 app.addEventListener('click', event => {
+  const themeButton=event.target.closest('[data-theme-scope="member"] button');
+  if(themeButton&&currentUser()&&section==='settings'){
+    if(themeButton.disabled)return;
+    if(themeButton.hasAttribute("data-theme-choice")&&Object.hasOwn(appThemes,themeButton.dataset.themeChoice)){
+      memberThemeDraft={id:currentUserId,theme:themeButton.dataset.themeChoice};render({keepScroll:true});
+    }else if(themeButton.hasAttribute("data-theme-cancel")){memberThemeDraft=null;render({keepScroll:true});}
+    else if(themeButton.hasAttribute("data-theme-save")){const next=memberThemeDraft?.theme||selectedTheme(currentUserId);memberThemeDraft=null;saveMemberTheme(next);}
+    return;
+  }
   const button = event.target.closest('button[data-action]');
   if (!button) return;
   const {action,value} = button.dataset;
@@ -5964,7 +5941,6 @@ app.addEventListener('change', event => {
     return;
   }
   if (input.form?.id === 'register' && registrationChecks.includes(input.name)) updateRegistrationButton();
-  if (input.name === 'ui-theme') saveMemberTheme(input.value);
   if (input.matches('[data-prayer-city]')) updatePrayerCity(input);
   if (input.id !== 'photo' || !input.files.length) return;
   const file = input.files[0];

@@ -299,13 +299,17 @@ function nav(app,section){
    if(paidDay)assert.equal(ownerData.qaza.done?.[paidPrayer]?.[paidDay],true,
      "Paid Qaza did not persist on device");
    nav(app,"settings");
-   const themeInput=app.document.querySelector('input[name="ui-theme"][value="prism-ocean"]');
-   assert(themeInput,"Profile theme radio button missing");
-   assert.equal(app.document.querySelectorAll('input[name="ui-theme"]').length,12);
-   assert.equal(app.document.querySelectorAll('.theme-option .toss-theme-swatches i').length,144);
-   themeInput.checked=true;
-   themeInput.dispatchEvent(new app.window.Event("change",{bubbles:true}));
-   assert.equal(app.document.documentElement.dataset.theme,"prism-ocean",
+   const themeInput=app.document.querySelector('[data-theme-choice="royal-mosaic"]');
+   assert(themeInput,"Master theme card missing");
+   assert.equal(app.document.querySelectorAll('[data-theme-choice]').length,12);
+   assert.equal(app.document.querySelectorAll('.adv-theme-demo .adv-theme-swatches i').length,144);
+   themeInput.click();
+   assert.equal(app.document.documentElement.dataset.theme,"royal-mosaic");
+   app.document.querySelector('[data-theme-cancel]').click();
+   assert.notEqual(app.document.documentElement.dataset.theme,"royal-mosaic");
+   app.document.querySelector('[data-theme-choice="royal-mosaic"]').click();
+   app.document.querySelector('[data-theme-save]').click();
+   assert.equal(app.document.documentElement.dataset.theme,"royal-mosaic",
      "Changing profile theme did not apply");
 
 
@@ -331,7 +335,7 @@ function nav(app,section){
      assert.equal(restored.document.querySelector("#qaza-target").value,"15");
      if(paidDay)assert.equal(JSON.parse(restored.window.localStorage.getItem(ownerPrivateKey))
        .qaza.done?.[paidPrayer]?.[paidDay],true,"Paid Qaza was lost after reload");
-     assert.equal(restored.document.documentElement.dataset.theme,"prism-ocean",
+     assert.equal(restored.document.documentElement.dataset.theme,"royal-mosaic",
        "Owner theme was lost after reload");
      assert.equal(restored.errors.length,0,restored.errors.map(String).join("\n"));
    }finally{await new Promise(resolve=>setTimeout(resolve,0));restored.dom.window.close();}
