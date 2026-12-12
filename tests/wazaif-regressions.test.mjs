@@ -795,9 +795,13 @@ console.log("Wazifa regression checks passed (numbering, fixed continuation, dat
  assert(source.includes("value/(1000*state.clockTapCount)"));
  const start=source.indexOf("function rollPersonalReadingDay("),end=source.indexOf("function tap(",start);
  let refreshed=0;
- const clock=vm.createContext({readingDay:()=>"2026-11-30",state:{seenDay:"2026-11-29",mode:"personal-reader",draftDay:"2026-11-29",tapQueue:17},$:()=>null,refreshHeroReader:()=>{refreshed++;}});
+ const clock=vm.createContext({readingDay:()=>"2026-11-30",state:{seenDay:"2026-11-29",mode:"personal-reader",draftDay:"2026-11-29",tapQueue:17,readerId:"fixed",personal:[{id:"fixed"}]},canEnterDay:()=>true,$:()=>null,refreshHeroReader:()=>{refreshed++;}});
  vm.runInContext(source.slice(start,end)+"\nrollPersonalReadingDay()",clock);
  assert.equal(clock.state.draftDay,"2026-11-30");assert.equal(clock.state.tapQueue,17);assert.equal(refreshed,1,"midnight refreshes the daily progress line");
+ clock.state.seenDay="2026-11-29";clock.state.draftDay="2026-11-29";
+ clock.canEnterDay=(_,day)=>day==="2026-11-29";
+ vm.runInContext("rollPersonalReadingDay()",clock);
+ assert.equal(clock.state.draftDay,"2026-11-29","expired fixed plan keeps its last valid date at midnight");
 }
 
 // Multi-phrase sharing retains every verified source phrase; the receiver supplies fresh goals.
@@ -836,6 +840,26 @@ assert(sharing.includes('tx.set(newItem,{...config,uid,total:0,today:0') && shar
  assert.equal(ctx.datedProgress(after)[3].remaining,6000);
 }
 
+// Completed fixed plans stop creating empty date rows after their scheduled end.
+{
+ const a=source.indexOf("function datedProgress(record){"),b=source.indexOf("function historyEditMarkup",a);
+ vm.runInContext(source.slice(a,b),ctx);
+ const fixed={kind:"fixed",startDate:"2026-10-01",endDate:"2026-10-30",goal:125000,total:125000,dailyLedger:{"2026-10-30":{count:125000},"2026-10-31":{count:0}}};
+ const rows=ctx.datedProgress(fixed);
+ assert.equal(rows.length,30);
+ assert.equal(rows.at(-1).day,"2026-10-30");
+ assert.equal(rows.at(-1).remaining,0);
+ assert.equal(ctx.datedProgress({...fixed,total:0,dailyLedger:{}}).length,30,"expired incomplete plans also stop generating empty rows");
+ const next={mode:"fixed",startDate:"2026-11-03",endDate:"2026-11-05",goal:30};
+ const extended=ctx.datedProgress({...fixed,continuePeriods:[next]});
+ assert.equal(extended.length,33);
+ assert.equal(extended.at(-1).day,"2026-11-05");
+ assert(!extended.some(r=>r.day==="2026-11-02"));
+ const daily={mode:"daily",startDate:"2026-11-08",goal:10};
+ assert.equal(ctx.datedProgress({...fixed,continuePeriods:[next,daily]}).at(-1).day,"2026-11-24");
+ assert(ctx.datedProgress({...fixed,dailyLedger:{...fixed.dailyLedger,"2026-11-01":{count:5}}}).some(r=>r.day==="2026-11-01"&&r.count===5),"real legacy counts are not discarded");
+}
+ 
 // Large manually entered totals are accepted without altering the 1000-count
 // secure transaction/receipt size. Removals cannot exceed the saved date.
 {

@@ -1243,6 +1243,10 @@ function datedProgress(record){
  for(let d=start,i=0;d<=today&&i<3660;i++,d=addDays(d,1)){
   if(pausedOn(record,d)&&!savedOn(record,d))continue;
   const entry=ledger[d]||{},goal=targetForDay(record,d),count=Math.max(0,Number(entry.count??(record?.day===d?record.today:0))||0);
+  // Fixed plans have no synthetic daily rows outside their scheduled periods.
+  // Keep any genuine historical readings intact, including legacy data.
+  if(record?.kind==="fixed"&&d>record.endDate&&!count&&!periodOnDay(record,d)&&
+    !(legacyContinuation(record)&&d>=record.continueStartDate))continue;
   const previousDue=Math.max(0,cumulativeGoal-cumulativeRead);
   const previousCredit=Math.max(0,cumulativeRead-cumulativeGoal);
   cumulativeGoal+=goal;cumulativeRead+=count;
@@ -2291,9 +2295,13 @@ function rollPersonalReadingDay(){
  if(previous===today)return;
  state.seenDay=today;
  if(state.mode==="personal-reader"&&(!state.draftDay||state.draftDay===previous)){
-  state.draftDay=today;state.clockLastTap=null;state.clockIntervals=0;state.tapGapMs=0;state.tapGapTotalMs=0;
-  const picker=$("#wz-save-date");if(picker)picker.value=today;
-  const selected=$("#wz-selected-date");if(selected)selected.textContent=displayRecordDate(today);
+  const task=state.personal.find(item=>item.id===state.readerId);
+  // Do not select a date after a fixed plan ends, or within a continuation gap.
+  const day=canEnterDay(task,today)?today:canEnterDay(task,state.draftDay)?state.draftDay:
+    adjacentWazifaDay(task,today,-1)||task?.startDate||today;
+  state.draftDay=day;state.clockLastTap=null;state.clockIntervals=0;state.tapGapMs=0;state.tapGapTotalMs=0;
+  const picker=$("#wz-save-date");if(picker)picker.value=day;
+  const selected=$("#wz-selected-date");if(selected)selected.textContent=displayRecordDate(day);
   refreshHeroReader();
  }else if(state.mode==="list"){
   render();
