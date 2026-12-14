@@ -1,4 +1,4 @@
-const RELEASE="daily-wazifa-goal-20261213-v72";
+const RELEASE="group-daily-independent-20261214-v73";
 const seenKey="durood-update-refresh-v2";
 const IDLE_MS=12000, RETRY_MS=60000, NOTICE_MS=10000;
 let checking=false,updateButton=null,offeredVersion=null,hideTimer=null,lastNotice=0,lastActivity=Date.now();

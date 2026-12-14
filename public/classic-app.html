@@ -1285,7 +1285,8 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 .reader-history-preview .durood-ledger-times{display:none}
 .reader-history .durood-ledger-row{list-style:none;border:1px solid #2a9676;border-radius:12px;padding:8px;background:#003b2e;color:#eafff3}
 .reader-history .durood-ledger-row.is-complete{border-color:#41d39c}
-.reader-history .durood-ledger-row.is-pending{border-color:#b9765b}
+.reader-history .durood-ledger-row.is-pending{border-color:#f06464}
+.reader-history .durood-ledger-row.is-pending .durood-ledger-cell.is-remaining{border-color:#f06464;background:#42201d}
 .reader-history .durood-ledger-heading{display:flex;gap:7px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:6px;font-size:.82rem;font-weight:800}
 .reader-history .durood-ledger-status{color:#ffad99}
 .reader-history .is-complete .durood-ledger-status{color:#79ffc1}
@@ -2892,25 +2893,12 @@ window.duroodGroupPendingNotice=()=>{
  const start=globalDateKey(joined);
  if(start>today)return null;
  const todayGoal=memberGroupTargets(today).dailyGoal;
- const previousGoal=accruedMemberTarget({joined:start,daily:memberReaderGoalRows},start,targetAddDays(today,-1));
- let totalRead,todayRead;
- if(cfg.countAsDurood!==false){
-   totalRead=verifiedOwnDuroodTotal();
-   const scope=p.uid+"|"+String(window.duroodCurrentSide||"");
-   if(readerServerScope!==scope||!Number.isSafeInteger(readerServerTotals[today]))return null;
-   todayRead=readerServerTotals[today]+(Number(readerServerManual[today])||0);
-   // The existing dayCount merges confirmed manual and tap totals without double-counting.
-   todayRead=dayCount(p,today);
- }else{
-   if(memberGroupDays===null)return null;
-   todayRead=Number(memberGroupDays[today]||0);
-   totalRead=Object.entries(memberGroupDays).filter(([d])=>d>=start&&d<=today).reduce((sum,[,n])=>sum+n,0);
- }
- if(!Number.isSafeInteger(totalRead)||!Number.isSafeInteger(todayRead)||totalRead<todayRead)return null;
- const previousRead=totalRead-todayRead;
- const todayDue=Math.max(0,todayGoal-todayRead-Math.max(0,previousRead-previousGoal));
- const priorDue=Math.max(0,previousGoal-previousRead-Math.max(0,todayRead-todayGoal));
- return {title:cfg.title||groupTitleLabel(),today:todayDue,previous:priorDue,total:todayDue+priorDue};
+ const asDurood=cfg.countAsDurood!==false;
+ const todayRead=groupKnownDayRead(p,today,asDurood);
+ if(todayRead===null)return null;
+ const priorDue=groupPreviousDue(p,start,today,asDurood);
+ const todayDue=groupDailyBalance(todayGoal,priorDue,todayRead).remaining;
+ return {title:cfg.title||groupTitleLabel(),today:todayDue,previous:priorDue,total:todayDue+(priorDue??0)};
 };
 function ownGroupTotalText(){
  const person=currentUser();
@@ -3685,27 +3673,24 @@ function historyRows(person,today) {
   const joined=registered?globalDateKey(registered):null;
   if(!joined||joined>today)return '<li class="ur">رکنیت کی اصل تاریخ دستیاب نہیں۔</li>';
   const first=joined,records=[];
-  let cumulativeGoal=0,cumulativeRead=0;
-  // Create all daily rows from the user's registration day, including zero days.
+  let previousDue=0;
+  // Each date is independent: neither excess nor debt can change another day's target.
   for(let day=first,i=0;day<=today && i<3660;i++){
     const entry=ledger.days[day]||{},goal=readerGoalFor(ledger,day);
     const tasbih=verifiedDuroodTaps(person,day),manual=verifiedDuroodManual(person,day);
-    const count=tasbih+manual,previousDue=Math.max(0,cumulativeGoal-cumulativeRead);
-    const previousCredit=Math.max(0,cumulativeRead-cumulativeGoal);
-    cumulativeGoal+=goal;cumulativeRead+=count;
-    records.push({day,entry,goal,tasbih,manual,count,previousDue,previousCredit,balance:cumulativeRead-cumulativeGoal});
+    const known=groupKnownDayRead(person,day,true);
+    const count=Math.max(tasbih+manual,known??0);
+    const {remaining}=groupDailyBalance(goal,previousDue,count);
+    const extra=Math.max(0,count-goal);
+    records.push({day,entry,goal,tasbih,manual,count,previousDue,extra,remaining});
+    // Historical deficits are informational only and cannot be paid by another date.
+    if(previousDue!==null)previousDue=known===null&&goal>0?null:previousDue+remaining;
     const next=parseDay(day);next.setDate(next.getDate()+1);day=dateKey(next);
   }
-  // Like W1, excess recitations on a later day may clear older pending targets.
-  let highest=-Infinity;
-  for(let i=records.length-1;i>=0;i--){
-    highest=Math.max(highest,records[i].balance);
-    records[i].remaining=Math.max(0,-highest);
-  }
   const cell=(name,number,klass='')=>'<div class="durood-ledger-cell '+klass+
-    '"><small>'+name+'</small><strong>'+displayNumber(number)+'</strong></div>';
+    '"><small>'+name+'</small><strong>'+(number===null?"—":displayNumber(number))+'</strong></div>';
   const rows=records.slice(-readerHistoryLimit).reverse().map(r=>{
-    const {day,entry,goal,tasbih,manual,count,previousDue,previousCredit,remaining}=r;
+    const {day,entry,goal,tasbih,manual,count,previousDue,extra,remaining}=r;
     const completed=remaining===0;
     const status=completed?tr('✓ Completed','✓ ہدف مکمل'):
       tr('● Outstanding ','● بقایا ')+displayNumber(remaining);
@@ -3720,7 +3705,7 @@ function historyRows(person,today) {
       cell(tr('Read today','آج پڑھا گیا'),count,'is-tasbih')+
       cell(tr('Remaining','باقی'),remaining,completed?'is-complete':'is-remaining')+
       '</div><div class="durood-ledger-times"><span>'+tr('Tasbih','تسبیح')+' '+displayNumber(tasbih)+'</span><span>'+tr('Manual','دستی')+' '+displayNumber(manual)+'</span>'+
-      (previousCredit?'<span>'+tr('Previous credit','پہلے کی اضافی تلاوت')+' '+displayNumber(previousCredit)+'</span>':'')+
+      (extra?'<span>'+tr('Extra recited today','آج کی اضافی تلاوت')+' '+displayNumber(extra)+'</span>':'')+
       '<span>'+tr('Tasbih time','تسبیح کا وقت')+
       ' <bdi dir="ltr">'+measured+'</bdi></span><span>'+
       tr('Estimated manual time','دستی تخمینی وقت')+' <bdi dir="ltr">'+estimate+'</bdi>'+
@@ -3753,12 +3738,36 @@ const duroodIbrahimi = '<p>اللَّهُمَّ صَلِّ عَلَىٰ مُحَ
 function wazaifLanding(){
   return '<section id="wazaif-root" class="wazifa-host"><p>وظائف کی فہرست لوڈ ہو رہی ہے…</p></section>';
 }
-// Four daily figures: the original daily goal must never be replaced by its net value.
-function groupDailyBalance(goal,priorGoal,priorRead,todayRead){
-  if([goal,priorGoal,priorRead,todayRead].some(n=>!Number.isSafeInteger(n)||n<0))return {previousDue:null,remaining:null};
-  const previousDue=Math.max(0,priorGoal-priorRead);
-  const previousCredit=Math.max(0,priorRead-priorGoal);
-  return {previousDue,remaining:Math.max(0,goal+previousDue-previousCredit-todayRead)};
+// Group targets are strictly date-specific. Earlier pending counts are informational.
+function groupDailyBalance(goal,previousDue,todayRead){
+  const valid=n=>Number.isSafeInteger(n)&&n>=0;
+  return {previousDue:valid(previousDue)?previousDue:null,
+    remaining:valid(goal)&&valid(todayRead)?Math.max(0,goal-todayRead):null};
+}
+// Prefer the authenticated member's confirmed, date-specific Durood source.
+// The own-group daily collection provides a fallback for older unloaded dates.
+function groupKnownDayRead(person,day,asDurood){
+  if(asDurood){
+    const scope=person.uid+"|"+String(window.duroodCurrentSide||"");
+    if(readerServerScope===scope&&Number.isSafeInteger(readerServerTotals[day]))
+      return verifiedDuroodTaps(person,day)+verifiedDuroodManual(person,day);
+  }
+  if(memberGroupDays===null)return null;
+  const n=memberGroupDays[day]??0;
+  return Number.isSafeInteger(n)&&n>=0?n:null;
+}
+function groupPreviousDue(person,start,today,asDurood){
+  if(!targetDateValid(start)||!Array.isArray(memberReaderGoalRows))return null;
+  let due=0;
+  const ledger=readingFor(person.id);
+  for(let day=start;day<today;day=targetAddDays(day,1)){
+    const goal=readerGoalFor(ledger,day);
+    if(goal===0)continue;
+    const read=groupKnownDayRead(person,day,asDurood);
+    if(read===null)return null;
+    due+=Math.max(0,goal-read);
+  }
+  return due;
 }
 // Group reader summary uses saved records, not unsaved taps or mixed-gender aggregates.
 window.duroodGroupCounterSummary=(asDurood=true)=>{
@@ -3771,15 +3780,12 @@ window.duroodGroupCounterSummary=(asDurood=true)=>{
  const readDays=entries?entries.filter(([,n])=>n>0).length:null;
  const total=asDurood?verifiedOwnDuroodTotal():memberGroupSummary===null?null:valid(memberGroupSummary.total??0);
  const goal=hasMemberDailyGoal(today)?memberGroupTargets(today).dailyGoal:null;
- const ownToday=asDurood?dayCount(person,today):entries?valid(memberGroupDays[today]??0):null;
+ const ownToday=asDurood?Math.max(dayCount(person,today),groupKnownDayRead(person,today,true)??0):entries?valid(memberGroupDays[today]??0):null;
  const joinedDay=joined?globalDateKey(joined):null;
  const membershipDays=joinedDay&&targetDateValid(joinedDay)&&joinedDay<=today?Math.round((Date.parse(today+"T00:00:00Z")-Date.parse(joinedDay+"T00:00:00Z"))/targetDayMs):null;
  const annualGoal=memberSessionPlan({joined:joinedDay,daily:memberReaderGoalRows},today,targetProjectionPeriod(dashboardGroupSettings,today)).annual;
- const scope=person.uid+"|"+String(window.duroodCurrentSide||"");
- const confirmedToday=asDurood?(readerServerScope===scope&&Number.isSafeInteger(readerServerTotals[today])?readerServerTotals[today]+(Number(readerServerManual[today])||0):null):ownToday;
- const priorGoal=joinedDay&&Array.isArray(memberReaderGoalRows)?accruedMemberTarget({joined:joinedDay,daily:memberReaderGoalRows},joinedDay,targetAddDays(today,-1)):null;
- const priorRead=total!==null&&confirmedToday!==null&&total>=confirmedToday?total-confirmedToday:null;
- const dailyBalance=groupDailyBalance(goal,priorGoal,priorRead,ownToday);
+ const priorDue=groupPreviousDue(person,joinedDay,today,asDurood);
+ const dailyBalance=groupDailyBalance(goal,priorDue,ownToday);
  const identity=groupIdentity(person);
  const leader=identity?.membership?users.find(p=>p.uid===person.inviterUid&&p.gender===person.gender):identity?.owned?person:null;
  const joinedCode=leader&&identity?serial(leader.id)+" "+(identity.membership?identity.membership.replace(/[0-9]+$/,""):identity.owned)+"1":"—";
@@ -3794,7 +3800,7 @@ window.duroodGroupCounterSummary=(asDurood=true)=>{
    return counts.every(n=>Number.isSafeInteger(n)&&n>=0)?formatNumber(counts.reduce((a,b)=>a+b,0)):"—";
  })();
  return {joined:joined?joinDate.format(joined):null,readDays,membershipDays,annual,total,annualGoal,goal,today:ownToday,joinedCode,ownedCode,
- previousDue:asDurood?dailyBalance.previousDue:null,remaining:asDurood?dailyBalance.remaining:goal!==null&&ownToday!==null?Math.max(0,goal-ownToday):null,
+ previousDue:asDurood?dailyBalance.previousDue:null,remaining:dailyBalance.remaining,
  groupTotal:person.isOwner?valid(dashboardGroupStats?.total):null,
   joinedGroup:joinedGroupName(person.id),ownedGroup:ownedGroupName(person.id),joinedGroupTotal,
   ownedGroupTotal:hasGroup(person.id)?groupWirdText(person):"—"};
@@ -6453,7 +6459,7 @@ document.addEventListener('keydown',event => {
 
 <script type="module">
 import "./profile-contacts.js";
-import "./wazaif.js?release=group-goal-heading-20261210-v67";
+import "./wazaif.js?release=group-daily-independent-20261214-v73";
 import {qazaReadSpark,qazaSaveSpark} from "./qaza-firebase.js?v=qaza-audit-1";
 import "./owner-recovery.js?v=recovery-bell-20261129-v4";
 import {auth,db} from "./firebase-client.js";
