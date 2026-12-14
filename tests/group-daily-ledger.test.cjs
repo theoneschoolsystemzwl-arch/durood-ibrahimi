@@ -111,6 +111,7 @@ test('live reader updates totals, red remaining count and combined progress',()=
  assert(boxes.includes('["read-today",fmt(s.today)]'));
  assert(boxes.includes('["read-remaining",fmt(s.remaining)]'));
  assert(boxes.includes('["read-target-to-date",fmt(s.targetToDate)]'));
+ assert(boxes.includes('["read-surplus-to-date",fmt(s.surplusToDate)]'));
  assert(boxes.includes('s.remaining===0?"#6effa0":"#ff777f"'));
  assert(!boxes.includes('read-previous-due'));
  assert(src.includes('readerAcknowledgedTotal=Math.max(readerAcknowledgedTotal??0,confirmed.total)'));
@@ -135,8 +136,12 @@ test('durable group transaction acknowledges exact lifetime and dated totals, an
 test('reader summary shows daily target above, accrued target and total read below in RTL order',()=>{
  const html=vm.runInNewContext(cut('function groupCounterBoxes()', 'function refreshGroupCounterBoxes()')+';groupCounterBoxes()', {tr:(_,ur)=>ur});
  const ids=part=>Array.from(part.matchAll(/id="([^"]+)"/g),m=>m[1]);
- assert.deepEqual(ids(html.split('reader-group-strip')[0]),['read-target','read-annual-goal','read-community-total']);
- assert.deepEqual(ids(html.split('reader-daily-strip')[1]),['read-target-to-date','read-all','read-today','read-remaining']);
+ assert.deepEqual(ids(html.split('reader-totals-strip')[0]),['read-target','read-annual-goal','read-community-total']);
+ assert.deepEqual(ids(html.split('reader-totals-strip')[1].split('reader-group-strip')[0]),['read-target-to-date','read-all','read-surplus-to-date']);
+ assert.deepEqual(ids(html.split('reader-daily-strip')[1]),['read-today','read-remaining']);
+ assert(html.includes('آج تک ہدف سے زائد'));
+ assert.match(src,/id="read-progress" dir="ltr"/);
+ assert.match(src,/\.reader \.reader-progress progress\{direction:ltr;/);
  assert(!html.includes('read-previous-due'));
  assert(html.includes('آج تک میرا کل ہدف'));
 });
@@ -147,8 +152,8 @@ test('accrued target respects dated changes; unused earlier surplus cannot hide 
  ctx.groupReaderLiveFigures=vm.runInNewContext(cut('function groupReaderLiveFigures(', '// Only the visible Durood reader')+';groupReaderLiveFigures',ctx);
  const summary=vm.runInNewContext(cut('window.duroodGroupCounterSummary=', 'function groupCounterBoxes()')+';window.duroodGroupCounterSummary',ctx);
  const before=summary(true,true);
- assert.equal(before.targetToDate,600);assert.equal(before.total,1400);assert.equal(before.today,200);assert.equal(before.remaining,100);
+ assert.equal(before.targetToDate,600);assert.equal(before.total,1400);assert.equal(before.surplusToDate,800);assert.equal(before.today,200);assert.equal(before.remaining,100);
  ctx.readerPendingTotals={'2026-12-14':1};
  const after=summary(true,true);
- assert.equal(after.targetToDate,600);assert.equal(after.total,1401);assert.equal(after.today,201);assert.equal(after.remaining,99);
+ assert.equal(after.targetToDate,600);assert.equal(after.total,1401);assert.equal(after.surplusToDate,801);assert.equal(after.today,201);assert.equal(after.remaining,99);
 });

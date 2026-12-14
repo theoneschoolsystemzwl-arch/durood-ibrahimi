@@ -1351,7 +1351,9 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 .reader .reader-group-strip small{display:block;color:var(--read-mute);font-size:clamp(.58rem,2.05vw,.78rem);line-height:1.35}
 .reader .reader-group-strip strong{display:block;font-size:clamp(.95rem,4.2vw,1.35rem);line-height:1.25;overflow-wrap:anywhere}
 .reader .reader-daily-strip .reader-metric{text-align:center}
-.reader .group-counter-grid>.reader-daily-strip{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;align-items:stretch}
+.reader .group-counter-grid>.reader-totals-strip{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;min-width:0;direction:rtl}
+.reader .reader-totals-strip .reader-metric{text-align:center}
+.reader .group-counter-grid>.reader-daily-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;align-items:stretch}
 .reader .group-reader-title-row{display:flex;align-items:center;gap:6px;min-width:0}
 .reader .group-reader-title-row h2{min-width:0;line-height:1.6}
 .reader .group-reader-title-row button[data-group-daily-goal]{flex:0 0 auto;min-height:34px;padding:3px 7px;font-size:clamp(.58rem,2.1vw,.8rem);line-height:1.55;white-space:normal;max-width:130px}
@@ -1375,6 +1377,17 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 .reader .pace-grid .reader-metric strong{font-size:clamp(.8rem,3.5vw,1.15rem)}
 .reader .group-save-inline{min-width:0;padding:3px;font-size:clamp(.65rem,2.7vw,.85rem);display:grid;place-content:center;gap:2px;white-space:normal}
 .reader .group-save-inline b{font-size:1.1rem}
+/* Compact four-tile speed/save strip; keep the right-hand save action accessible. */
+.reader .pace-grid{gap:4px;margin-top:3px}
+.reader .pace-grid .reader-metric,.reader .pace-grid .group-save-inline{
+ min-width:0;min-height:42px;height:auto;padding:3px 4px;box-sizing:border-box;
+ align-content:center;justify-items:center;text-align:center;gap:1px;line-height:1.2;border-radius:9px;
+}
+.reader .pace-grid .reader-metric{background-image:linear-gradient(145deg,#ffffff09,transparent 75%);box-shadow:inset 0 1px 0 #ffffff12}
+.reader .pace-grid .reader-metric small{font-size:clamp(.54rem,2.15vw,.72rem);line-height:1.45}
+.reader .pace-grid .reader-metric strong,.reader .pace-grid .group-save-inline b{font-size:clamp(.96rem,3.9vw,1.25rem);line-height:1.15}
+.reader .pace-grid .group-save-inline{font-size:clamp(.66rem,2.45vw,.85rem);line-height:1.4}
+.reader .reader-progress progress{direction:ltr;height:5px;display:block}
 /* Distinct reader actions: bright colors, gold outline, clear disabled state. */
 .reader button[data-group-daily-goal],
 .reader button[data-action="save-durood"],
@@ -1406,7 +1419,7 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 .reader .dial:not(.is-floating){width:min(69vw,272px);margin:12px auto 5px;touch-action:manipulation}
 .reader .group-tap-help,.reader .group-record-caption{font-size:.73rem;text-align:center;margin:4px 0;color:var(--read-text,#c0dfd2);line-height:1.6}
 .reader .group-record-caption{text-align:start}
-.reader .read-status{min-height:1.4em;margin:4px 0}
+.reader .read-status{min-height:0;margin:2px 0;line-height:1.4;font-size:.7rem}
 .reader .reader-history .record-list{padding-inline-start:0}
 @media(max-width:420px){.reader .reader-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.reader .reader-grid .reader-metric{padding:5px}.reader .reader-grid .reader-metric strong{font-size:1.2rem}}
 </style>
@@ -3831,6 +3844,9 @@ window.duroodGroupCounterSummary=(asDurood=true,includeLive=false)=>{
    Math.max(0,Number(readerPendingTotals[today])||0),
    Object.values(readerPendingTotals).reduce((n,v)=>n+(Number(v)||0),0),
    readerSyncPreview?.uid===person.uid&&readerSyncPreview.day===today?readerSyncPreview:null):null;
+ const readTotal=live?live.total:total;
+ // This is actual lifetime surplus, informational only; never prepay future days.
+ const surplusToDate=valid(readTotal)!==null&&valid(targetToDate)!==null?Math.max(0,readTotal-targetToDate):null;
  const identity=groupIdentity(person);
  const leader=identity?.membership?users.find(p=>p.uid===person.inviterUid&&p.gender===person.gender):identity?.owned?person:null;
  const joinedCode=leader&&identity?serial(leader.id)+" "+(identity.membership?identity.membership.replace(/[0-9]+$/,""):identity.owned)+"1":"—";
@@ -3844,7 +3860,7 @@ window.duroodGroupCounterSummary=(asDurood=true,includeLive=false)=>{
    const counts=members.map(m=>savedMemberWirds.has(m.uid)?savedMemberWirds.get(m.uid):savedMemberWirdsComplete?0:null);
    return counts.every(n=>Number.isSafeInteger(n)&&n>=0)?formatNumber(counts.reduce((a,b)=>a+b,0)):"—";
  })();
- return {joined:joined?joinDate.format(joined):null,readDays,membershipDays,annual,total:live?live.total:total,annualGoal,goal,targetToDate,today:live?live.today:ownToday,joinedCode,ownedCode,
+ return {joined:joined?joinDate.format(joined):null,readDays,membershipDays,annual,total:readTotal,annualGoal,goal,targetToDate,surplusToDate,today:live?live.today:ownToday,joinedCode,ownedCode,
   previousDue:live?priorAtStart:dailyBalance.previousDue,remaining:live?live.remaining:dailyBalance.remaining,
   combinedGoal:live?.combinedGoal??null,percent:live?.percent??null,previousOutstanding:live?.previousOutstanding??null,
  groupTotal:person.isOwner?valid(dashboardGroupStats?.total):null,
@@ -3858,6 +3874,7 @@ function groupCounterBoxes(){
  '<div class="reader-blue-strip">'+box(tr("Daily goal","روزانہ ہدف"),"read-target")+
  box(tr("Annual goal","سالانہ ہدف"),"read-annual-goal")+
  box(tr("All members total Durood","اب تک کل درود شریف"),"read-community-total")+'</div>'+
+ '<div class="reader-totals-strip">'+box(tr("My total target to date","آج تک میرا کل ہدف"),"read-target-to-date")+box(tr("My total read to date","آج تک میرا کل پڑھا گیا"),"read-all")+box(tr("Above target to date","آج تک ہدف سے زائد"),"read-surplus-to-date")+'</div>'+
  '<div class="reader-group-strip">'+
  info(tr("Membership date","تاریخِ رکنیت"),"read-joined")+
  info(tr("Total days","کل دن"),"read-days")+
@@ -3865,20 +3882,21 @@ function groupCounterBoxes(){
  info(tr("Joined group total","شامل گروپ کا ورد"),"read-joined-group-total")+
  info(tr("My group","اپنا گروپ"),"read-owned-group")+
  info(tr("Own group total","اپنے گروپ کا ورد"),"read-global")+'</div>'+
- '<div class="reader-daily-strip">'+box(tr("My total target to date","آج تک میرا کل ہدف"),"read-target-to-date")+box(tr("My total read to date","آج تک میرا کل پڑھا گیا"),"read-all")+box(tr("Read today","آج پڑھا گیا"),"read-today")+box(tr("Remaining","باقی"),"read-remaining")+'</div></div>';
+ '<div class="reader-daily-strip">'+box(tr("Read today","آج پڑھا گیا"),"read-today")+box(tr("Remaining","باقی"),"read-remaining")+'</div></div>';
 }
 function refreshGroupCounterBoxes(){
  if(!document.getElementById("read-joined"))return {};
  const s=window.duroodGroupCounterSummary(true,true);
  const fmt=n=>Number.isSafeInteger(n)&&n>=0?formatNumber(n):"—";
- for(const [id,value] of [["read-joined",s.joined||"—"],["read-days",fmt(s.membershipDays)],["read-global",s.ownedGroupTotal||"—"],["read-joined-group",s.joinedCode||"—"],["read-joined-group-total",s.joinedGroupTotal||"—"],["read-owned-group",s.ownedCode||"—"],["read-all",fmt(s.total)],["read-annual-goal",fmt(s.annualGoal)],["read-community-total",dashboardTotalText()],["read-target",fmt(s.goal)],["read-target-to-date",fmt(s.targetToDate)],["read-today",fmt(s.today)],["read-remaining",fmt(s.remaining)]]){
+ for(const [id,value] of [["read-joined",s.joined||"—"],["read-days",fmt(s.membershipDays)],["read-global",s.ownedGroupTotal||"—"],["read-joined-group",s.joinedCode||"—"],["read-joined-group-total",s.joinedGroupTotal||"—"],["read-owned-group",s.ownedCode||"—"],["read-all",fmt(s.total)],["read-annual-goal",fmt(s.annualGoal)],["read-community-total",dashboardTotalText()],["read-target",fmt(s.goal)],["read-target-to-date",fmt(s.targetToDate)],["read-surplus-to-date",fmt(s.surplusToDate)],["read-today",fmt(s.today)],["read-remaining",fmt(s.remaining)]]){
   const node=document.getElementById(id);if(node)node.textContent=value;
  }
  const goalButton=document.querySelector('.group-reader-title-row [data-group-daily-goal]');
  if(goalButton)goalButton.textContent=s.goal==null?tr("Save goal for the first time","پہلی دفعہ ہدف محفوظ کریں"):tr("Edit daily goal","روزانہ ہدف تبدیل کریں");
  const node=document.getElementById("read-remaining");if(node)node.style.color=s.remaining==null?"":s.remaining===0?"#6effa0":"#ff777f";
+ const surplus=document.getElementById("read-surplus-to-date");if(surplus)surplus.style.color=s.surplusToDate>0?"#6effa0":"";
  const liveHint=tr("Live total includes unsaved tasbih. Save to confirm.","لائیو گنتی میں غیر محفوظ تسبیح بھی شامل ہے، مستقل محفوظ کرنے کے لیے Save دبائیں۔");
- for(const id of ["read-all","read-today"]){const el=document.getElementById(id);if(el)el.title=liveHint;}
+ for(const id of ["read-all","read-today","read-surplus-to-date"]){const el=document.getElementById(id);if(el)el.title=liveHint;}
  return s;
 }
 function tasbih() {
@@ -3901,7 +3919,7 @@ function tasbih() {
     tr("</button><button class=\"button\" data-action=\"reader-fullscreen\">Full screen</button></div></div>", '</button><button class="button" data-action="reader-fullscreen">پوری اسکرین</button></div></div>') +
     groupCounterBoxes() +
     '<div class="reader-progress"><div class="reader-goal-note"><strong id="read-goal-note" dir="ltr"></strong></div>' +
-    tr("<progress id=\"read-progress\" aria-label=\"Today and previous due progress\" max=\"100\" value=\"0\"></progress></div>", '<progress id="read-progress" aria-label="آج اور پچھلے بقایا ہدف کی پیش رفت" max="100" value="0"></progress></div>') +
+    tr("<progress id=\"read-progress\" dir=\"ltr\" aria-label=\"Today and previous due progress\" max=\"100\" value=\"0\"></progress></div>", '<progress id="read-progress" dir="ltr" aria-label="آج اور پچھلے بقایا ہدف کی پیش رفت" max="100" value="0"></progress></div>') +
     tr("<div class=\"pace-grid\"><div class=\"reader-metric\"><small>Sec / Durood</small><strong id=\"pace-sec\">—</strong></div>", '<div class="pace-grid"><div class="reader-metric"><small>سیکنڈ فی درود</small><strong id="pace-sec">—</strong></div>') +
     tr("<div class=\"reader-metric\"><small>Durood / min</small><strong id=\"pace-minute\">—</strong></div>", '<div class="reader-metric"><small>درود فی منٹ</small><strong id="pace-minute">—</strong></div>') +
     tr("<div class=\"reader-metric\"><small>Durood / hr</small><strong id=\"pace-hour\">—</strong></div>", '<div class="reader-metric"><small>درود فی گھنٹہ</small><strong id="pace-hour">—</strong></div>') +
