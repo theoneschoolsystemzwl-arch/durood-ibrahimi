@@ -100,7 +100,7 @@ test('saving does not count the same taps twice when realtime totals arrive befo
  const next=figures(100,352,86,2280,1,1);
  assert.equal(next.today,87);assert.equal(next.total,2281);
 });
-test('live reader updates all requested boxes, red debt and combined progress',()=>{
+test('live reader updates totals, red remaining count and combined progress',()=>{
  const update=cut('function updateReader()', 'function savedReading(');
  assert(update.includes('summary.remaining,percent=summary.percent'));
  assert(update.includes('formatNumber(summary.combinedGoal)+" − "+formatNumber(summary.today)'));
@@ -110,7 +110,9 @@ test('live reader updates all requested boxes, red debt and combined progress',(
  assert(boxes.includes('["read-all",fmt(s.total)]'));
  assert(boxes.includes('["read-today",fmt(s.today)]'));
  assert(boxes.includes('["read-remaining",fmt(s.remaining)]'));
- assert(boxes.includes('s.previousOutstanding>0?"#ff777f"'));
+ assert(boxes.includes('["read-target-to-date",fmt(s.targetToDate)]'));
+ assert(boxes.includes('s.remaining===0?"#6effa0":"#ff777f"'));
+ assert(!boxes.includes('read-previous-due'));
  assert(src.includes('readerAcknowledgedTotal=Math.max(readerAcknowledgedTotal??0,confirmed.total)'));
 });
 test('durable group transaction acknowledges exact lifetime and dated totals, and a receipt retry makes no writes',async()=>{
@@ -128,4 +130,25 @@ test('durable group transaction acknowledges exact lifetime and dated totals, an
  const firstWrites=writes;
  const retry=await fn(20,day,true,true,id);
  assert.equal(retry.confirmed.total,2280);assert.equal(retry.confirmed.tasbih,80);assert.equal(writes,firstWrites);assert.equal(data.get(personal).total,2280);
+});
+
+test('reader summary shows daily target above, accrued target and total read below in RTL order',()=>{
+ const html=vm.runInNewContext(cut('function groupCounterBoxes()', 'function refreshGroupCounterBoxes()')+';groupCounterBoxes()', {tr:(_,ur)=>ur});
+ const ids=part=>Array.from(part.matchAll(/id="([^"]+)"/g),m=>m[1]);
+ assert.deepEqual(ids(html.split('reader-group-strip')[0]),['read-target','read-annual-goal','read-community-total']);
+ assert.deepEqual(ids(html.split('reader-daily-strip')[1]),['read-target-to-date','read-all','read-today','read-remaining']);
+ assert(!html.includes('read-previous-due'));
+ assert(html.includes('آج تک میرا کل ہدف'));
+});
+test('accrued target respects dated changes; unused earlier surplus cannot hide later debts',()=>{
+ const days=settle(rowsOf([1000,0,200,200],[100,100,200,200]));
+ const person={uid:'member1',id:1};
+ const ctx={Date,window:{},currentUser:()=>person,ownerViewingWomen:()=>false,globalDateKey:d=>d?'2026-12-11':'2026-12-14',registrationDate:()=>new Date('2026-12-11T00:00:00Z'),annualTargetPeriod:()=>null,dashboardGroupSettings:{},memberGroupDays:{},readerConfirmedTotal:()=>1400,hasMemberDailyGoal:()=>true,memberGroupTargets:()=>({dailyGoal:200}),dayCount:()=>200,groupKnownDayRead:()=>200,targetDateValid:()=>true,targetDayMs:86400000,memberSessionPlan:()=>({annual:5000}),memberReaderGoalRows:[{date:'2026-12-11',goal:100},{date:'2026-12-13',goal:200}],targetProjectionPeriod:()=>null,groupMemberDateLedger:()=>days,readerPendingTotals:{},readerSyncPreview:null,groupIdentity:()=>null,groupDirectoryReady:false,hasGroup:()=>false,joinDate:{format:()=>''},joinedGroupName:()=>'',ownedGroupName:()=>''};
+ ctx.groupReaderLiveFigures=vm.runInNewContext(cut('function groupReaderLiveFigures(', '// Only the visible Durood reader')+';groupReaderLiveFigures',ctx);
+ const summary=vm.runInNewContext(cut('window.duroodGroupCounterSummary=', 'function groupCounterBoxes()')+';window.duroodGroupCounterSummary',ctx);
+ const before=summary(true,true);
+ assert.equal(before.targetToDate,600);assert.equal(before.total,1400);assert.equal(before.today,200);assert.equal(before.remaining,100);
+ ctx.readerPendingTotals={'2026-12-14':1};
+ const after=summary(true,true);
+ assert.equal(after.targetToDate,600);assert.equal(after.total,1401);assert.equal(after.today,201);assert.equal(after.remaining,99);
 });
