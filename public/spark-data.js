@@ -194,8 +194,9 @@ export async function readingsSpark(amount,day=null,tasbih=false,groupWazifa=fal
     throw Error("غلط تسبیح سنک شناخت۔");
   const receiptId=syncId||(!tasbih?crypto.randomUUID().replace(/-/g,""):null);
   const receipt=receiptId?doc(db,"memberWazaif",uid,"syncReceipts",receiptId):null;
-  await runTransaction(db,async tx=>{
-    if(receipt && (await tx.get(receipt)).exists())return;
+  const result=await runTransaction(db,async tx=>{
+    const alreadySaved=receipt&&(await tx.get(receipt)).exists();
+    if(alreadySaved&&!syncId)return {recorded:amount};
     const personal=doc(db,"memberCounts",uid);
     const global=doc(db,"publicStats","global");
     const profileRef=memberRef(uid);
@@ -207,11 +208,21 @@ export async function readingsSpark(amount,day=null,tasbih=false,groupWazifa=fal
     }
     const gender=memberGender(profile.data());
     const sideRef=doc(db,"genderStats",gender);
-    const sideSnap=await tx.get(sideRef);
+    const reader=doc(sideRef,"days",day,"readers",uid);
+    // A sync acknowledgement carries authoritative dated and lifetime counts.
+    // Read only for durable tasbih receipts, before any transaction writes.
+    const readerSnap=syncId?await tx.get(reader):null;
+    const beforeTasbih=Number(readerSnap?.data()?.total??0),beforeManual=Number(readerSnap?.data()?.manualTotal??0);
     const ownTotal=p.exists()?p.data().total||0:0;
+    if(!Number.isSafeInteger(ownTotal)||ownTotal<0)throw Error("شمار کا ڈیٹا درست نہیں۔");
+    if(syncId&&![beforeTasbih,beforeManual].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error("Invalid dated count");
+    const acknowledgement=(total,tasbih,manual)=>({recorded:amount,confirmed:{side:gender,day,total,tasbih,manual}});
+    // On retry a receipt proves this amount already exists: return the current
+    // totals without writing it a second time.
+    if(alreadySaved)return acknowledgement(ownTotal,beforeTasbih,beforeManual);
+    const sideSnap=await tx.get(sideRef);
     const sideTotal=sideSnap.exists()?sideSnap.data().totalRecitations||0:0;
     if(!Number.isSafeInteger(sideTotal)||sideTotal<0)throw Error("Gender totals invalid.");
-    if(!Number.isSafeInteger(ownTotal)||ownTotal<0)throw Error("شمار کا ڈیٹا درست نہیں۔");
     // A group Durood tap or manual addition saves the original total AND its group
     // accounting in one transaction: no double-count or partial success.
     let receiptTotals={beforeTotal:ownTotal,afterTotal:ownTotal+amount};
@@ -227,7 +238,6 @@ export async function readingsSpark(amount,day=null,tasbih=false,groupWazifa=fal
       lastEntryUid:uid,updatedAt:serverTimestamp()
     });
     // Keep manual and tasbih counts distinct. Both appear in today's reader list.
-    const reader=doc(sideRef,"days",day,"readers",uid);
     if(tasbih){
       tx.set(reader,{name:profile.data().name,total:increment(amount),lastTap:serverTimestamp(),seen:serverTimestamp()},{merge:true});
     }else{
@@ -236,8 +246,9 @@ export async function readingsSpark(amount,day=null,tasbih=false,groupWazifa=fal
     tx.set(doc(sideRef,"days",day),{day,total:increment(amount),updatedAt:serverTimestamp()},{merge:true});
     if(receipt)tx.set(receipt,{uid,...receiptTotals,kind:"durood",taskId:"_durood_",day,amount,
       source:tasbih?"tasbih":"manual",delta:amount,createdAt:serverTimestamp()});
+    return syncId?acknowledgement(ownTotal+amount,beforeTasbih+amount,beforeManual):{recorded:amount};
   });
-  return {recorded:amount};
+  return result??{recorded:amount};
 }
 export async function prayerSaveSpark(date,statuses){
   const uid=requireUser();

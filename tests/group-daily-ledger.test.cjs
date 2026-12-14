@@ -40,7 +40,7 @@ test('group UI keeps actual readings, turns cleared older rows green and leaves 
  const reads={'2026-12-09':{taps:200,manual:0},'2026-12-10':{taps:200,manual:26},'2026-12-11':{taps:120,manual:0},'2026-12-12':{taps:0,manual:0},'2026-12-13':{taps:0,manual:0},'2026-12-14':{taps:27,manual:0},'2026-12-15':{taps:0,manual:0}};
  const count=d=>reads[d].taps+reads[d].manual;
  const ctx={readingFor:()=>({days:{}}),registrationDate:()=>new Date(joined+'T00:00:00Z'),globalDateKey:d=>d.toISOString().slice(0,10),readerGoalFor:()=>100,verifiedDuroodTaps:(_,d)=>reads[d].taps,verifiedDuroodManual:(_,d)=>reads[d].manual,groupKnownDayRead:(_,d)=>count(d),targetDateValid:d=>typeof d==='string',targetAddDays:(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*86400000).toISOString().slice(0,10),groupDailyLedger:settle,parseDay:d=>new Date(d+'T00:00:00Z'),readerHistoryLimit:31,displayNumber:String,tr:(_,ur)=>ur,joinDate:{format:d=>d.toISOString().slice(0,10)},durationLabel:()=>'-',esc:String};
- ctx.groupMemberDateLedger=vm.runInNewContext(cut('function groupMemberDateLedger(', '// Group reader summary')+';groupMemberDateLedger',ctx);
+ ctx.groupMemberDateLedger=vm.runInNewContext(cut('function groupMemberDateLedger(', '// The authenticated member')+';groupMemberDateLedger',ctx);
  const history=vm.runInNewContext(cut('function historyRows(', 'function readingDialogs(')+';historyRows',ctx);
  const rows=(d=today)=>history({id:1},d).split('</li>');
  const check=(row,label,n)=>assert(row.includes('<small>'+label+'</small><strong>'+n+'</strong>'),label);
@@ -72,4 +72,60 @@ test('the red goal editor is adjacent to the group title and the four figures re
  assert.match(header,/group-reader-title-row"><h2 data-reader-group-title>.*?<\/h2><button[^>]+data-group-daily-goal/);
  assert(!cut('function groupCounterBoxes()', 'function refreshGroupCounterBoxes()').includes('data-group-daily-goal'));
  assert(src.includes("document.querySelector('.group-reader-title-row [data-group-daily-goal]')"));
+});
+
+test('reader combines current target plus opening debt and previews each local tap',()=>{
+ const figures=vm.runInNewContext(cut('function groupReaderLiveFigures(', '// Only the visible Durood reader')+';groupReaderLiveFigures');
+ const start=figures(100,352,66,2260,0,0);
+ assert.equal(start.combinedGoal,452);assert.equal(start.remaining,386);assert.equal(start.percent,14.6);assert.equal(start.previousOutstanding,352);
+ const tap=figures(100,352,66,2260,1,1);
+ assert.equal(tap.today,67);assert.equal(tap.total,2261);assert.equal(tap.remaining,385);assert.equal(tap.percent,14.8);
+ const clearing=figures(100,352,66,2260,100,100);
+ assert.equal(clearing.today,166);assert.equal(clearing.total,2360);assert.equal(clearing.previousOutstanding,286);assert.equal(clearing.remaining,286);
+ const done=figures(100,352,66,2260,386,386);
+ assert.equal(done.remaining,0);assert.equal(done.percent,100);assert.equal(done.previousOutstanding,0);
+ const surplus=figures(100,352,66,2260,1000,1000);
+ assert.equal(surplus.remaining,0);assert.equal(surplus.total,3260);
+ assert.equal(figures(100,null,66,2260,1,1).remaining,null);
+});
+test('saving does not count the same taps twice when realtime totals arrive before journal acknowledgement',()=>{
+ const figures=vm.runInNewContext(cut('function groupReaderLiveFigures(', '// Only the visible Durood reader')+';groupReaderLiveFigures');
+ const held=figures(100,352,66,2260,20,20);
+ assert.equal(held.today,86);assert.equal(held.total,2280);
+ // Server already shows the committed batch; journal removal has not happened yet.
+ const overlap=figures(100,352,86,2280,20,20,held);
+ assert.equal(overlap.today,86);assert.equal(overlap.total,2280);assert.equal(overlap.remaining,366);
+ const ack=figures(100,352,86,2280,0,0);
+ assert.equal(ack.today,86);assert.equal(ack.total,2280);assert.equal(ack.remaining,366);
+ const next=figures(100,352,86,2280,1,1);
+ assert.equal(next.today,87);assert.equal(next.total,2281);
+});
+test('live reader updates all requested boxes, red debt and combined progress',()=>{
+ const update=cut('function updateReader()', 'function savedReading(');
+ assert(update.includes('summary.remaining,percent=summary.percent'));
+ assert(update.includes('formatNumber(summary.combinedGoal)+" − "+formatNumber(summary.today)'));
+ assert(update.includes('progress.value = percent??0'));
+ const boxes=cut('function refreshGroupCounterBoxes()', 'function tasbih()');
+ assert(boxes.includes('duroodGroupCounterSummary(true,true)'));
+ assert(boxes.includes('["read-all",fmt(s.total)]'));
+ assert(boxes.includes('["read-today",fmt(s.today)]'));
+ assert(boxes.includes('["read-remaining",fmt(s.remaining)]'));
+ assert(boxes.includes('s.previousOutstanding>0?"#ff777f"'));
+ assert(src.includes('readerAcknowledgedTotal=Math.max(readerAcknowledgedTotal??0,confirmed.total)'));
+});
+test('durable group transaction acknowledges exact lifetime and dated totals, and a receipt retry makes no writes',async()=>{
+ const spark=fs.readFileSync('public/spark-data.js','utf8');
+ const code=spark.slice(spark.indexOf('export async function readingsSpark('),spark.indexOf('export async function prayerSaveSpark(')).replace('export async function','async function');
+ const day='2026-12-14',uid='member1',id='a'.repeat(32);
+ const reader='genderStats/male/days/'+day+'/readers/'+uid,personal='memberCounts/'+uid,receipt='memberWazaif/'+uid+'/syncReceipts/'+id;
+ const data=new Map([[personal,{total:2260}],[reader,{total:60,manualTotal:6}],['members/'+uid,{name:'Test',gender:'male'}],['genderStats/male',{totalRecitations:18064}]]);
+ let writes=0;
+ const ctx={db:{},globalClockVerified:()=>true,globalDay:()=>day,requireUser:()=>uid,doc:(root,...path)=>[...(typeof root==='string'?[root]:[]),...path].join('/'),memberRef:u=>'members/'+u,memberGender:p=>p.gender,serverTimestamp:()=>0,increment:n=>({increment:n}),addGroupCountsToTransaction:async()=>({beforeTotal:2260,afterTotal:2280}),
+  runTransaction:async(_,callback)=>callback({get:async ref=>({exists:()=>data.has(ref),data:()=>data.get(ref)}),set:(ref,value,opts)=>{writes++;const base=opts?.merge?{...data.get(ref)}:{};for(const [k,v] of Object.entries(value))base[k]=v&&typeof v==='object'&&'increment'in v?(base[k]||0)+v.increment:v;data.set(ref,base);}})};
+ const fn=vm.runInNewContext(code+';readingsSpark',ctx);
+ const saved=await fn(20,day,true,true,id);
+ assert.equal(saved.confirmed.total,2280);assert.equal(saved.confirmed.tasbih,80);assert.equal(saved.confirmed.manual,6);assert(data.has(receipt));
+ const firstWrites=writes;
+ const retry=await fn(20,day,true,true,id);
+ assert.equal(retry.confirmed.total,2280);assert.equal(retry.confirmed.tasbih,80);assert.equal(writes,firstWrites);assert.equal(data.get(personal).total,2280);
 });

@@ -666,7 +666,7 @@ console.log("Wazifa regression checks passed (numbering, fixed continuation, dat
  vm.runInContext(classic.slice(a,b),ctx);
  assert.equal(ctx.window.duroodGroupReaderFigures().total,324);
  assert.equal(ctx.window.duroodGroupReaderFigures().today,100);
- assert(classic.includes("const verifiedTotal=verifiedOwnDuroodTotal();"));
+ assert(classic.includes("const saved=verifiedOwnDuroodTotal();"));assert(classic.includes("duroodGroupCounterSummary(true,true)"));
  assert(groupCardMarkup.includes("figures?.total??null"));
  assert(groupCardMarkup.includes("صرف گروپ وظیفے میں درج شمار"));
 }

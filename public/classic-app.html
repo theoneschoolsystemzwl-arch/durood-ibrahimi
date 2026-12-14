@@ -1781,12 +1781,11 @@ function verifiedDuroodManual(person,day){
  const scope=person.uid+"|"+String(window.duroodCurrentSide||"");
  return Math.max(local,readerServerScope===scope?Number(readerServerManual[day])||0:0);
 }
-let readerPendingTotals=Object.create(null);
+let readerPendingTotals=Object.create(null),readerAcknowledgedTotal=null,readerSyncPreview=null;
 function verifiedDuroodTaps(person,day){
   const local=Math.max(0,Number(readingFor(person.id).days[day]?.taps)||0);
   const scope=person.uid+"|"+String(window.duroodCurrentSide||"");
   const remote=readerServerScope===scope?readerServerTotals[day]:undefined;
-  const pending=Math.max(0,Number(readerPendingTotals[day])||0);
   return Math.max(local,Number.isSafeInteger(remote)&&remote>=0?remote:0);
 }
 let soundEnabled = false;
@@ -3785,8 +3784,28 @@ function groupMemberDateLedger(person,start,today,asDurood,todayOverride){
   }
   return groupDailyLedger(days);
 }
-// Group reader summary uses saved records, not unsaved taps or mixed-gender aggregates.
-window.duroodGroupCounterSummary=(asDurood=true)=>{
+// The authenticated member's last transaction acknowledgement bridges the
+// short interval before the realtime personal total arrives.
+function readerConfirmedTotal(){
+  const saved=verifiedOwnDuroodTotal();
+  return readerAcknowledgedTotal===null?saved:saved===null?readerAcknowledgedTotal:Math.max(saved,readerAcknowledgedTotal);
+}
+function groupReaderLiveFigures(goal,prior,savedToday,savedTotal,pendingToday,pendingTotal,held=null){
+  const valid=n=>Number.isSafeInteger(n)&&n>=0;
+  const amount=(saved,pending,hold)=>held?
+    (valid(hold)?Math.max(valid(saved)?saved:0,hold):valid(saved)?saved:null):
+    valid(saved)?saved+(valid(pending)?pending:0):null;
+  const today=amount(savedToday,pendingToday,held?.today),total=amount(savedTotal,pendingTotal,held?.total);
+  const combinedGoal=valid(goal)&&valid(prior)?goal+prior:null;
+  const remaining=combinedGoal!==null&&today!==null?Math.max(0,combinedGoal-today):null;
+  const dailyRemaining=valid(goal)&&today!==null?Math.max(0,goal-today):null;
+  const previousOutstanding=remaining!==null&&dailyRemaining!==null?remaining-dailyRemaining:null;
+  const percent=combinedGoal!==null&&today!==null?(combinedGoal===0?100:Math.min(100,Math.round(today*1000/combinedGoal)/10)):null;
+  return {today,total,combinedGoal,remaining,dailyRemaining,previousOutstanding,percent};
+}
+// Only the visible Durood reader opts in to journal previews. All other
+// member totals and historical rows keep using confirmed saved records.
+window.duroodGroupCounterSummary=(asDurood=true,includeLive=false)=>{
  const person=currentUser();
  if(!person?.uid||ownerViewingWomen())return {};
  const today=globalDateKey(),joined=registrationDate(person),period=annualTargetPeriod(dashboardGroupSettings,today);
@@ -3794,7 +3813,7 @@ window.duroodGroupCounterSummary=(asDurood=true)=>{
  const entries=memberGroupDays===null?null:Object.entries(memberGroupDays).filter(([d,n])=>targetDateValid(d)&&d<=today&&valid(n)!==null);
  const annual=entries&&period?entries.filter(([d])=>d>=(period.countStart||period.start)&&d<=period.end).reduce((s,[,n])=>s+n,0):null;
  const readDays=entries?entries.filter(([,n])=>n>0).length:null;
- const total=asDurood?verifiedOwnDuroodTotal():memberGroupSummary===null?null:valid(memberGroupSummary.total??0);
+ const total=asDurood?(includeLive?readerConfirmedTotal():verifiedOwnDuroodTotal()):memberGroupSummary===null?null:valid(memberGroupSummary.total??0);
  const goal=hasMemberDailyGoal(today)?memberGroupTargets(today).dailyGoal:null;
  const ownToday=asDurood?Math.max(dayCount(person,today),groupKnownDayRead(person,today,true)??0):entries?valid(memberGroupDays[today]??0):null;
  const joinedDay=joined?globalDateKey(joined):null;
@@ -3802,6 +3821,13 @@ window.duroodGroupCounterSummary=(asDurood=true)=>{
  const annualGoal=memberSessionPlan({joined:joinedDay,daily:memberReaderGoalRows},today,targetProjectionPeriod(dashboardGroupSettings,today)).annual;
  const last=groupMemberDateLedger(person,joinedDay,today,asDurood,ownToday).at(-1);
  const dailyBalance={previousDue:last?.previousDue??null,remaining:goal===null?null:last?.remaining??(ownToday===null?null:Math.max(0,goal-ownToday))};
+ // Add today's already-settled surplus back to obtain the previous debt at
+ // the start of today. This baseline keeps goal + previous - read exact.
+ const priorAtStart=last?.previousDue==null?null:last.previousDue+last.usedForPrevious;
+ const live=asDurood&&includeLive?groupReaderLiveFigures(goal,priorAtStart,ownToday,total,
+   Math.max(0,Number(readerPendingTotals[today])||0),
+   Object.values(readerPendingTotals).reduce((n,v)=>n+(Number(v)||0),0),
+   readerSyncPreview?.uid===person.uid&&readerSyncPreview.day===today?readerSyncPreview:null):null;
  const identity=groupIdentity(person);
  const leader=identity?.membership?users.find(p=>p.uid===person.inviterUid&&p.gender===person.gender):identity?.owned?person:null;
  const joinedCode=leader&&identity?serial(leader.id)+" "+(identity.membership?identity.membership.replace(/[0-9]+$/,""):identity.owned)+"1":"—";
@@ -3815,8 +3841,9 @@ window.duroodGroupCounterSummary=(asDurood=true)=>{
    const counts=members.map(m=>savedMemberWirds.has(m.uid)?savedMemberWirds.get(m.uid):savedMemberWirdsComplete?0:null);
    return counts.every(n=>Number.isSafeInteger(n)&&n>=0)?formatNumber(counts.reduce((a,b)=>a+b,0)):"—";
  })();
- return {joined:joined?joinDate.format(joined):null,readDays,membershipDays,annual,total,annualGoal,goal,today:ownToday,joinedCode,ownedCode,
- previousDue:dailyBalance.previousDue,remaining:dailyBalance.remaining,
+ return {joined:joined?joinDate.format(joined):null,readDays,membershipDays,annual,total:live?live.total:total,annualGoal,goal,today:live?live.today:ownToday,joinedCode,ownedCode,
+  previousDue:live?priorAtStart:dailyBalance.previousDue,remaining:live?live.remaining:dailyBalance.remaining,
+  combinedGoal:live?.combinedGoal??null,percent:live?.percent??null,previousOutstanding:live?.previousOutstanding??null,
  groupTotal:person.isOwner?valid(dashboardGroupStats?.total):null,
   joinedGroup:joinedGroupName(person.id),ownedGroup:ownedGroupName(person.id),joinedGroupTotal,
   ownedGroupTotal:hasGroup(person.id)?groupWirdText(person):"—"};
@@ -3839,7 +3866,7 @@ function groupCounterBoxes(){
 }
 function refreshGroupCounterBoxes(){
  if(!document.getElementById("read-joined"))return {};
- const s=window.duroodGroupCounterSummary();
+ const s=window.duroodGroupCounterSummary(true,true);
  const fmt=n=>Number.isSafeInteger(n)&&n>=0?formatNumber(n):"—";
  for(const [id,value] of [["read-joined",s.joined||"—"],["read-days",fmt(s.membershipDays)],["read-global",s.ownedGroupTotal||"—"],["read-joined-group",s.joinedCode||"—"],["read-joined-group-total",s.joinedGroupTotal||"—"],["read-owned-group",s.ownedCode||"—"],["read-all",fmt(s.total)],["read-annual-goal",fmt(s.annualGoal)],["read-community-total",dashboardTotalText()],["read-target",fmt(s.goal)],["read-previous-due",fmt(s.previousDue)],["read-today",fmt(s.today)],["read-remaining",fmt(s.remaining)]]){
   const node=document.getElementById(id);if(node)node.textContent=value;
@@ -3847,6 +3874,11 @@ function refreshGroupCounterBoxes(){
  const goalButton=document.querySelector('.group-reader-title-row [data-group-daily-goal]');
  if(goalButton)goalButton.textContent=s.goal==null?tr("Save goal for the first time","پہلی دفعہ ہدف محفوظ کریں"):tr("Edit daily goal","روزانہ ہدف تبدیل کریں");
  const node=document.getElementById("read-remaining");if(node)node.style.color=s.remaining==null?"":s.remaining===0?"#6effa0":"#ff777f";
+ const previous=document.getElementById("read-previous-due");
+ if(previous){previous.style.color=s.previousDue==null?"":s.previousOutstanding>0?"#ff777f":"#6effa0";
+  previous.title=tr("Previous due at the start of today","آج کے آغاز کا پچھلا بقایا ہدف");}
+ const liveHint=tr("Live total includes unsaved tasbih. Save to confirm.","لائیو گنتی میں غیر محفوظ تسبیح بھی شامل ہے، مستقل محفوظ کرنے کے لیے Save دبائیں۔");
+ for(const id of ["read-all","read-today"]){const el=document.getElementById(id);if(el)el.title=liveHint;}
  return s;
 }
 function tasbih() {
@@ -3869,7 +3901,7 @@ function tasbih() {
     tr("</button><button class=\"button\" data-action=\"reader-fullscreen\">Full screen</button></div></div>", '</button><button class="button" data-action="reader-fullscreen">پوری اسکرین</button></div></div>') +
     groupCounterBoxes() +
     '<div class="reader-progress"><div class="reader-goal-note"><strong id="read-goal-note"></strong></div>' +
-    tr("<progress id=\"read-progress\" aria-label=\"Daily goal progress\" max=\"100\" value=\"0\"></progress></div>", '<progress id="read-progress" aria-label="روزانہ ہدف کی پیش رفت" max="100" value="0"></progress></div>') +
+    tr("<progress id=\"read-progress\" aria-label=\"Today and previous due progress\" max=\"100\" value=\"0\"></progress></div>", '<progress id="read-progress" aria-label="آج اور پچھلے بقایا ہدف کی پیش رفت" max="100" value="0"></progress></div>') +
     tr("<div class=\"pace-grid\"><div class=\"reader-metric\"><small>Sec / Durood</small><strong id=\"pace-sec\">—</strong></div>", '<div class="pace-grid"><div class="reader-metric"><small>سیکنڈ فی درود</small><strong id="pace-sec">—</strong></div>') +
     tr("<div class=\"reader-metric\"><small>Durood / min</small><strong id=\"pace-minute\">—</strong></div>", '<div class="reader-metric"><small>درود فی منٹ</small><strong id="pace-minute">—</strong></div>') +
     tr("<div class=\"reader-metric\"><small>Durood / hr</small><strong id=\"pace-hour\">—</strong></div>", '<div class="reader-metric"><small>درود فی گھنٹہ</small><strong id="pace-hour">—</strong></div>') +
@@ -3921,10 +3953,8 @@ function updateReader() {
   const ledger = readingFor(person.id);
   const live = sessionFor(person.id,key);
   const goal = readerGoalFor(ledger,key);
-  const count = dayCount(person,key);
   // Count every completed recitation as on the Wazaif reader.
   const rate = live.count>0 && live.ms>0 ? live.ms/live.count : priorPace(person.id);
-  const verifiedTotal=verifiedOwnDuroodTotal();
   const summary=refreshGroupCounterBoxes();
   const taps=Object.values(readerPendingTotals).reduce((n,v)=>n+(Number(v)||0),0);
   set('session-count',formatNumber(taps));set('group-unsaved',formatNumber(taps));
@@ -3936,13 +3966,14 @@ function updateReader() {
   set('pace-sec',rate ? tasbihPaceWholeFormat.format(rate / 1000) : '—');
   set('pace-minute',rate ? tasbihPaceWholeFormat.format(60000 / rate) : '—');
   set('pace-hour',rate ? formatNumber(Math.round(3600000 / rate)) : '—');
-  const remaining=summary.remaining??Math.max(0,goal-count);
-  const effectiveGoal=summary.remaining==null?goal:(remaining>0?count+remaining:Math.min(goal,count));
-  const percent=remaining===0&&goal>0?100:effectiveGoal>0?Math.min(100,Math.round(count*1000/effectiveGoal)/10):0;
-  set('read-goal-note', !goal ? (hasMemberDailyGoal()?tr("Daily goal: 0","روزانہ ہدف: 0"):tr("Set your daily goal","اپنا روزانہ ہدف مقرر کریں")) : remaining ? formatNumber(remaining) + tr(" left today · ", ' آج باقی · ') + percent + '%' : tr("Daily goal reached · ", 'روزانہ ہدف پورا · ') + percent + '%');
+  const remaining=summary.remaining,percent=summary.percent;
+   set('read-goal-note', !hasMemberDailyGoal()?tr("Set your daily goal","اپنا روزانہ ہدف مقرر کریں"):
+     remaining===null?tr("Loading combined target…","کل ہدف لوڈ ہو رہا ہے…"):
+     remaining>0?formatNumber(summary.combinedGoal)+" − "+formatNumber(summary.today)+" = "+formatNumber(remaining)+" · "+percent+"%":
+     tr("Today and previous due complete · ","آج اور پچھلا بقایا مکمل · ")+percent+"%");
   const progress = document.getElementById('read-progress');
   progress.max = 100;
-  progress.value = percent;
+  progress.value = percent??0;
   // The dial updates instantly. Rebuild the long dated history once after a
   // short burst of taps instead of rerendering every row for every recitation.
   clearTimeout(readerHistoryTimer);
@@ -3979,7 +4010,7 @@ function tapDurood() {
   }
   live.lastTap = now;
   live.count++;
-  // Local journal owns unsaved taps; dashboard totals wait for Firebase.
+  // Local journal owns unsaved taps; only the reader previews them until Firebase acknowledges them.
   updateReader();
   const status=document.getElementById('read-status');
   if(status)status.textContent="";
@@ -6259,8 +6290,8 @@ window.duroodClassicBridge = {
       liveMemberPhotos=new Map();
       periodCounts=null;periodDatedCounts=null;combinedGoalRows=null;combinedPublishedTargets=null;combinedDatedCounts={male:null,female:null};todayReaders=null;previousDayReaders=null;readerListDay=null;readerListError=false;readerAuditToday=null;readerAuditPast=null;dashboardGroupTitle='';dashboardGroupSettings=null;dashboardGroupStats=null;dashboardGroupYear=null;dashboardGroupDays=null;memberGoalRows=null;memberReaderGoalRows=null;ownerGoalRows=null;dashboardPartialGoalRows=null;memberGroupDays=null;memberGroupSummary=null;prayerEditedDays.clear();prayerLocalRevision=0;readerHistoryLimit=31;
       readerServerScope="";readerServerTotals=Object.create(null);readerServerManual=Object.create(null);
-      readerPendingTotals=Object.create(null);
-    }
+      readerPendingTotals=Object.create(null);readerAcknowledgedTotal=null;readerSyncPreview=null;
+     }
     groupDirectoryReady=totals.groupDirectoryReady===true;
     for(const [uid,total] of Object.entries(totals.memberCounts||{})){
       if(!savedMemberWirds.has(uid)&&Number.isSafeInteger(total)&&total>=0)savedMemberWirds.set(uid,total);
@@ -6318,9 +6349,28 @@ window.duroodClassicBridge = {
     app.style.visibility="visible";
   },
   tap(){if(currentUser())tapDurood();},
-  recoverPending(pending){this.pendingSaved(pending);},
-  pendingSaved(pending){
-    readerPendingTotals={...(pending||{})};
+  recoverPending(pending,status){this.pendingSaved(pending,status);},
+   readerAck(uid,confirmed){
+     const person=currentUser();
+     if(person?.uid!==uid||!confirmed||confirmed.side!==window.duroodCurrentSide)return;
+     if(!targetDateValid(confirmed.day)||![confirmed.total,confirmed.tasbih,confirmed.manual].every(n=>Number.isSafeInteger(n)&&n>=0))return;
+     readerAcknowledgedTotal=Math.max(readerAcknowledgedTotal??0,confirmed.total);
+     const entry=getReadingDay(person.id,confirmed.day);
+     entry.taps=Math.max(Number(entry.taps)||0,confirmed.tasbih);
+     entry.manual=Math.max(Number(entry.manual)||0,confirmed.manual);
+     persistReaderJournal(readerPendingTotals);
+   },
+   pendingSaved(pending,status){
+     readerPendingTotals={...(pending||{})};
+     const person=currentUser(),day=globalDateKey();
+     if(status?.busy&&person?.uid&&!readerSyncPreview){
+       // A realtime update may arrive before the journal removes the receipt.
+       // Hold the already displayed projection while saving to avoid duplication.
+       const saved=groupKnownDayRead(person,day,true)??dayCount(person,day);
+       const preview=groupReaderLiveFigures(null,null,saved,readerConfirmedTotal(),
+         Number(readerPendingTotals[day])||0,Object.values(readerPendingTotals).reduce((n,v)=>n+(Number(v)||0),0));
+       readerSyncPreview={uid:person.uid,day,today:preview.today,total:preview.total};
+     }else if(status&&!status.busy)readerSyncPreview=null;
     persistReaderJournal(pending);
     if(section==='wazifa-reader')updateReader();
     if(section==="wazifa-reader"){
@@ -6482,7 +6532,7 @@ import {auth,db} from "./firebase-client.js";
 import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=group-goal-heading-20261210-v67";
 import {loadMemberProfile,claimDeviceSession,watchDeviceSession,signOut,onAuthStateChanged,sessionId} from "./member-auth.js?release=auto-prayer-widget-20261207-v51";
 import {globalDay,globalNow,globalDayEnd,globalWeekStart,syncGlobalClock} from "./global-clock.js";
-import {localReadingDate,readingsSpark,invitationSpark,memberActiveSpark,memberDeleteSpark,classifyLegacyMemberSpark,profileNameSpark,prayerSaveSpark,prayerMonthSpark,prayerHistorySpark,groupMessagesSpark,sendGroupMessageSpark,resetMemberSessionSpark} from "./spark-data.js?release=royal-group-wazifa-rates-20261203-v12";
+import {localReadingDate,readingsSpark,invitationSpark,memberActiveSpark,memberDeleteSpark,classifyLegacyMemberSpark,profileNameSpark,prayerSaveSpark,prayerMonthSpark,prayerHistorySpark,groupMessagesSpark,sendGroupMessageSpark,resetMemberSessionSpark} from "./spark-data.js?release=group-live-backlog-20261214-v75";
 import {reauthenticateWithCredential,EmailAuthProvider,updatePassword,updateCurrentUser,signOut as firebaseSignOut} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {rollupSideGroup} from "./group-side-rollup.js";
 import {updateDoc,setDoc,deleteDoc,onSnapshot,writeBatch,serverTimestamp,collection,doc,getDoc,getDocs,getDocFromServer,getDocsFromServer,runTransaction,query,where,limit,orderBy,startAfter} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
@@ -6730,11 +6780,16 @@ window.duroodRefreshGroupHistory=async function(){
 const tasbihSync=createDurableTasbihSync({
  prefix:"durood-classic-counts-v3",autoSaveMs:300000,
  getUid:()=>auth.currentUser?.uid,
- send:op=>readingsSpark(op.count,op.day,true,true,op.id),
- onChange:()=>{
+ send:async op=>{
+   const uid=auth.currentUser?.uid;
+   const result=await readingsSpark(op.count,op.day,true,true,op.id);
+   if(uid&&auth.currentUser?.uid===uid)bridge.readerAck(uid,result?.confirmed);
+   return result;
+ },
+ onChange:status=>{
    const uid=auth.currentUser?.uid;
    if(uid&&uid===currentProfile?.uid&&uid===bridge.userForCurrent())
-     bridge.pendingSaved(tasbihSync.byDay("_durood_"));
+     bridge.pendingSaved(tasbihSync.byDay("_durood_"),status);
  }
 });
 function queueTasbihTap(){
@@ -6749,7 +6804,6 @@ function queueTasbihTap(){
  }
  try{window.parent.duroodSelectOfflineTask?.(uid,"_durood_");}catch{}
  bridge.tap();
- bridge.pendingSaved(tasbihSync.byDay("_durood_"));
 }
 // A swipe must not interrupt unsent recitations or Qaza writes.
 document.addEventListener("durood:before-refresh",event=>{
@@ -7355,7 +7409,7 @@ async function hydrate(){
     currentProfile=profile;
     tasbihSync.start(profile.uid);
     bridge.enter(profile,[profile],{});
-    bridge.recoverPending(tasbihSync.byDay("_durood_"));
+    bridge.recoverPending(tasbihSync.byDay("_durood_"),tasbihSync.status());
     tasbihSync.schedule(0);
     void loadPrivateQaza(profile);
     observeCounters(side);
