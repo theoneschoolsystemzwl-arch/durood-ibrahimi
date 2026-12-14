@@ -1353,7 +1353,7 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 .reader .reader-daily-strip .reader-metric{text-align:center}
 .reader .group-counter-grid>.reader-totals-strip{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;min-width:0;direction:rtl}
 .reader .reader-totals-strip .reader-metric{text-align:center}
-.reader .group-counter-grid>.reader-daily-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;align-items:stretch}
+.reader .group-counter-grid>.reader-daily-strip{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;align-items:stretch}
 .reader .group-reader-title-row{display:flex;align-items:center;gap:6px;min-width:0}
 .reader .group-reader-title-row h2{min-width:0;line-height:1.6}
 .reader .group-reader-title-row button[data-group-daily-goal]{flex:0 0 auto;min-height:34px;padding:3px 7px;font-size:clamp(.58rem,2.1vw,.8rem);line-height:1.55;white-space:normal;max-width:130px}
@@ -3882,18 +3882,21 @@ function groupCounterBoxes(){
  info(tr("Joined group total","شامل گروپ کا ورد"),"read-joined-group-total")+
  info(tr("My group","اپنا گروپ"),"read-owned-group")+
  info(tr("Own group total","اپنے گروپ کا ورد"),"read-global")+'</div>'+
- '<div class="reader-daily-strip">'+box(tr("Read today","آج پڑھا گیا"),"read-today")+box(tr("Remaining","باقی"),"read-remaining")+'</div></div>';
+ '<div class="reader-daily-strip">'+box(tr("Previous due remaining","پچھلا بقایا"),"read-previous-outstanding")+box(tr("Read today","آج پڑھا گیا"),"read-today")+box(tr("Remaining","باقی"),"read-remaining")+'</div></div>';
 }
 function refreshGroupCounterBoxes(){
  if(!document.getElementById("read-joined"))return {};
  const s=window.duroodGroupCounterSummary(true,true);
  const fmt=n=>Number.isSafeInteger(n)&&n>=0?formatNumber(n):"—";
- for(const [id,value] of [["read-joined",s.joined||"—"],["read-days",fmt(s.membershipDays)],["read-global",s.ownedGroupTotal||"—"],["read-joined-group",s.joinedCode||"—"],["read-joined-group-total",s.joinedGroupTotal||"—"],["read-owned-group",s.ownedCode||"—"],["read-all",fmt(s.total)],["read-annual-goal",fmt(s.annualGoal)],["read-community-total",dashboardTotalText()],["read-target",fmt(s.goal)],["read-target-to-date",fmt(s.targetToDate)],["read-surplus-to-date",fmt(s.surplusToDate)],["read-today",fmt(s.today)],["read-remaining",fmt(s.remaining)]]){
+ for(const [id,value] of [["read-joined",s.joined||"—"],["read-days",fmt(s.membershipDays)],["read-global",s.ownedGroupTotal||"—"],["read-joined-group",s.joinedCode||"—"],["read-joined-group-total",s.joinedGroupTotal||"—"],["read-owned-group",s.ownedCode||"—"],["read-all",fmt(s.total)],["read-annual-goal",fmt(s.annualGoal)],["read-community-total",dashboardTotalText()],["read-target",fmt(s.goal)],["read-target-to-date",fmt(s.targetToDate)],["read-surplus-to-date",fmt(s.surplusToDate)],["read-previous-outstanding",fmt(s.previousOutstanding)],["read-today",fmt(s.today)],["read-remaining",fmt(s.remaining)]]){
   const node=document.getElementById(id);if(node)node.textContent=value;
  }
  const goalButton=document.querySelector('.group-reader-title-row [data-group-daily-goal]');
  if(goalButton)goalButton.textContent=s.goal==null?tr("Save goal for the first time","پہلی دفعہ ہدف محفوظ کریں"):tr("Edit daily goal","روزانہ ہدف تبدیل کریں");
  const node=document.getElementById("read-remaining");if(node)node.style.color=s.remaining==null?"":s.remaining===0?"#6effa0":"#ff777f";
+ const previous=document.getElementById("read-previous-outstanding");
+ if(previous){previous.style.color=s.previousOutstanding==null?"":s.previousOutstanding===0?"#6effa0":"#ff777f";
+  previous.title=tr("Previous due still remaining after today's recitations","آج کے ہدف کے بعد اضافی تسبیح سے کم ہونے والا پچھلا بقایا");}
  const surplus=document.getElementById("read-surplus-to-date");if(surplus)surplus.style.color=s.surplusToDate>0?"#6effa0":"";
  const liveHint=tr("Live total includes unsaved tasbih. Save to confirm.","لائیو گنتی میں غیر محفوظ تسبیح بھی شامل ہے، مستقل محفوظ کرنے کے لیے Save دبائیں۔");
  for(const id of ["read-all","read-today","read-surplus-to-date"]){const el=document.getElementById(id);if(el)el.title=liveHint;}
