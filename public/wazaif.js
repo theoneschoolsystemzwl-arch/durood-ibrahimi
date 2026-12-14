@@ -1360,16 +1360,21 @@ function groupHistoryMarkup(w){
  const joined=raw?.toDate?.()??(Number.isFinite(raw?.seconds)?new Date(raw.seconds*1000):raw instanceof Date?raw:null);
  const membership=joined instanceof Date&&Number.isFinite(joined.getTime())?groupReadingDay(joined):null;
  if(!membership||membership>today)return '<p class="wz-history-note">رکنیت کی اصل تاریخ دستیاب ہونے تک روزانہ ریکارڈ نہیں دکھایا جا سکتا۔</p>';
- const start=membership;
- const rows=[];
- for(let day=today,i=0;day>=start&&i<Math.min(3660,state.historyLimit);i++,day=addDays(day,-1)){
-  const goal=memberGroupDailyGoal(w,day);
-  const saved=ownGroupDay(day),pending=wzSync.pending("_group_",day);
-  const count=saved,left=Math.max(0,goal-count),extra=Math.max(0,count-goal);
-  const cell=(label,n,klass="")=>'<div class="wz-ledger-slot"><span class="wz-ledger-label">'+label+'</span><span class="wz-ledger-item '+klass+'"><strong>'+fmt(n)+'</strong></span></div>';
-  rows.push('<section class="wz-history-entry '+(left?"wz-day-due":"wz-day-ok")+'"><div class="wz-clear-heading"><time datetime="'+esc(day)+'">'+esc(displayRecordDate(day))+'</time><span class="wz-clear-state">'+(left?"بقایا "+fmt(left):"✓ ہدف مکمل")+(extra?" • اضافی "+fmt(extra):"")+'</span></div><div class="wz-ledger-lines"><div class="wz-ledger-line wz-ledger-five">'+cell("ہدف",goal,"wz-ledger-goal")+cell("تسبیح",count,"wz-ledger-green")+cell("محفوظ",saved)+cell("سنک باقی",pending,"wz-ledger-yellow")+cell("باقی",left,"wz-ledger-total")+'</div></div></section>');
+ const start=membership,dates=[];
+ for(let day=start;day<=today;day=addDays(day,1)){
+  const saved=ownGroupDay(day);
+  dates.push({day,goal:memberGroupDailyGoal(w,day),count:state.groupDaysReady||saved>0?saved:null});
  }
- return '<p class="wz-help">تاریخِ رکنیت: '+esc(displayRecordDate(start))+' • میری مجموعی تسبیح: '+fmt(Number(state.groupMember?.total||0))+(state.groupDaysReady?"":" • ریکارڈ لوڈ ہو رہا ہے")+'<br>ہر دن کا ہدف الگ ہے۔ اضافی تعداد مجموعی شمار میں شامل ہے، اگلے دن کا ہدف کم نہیں ہوگا۔</p>'+rows.join("")+
+ // Same backward-only settlement as the Durood group reader and reminder.
+ const settled=window.duroodSettleGroupDates?.(dates)||[];
+ const rows=settled.slice(-Math.min(3660,state.historyLimit)).reverse().map(r=>{
+  const {day,goal,count,remaining:left,settledLater,usedForPrevious,extra}=r;
+  const pending=wzSync.pending("_group_",day);
+  const cell=(label,n,klass="")=>'<div class="wz-ledger-slot"><span class="wz-ledger-label">'+label+'</span><span class="wz-ledger-item '+klass+'"><strong>'+(n===null?"—":fmt(n))+'</strong></span></div>';
+  const status=left===null?"ریکارڈ لوڈ ہو رہا ہے":left?"بقایا "+fmt(left):settledLater?"✓ سابقہ بقایا مکمل":"✓ ہدف مکمل";
+  return '<section class="wz-history-entry '+(left===0?"wz-day-ok":"wz-day-due")+'"><div class="wz-clear-heading"><time datetime="'+esc(day)+'">'+esc(displayRecordDate(day))+'</time><span class="wz-clear-state">'+status+(settledLater?" • بعد میں پورا "+fmt(settledLater):"")+(usedForPrevious?" • پچھلے بقایا میں شامل "+fmt(usedForPrevious):"")+(extra?" • اضافی "+fmt(extra):"")+'</span></div><div class="wz-ledger-lines"><div class="wz-ledger-line wz-ledger-five">'+cell("ہدف",goal,"wz-ledger-goal")+cell("تسبیح",count,"wz-ledger-green")+cell("محفوظ",count)+cell("سنک باقی",pending,"wz-ledger-yellow")+cell("باقی",left,"wz-ledger-total")+'</div></div></section>';
+ });
+ return '<p class="wz-help">تاریخِ رکنیت: '+esc(displayRecordDate(start))+' • میری مجموعی تسبیح: '+fmt(Number(state.groupMember?.total||0))+(state.groupDaysReady?"":" • ریکارڈ لوڈ ہو رہا ہے")+'<br>آج کا ہدف پہلے پورا ہوگا، اضافی تلاوت پچھلے بقایا کو پورا کرے گی۔ باقی اضافی تعداد کل شمار میں محفوظ رہے گی، اگلے دن کا ہدف کم نہیں ہوگا۔</p>'+rows.join("")+
  (spanDays(start,today)>state.historyLimit?'<button type="button" class="wz-button" data-wazifa-action="history-more">مزید پرانا ریکارڈ</button>':"");
 }
 function groupCounterSummaryMarkup(){
@@ -1381,7 +1386,7 @@ function groupCounterSummaryMarkup(){
  box("گروپ کا مجموعی ورد",f(s.groupTotal))+
  box("میرا مجموعی ورد",f(s.total),sub("میرا سالانہ ورد",f(s.annual)))+
  box("روزانہ ہدف",f(s.goal),sub("آج پڑھا",f(s.today))+
- '<small>باقی <bdi style="color:'+(s.remaining==null?"inherit":s.remaining===0?"#6effa0":"#ff777f")+'">'+f(s.remaining)+'</bdi></small>');
+ '<small>پچھلا بقایا '+f(s.previousDue)+' · آج باقی <bdi style="color:'+(s.remaining==null?"inherit":s.remaining===0?"#6effa0":"#ff777f")+'">'+f(s.remaining)+'</bdi></small>');
 }
 function heroReadingState(group,w,record){
  const today=group?groupReadingDay():readingDay(),todayCount=group?ownGroupDay(today):(record.day===today?Math.max(0,Number(record.today)||0):0);
