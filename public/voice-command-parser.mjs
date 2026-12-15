@@ -38,11 +38,11 @@ export function parseRecitationCommand(input) {
     const start=tokens[wazifaIndex+1]==="نمبر" || tokens[wazifaIndex+1]==="number" ? wazifaIndex+2 : wazifaIndex+1;
     ordinalCandidate=numeric.find(n=>n.start===start);
   }
-  const add=/(شامل|ایڈ|\badd\b)/u.test(s);
+  const add=/(شامل|ایڈ|پڑھ\s*(?:لیا|لی|چکا|چکی)|\badd\b|\bread\s+\d+\b)/u.test(s);
   const subtract=/(کم\s*(?:کرو|کریں|کر\s*دو)?|منفی|\bsubtract\b|\bminus\b)/u.test(s);
   if(add===subtract)return {ok:false,reason:"missing-or-ambiguous-action"};
   if(!group&&!ordinalCandidate)return {ok:false,reason:"missing-wazifa-number"};
-  const after=numeric.filter(n=>group || n.start>ordinalCandidate.end);
+  const after=numeric.filter(n=>group || n!==ordinalCandidate);
   if(after.length!==1)return {ok:false,reason:"missing-or-ambiguous-amount"};
   const amount=after[0].value;
   if(!Number.isSafeInteger(amount)||amount<=0||amount>10000)
