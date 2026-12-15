@@ -6,6 +6,7 @@ export function parseRecitationCommand(input) {
  const digits="۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩०१२३४५६७८९";
  const t=input.normalize("NFKC").replace(/[۰-۹٠-٩०-९]/g,ch=>String(digits.indexOf(ch)%10))
  .replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[يى]/g,"ی").replace(/ك/g,"ک").toLowerCase();
+ if(/(?:^|[^\p{L}\p{N}])[-\u2212]\s*\d/u.test(t))return fail("amount-out-of-range");
  const tokens=t.match(/[\p{L}\p{M}\p{N}]+/gu)||[];
  const makeMap=rows=>{
    const map=new Map();
