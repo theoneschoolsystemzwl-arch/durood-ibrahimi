@@ -52,6 +52,8 @@ jobs:
           node --check public/service-worker.js
           node --check public/wazaif.js
           node --check public/wazaif-counter.js
+          node --check public/voice-count-ui.mjs
+          node --check public/voice-command-parser.mjs
           node --check public/wazifa-sharing.js
           node --check public/qaza-model.js
           node --check public/qaza-firebase.js
@@ -62,6 +64,7 @@ jobs:
       - name: Check application contracts
         run: |
           node tests/member-side-serial.test.mjs
+          node tests/voice-command-parser.test.mjs
           node tests/founder-group-code.test.cjs
           node tests/group-side-rollup.test.mjs
           node --check scripts/audit-member-counts.mjs

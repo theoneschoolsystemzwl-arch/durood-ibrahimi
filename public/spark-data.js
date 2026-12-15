@@ -190,7 +190,7 @@ export async function readingsSpark(amount,day=null,tasbih=false,groupWazifa=fal
   if(!tasbih && day!==globalDay())throw Error("آف لائن درود صرف پاکستان کے مطابق آج کی تاریخ میں شامل ہو سکتا ہے۔");
   const uid=requireUser();
   if(!Number.isSafeInteger(amount)||amount<1||amount>10000)throw Error("1 سے 10000 تک مکمل عدد درج کریں۔");
-  if(syncId!==null&&(!/^[a-f0-9]{32}$/.test(syncId)||!tasbih||amount>1000))
+  if(syncId!==null&&(!/^[a-f0-9]{32}$/.test(syncId)||amount>1000))
     throw Error("غلط تسبیح سنک شناخت۔");
   const receiptId=syncId||(!tasbih?crypto.randomUUID().replace(/-/g,""):null);
   const receipt=receiptId?doc(db,"memberWazaif",uid,"syncReceipts",receiptId):null;
@@ -246,7 +246,7 @@ export async function readingsSpark(amount,day=null,tasbih=false,groupWazifa=fal
     tx.set(doc(sideRef,"days",day),{day,total:increment(amount),updatedAt:serverTimestamp()},{merge:true});
     if(receipt)tx.set(receipt,{uid,...receiptTotals,kind:"durood",taskId:"_durood_",day,amount,
       source:tasbih?"tasbih":"manual",delta:amount,createdAt:serverTimestamp()});
-    return syncId?acknowledgement(ownTotal+amount,beforeTasbih+amount,beforeManual):{recorded:amount};
+    return syncId?acknowledgement(ownTotal+amount,beforeTasbih+(tasbih?amount:0),beforeManual+(tasbih?0:amount)):{recorded:amount};
   });
   return result??{recorded:amount};
 }
