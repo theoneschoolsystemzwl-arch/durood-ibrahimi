@@ -2218,6 +2218,7 @@ service cloud.firestore {
       allow delete: if self(uid) && currentMember();
     }
     // Exactly-once, self-only sync receipts; never allow updates or deletes.
+    // Optional daily balance pairs support confirmed save notifications.
     match /memberWazaif/{uid}/syncReceipts/{receiptId} {
       allow get: if self(uid) && currentMember();
       allow list: if self(uid) && currentMember() && request.query.limit != null && request.query.limit <= 100;
