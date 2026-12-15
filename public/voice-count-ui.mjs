@@ -47,7 +47,7 @@ modal.innerHTML='<h2>وظیفہ — آواز یا تحریر</h2>'+
 document.body.append(open,modal);
 const input=modal.querySelector("[data-command]"),status=modal.querySelector("[data-status]");
 const save=modal.querySelector("[data-save]");
-let pending=null,working=false;
+let pending=null,working=false,speechAmbiguous=false;
 const say=message=>{status.textContent=message;};
 function onVisible(){
  open.hidden=!verified()||document.getElementById("portal")?.hidden!==false;
@@ -72,17 +72,31 @@ mic.addEventListener("click",()=>{
  if(!API){say("اس موبائل یا براؤزر میں وائس ان پٹ دستیاب نہیں؛ آپ لکھ کر استعمال کر سکتے ہیں۔");return;}
  const recognition=new API();
  recognition.lang=(document.documentElement.lang==="en"?"en-US":"ur-PK");
- recognition.interimResults=false;recognition.maxAlternatives=1;
+ recognition.interimResults=false;recognition.maxAlternatives=4;
  recognition.onresult=event=>{
-   const transcript=event.results?.[0]?.[0]?.transcript;
-   if(transcript){input.value=transcript;save.hidden=true;pending=null;say("سنا گیا: "+transcript+"\nحساب چیک کریں دبائیں۔");}
+   const alternatives=Array.from(event.results?.[0]||[]);
+   const transcript=alternatives[0]?.transcript;
+   if(!transcript)return;
+   input.value=transcript;save.hidden=true;pending=null;
+   const valid=alternatives.map(a=>parseRecitationCommand(a.transcript)).filter(p=>p.ok);
+   const signatures=new Set(valid.map(p=>[p.scope,p.wazifaNumber,p.amount,p.operation,p.targetSerial].join("|")));
+   speechAmbiguous=signatures.size>1;
+   const confidence=Number(alternatives[0]?.confidence||0);
+   if(speechAmbiguous){
+     say("⚠️ ایک ہی آواز کی مختلف پہچان میں تعداد یا وظیفہ بدل رہا ہے۔ متن خود درست کیے بغیر گنتی محفوظ نہیں ہو سکتی۔\nسنا گیا: "+transcript);
+   }else if(confidence>0&&confidence<0.6){
+     say("⚠️ آواز کی پہچان غیر یقینی ہے۔ درج شدہ الفاظ، وظیفہ نمبر اور تعداد احتیاط سے دیکھیں۔\nسنا گیا: "+transcript);
+   }else{
+     say("سنا گیا: "+transcript+"\nگنتی محفوظ کرنے سے پہلے 'حساب چیک کریں' دبائیں۔");
+   }
  };
  recognition.onerror=event=>say("آواز سمجھ نہیں آئی ("+(event.error||"unknown")+"). کمانڈ لکھ کر بھی دے سکتے ہیں۔");
  try{recognition.start();say("بولیں، میں سن رہی ہوں…");}catch{say("مائیکروفون استعمال نہیں ہو سکا۔");}
 });
-input.addEventListener("input",()=>{if(!working){pending=null;save.hidden=true;say("");}});
+input.addEventListener("input",()=>{if(!working){pending=null;save.hidden=true;speechAmbiguous=false;say("");}});
 modal.querySelector("[data-review]").addEventListener("click",()=>{
  if(working||!verified())return;
+ if(speechAmbiguous){say("آواز کی پہچان میں تضاد ہے؛ پہلے متن درست کریں، پھر حساب چیک کریں۔");return;}
  const parsed=parseRecitationCommand(input.value);
  if(!parsed.ok){say("کمانڈ واضح نہیں۔ وظیفہ نمبر اور مقدار دوبارہ لکھیں۔ ("+parsed.reason+")");save.hidden=true;return;}
  if(parsed.targetSerial){
