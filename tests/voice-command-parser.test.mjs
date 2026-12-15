@@ -166,7 +166,7 @@ const reject=[
   ],
   [
     "کچھ پڑھا",
-    "missing-wazifa-number"
+    "missing-or-ambiguous-action"
   ],
   [
     "گروپ درود میں سو یا دو سو شامل کرو",
