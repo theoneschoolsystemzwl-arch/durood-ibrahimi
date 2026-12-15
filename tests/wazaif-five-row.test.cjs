@@ -338,8 +338,8 @@ assert(ringSelector.includes("max-width:100%;max-height:100%"),
   "the SVG must never exceed the circular button dimensions");
 // Remaining percentage is still displayed, but its colored progress moves
 // forward with completed work, rather than shrinking as the balance falls.
-assert(src.includes('set("wz-overall-detail",overallProgressDetail(s.totalGoal,total))'),
-  "overall calculation updates with the saved total");
+assert(src.includes('set("wz-overall-detail",overallProgressDetail(s.totalGoal,progressRead))'),
+  "overall calculation updates with the dated progress count");
 assert(reader.includes("<small>مجموعی ہدف</small>"),
   "top bar shows a compact total-goal label");
 assert(/function setWazifaImmersive\(enabled(?:,fromBack=false)?\)/.test(src)&&

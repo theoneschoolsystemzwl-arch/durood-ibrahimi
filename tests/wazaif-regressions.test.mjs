@@ -989,7 +989,7 @@ assert(source.includes('id="wz-catchup-remaining"'));
  ctx.setWzText(el,"2");assert.equal(text.data,"2","count updates preserve the existing DOM text node");
 }
 assert(readerMarkupSource.includes('id="wz-overall-detail"'));
-assert(source.includes('set("wz-overall-detail",overallProgressDetail(s.totalGoal,total))'));
+assert(source.includes('set("wz-overall-detail",overallProgressDetail(s.totalGoal,progressRead))'));
 assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===signature'));
 
 // The red bar uses exactly the same selected-date figures as the five tiles.
@@ -1020,4 +1020,31 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  ctx.syncArabicTicker();assert.equal(animations,1);assert.equal(vm.runInContext("wzTickerAnimation.currentTime",ctx),1234);
  vm.runInContext("wzArabicPaused=false;applyArabicTickerPause()",ctx);assert.equal(plays,1);assert.equal(vm.runInContext("wzTickerAnimation.currentTime",ctx),1234);
  assert.equal(line.style.animationPlayState,"running");
+}
+
+// Daily personal reader: use accrued dated targets (not a single day's goal),
+// separate previous debt from today's actual target, and update as queued
+// catch-up readings arrive. The persisted ledger is never changed here.
+{
+ const today="2026-12-15",start="2026-11-12";
+ const task={id:"W-4",kind:"daily",goal:300,startDate:start,day:"2026-12-02",today:300,total:3000,dailyLedger:{}};
+ for(let i=0;i<10;i++){const date=new Date(Date.parse(start)+i*86400000).toISOString().slice(0,10);task.dailyLedger[date]={count:300,tasbihCount:300};}
+ task.day="2026-11-21";
+ let queued=0;
+ const ctx=vm.createContext({readingDay:()=>today,dayOk:x=>!!x,addDays:(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10),
+ pausedOn:()=>false,targetForDay:()=>300,readingSources:(_,n)=>({tasbih:n,manual:0}),wzSync:{pending:(id,day,source)=>!source||source==="tasbih"?queued:0},
+ fixedPlan:()=>null,continuationActive:()=>false,state:{draftDay:today}});
+ const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
+ vm.runInContext(section("function datedProgress(record){","function historyEditMarkup(")+section("function selectedDayFigures(","// Read-only catch-up advice")+section("function heroReadingState(","// Reader-only Arabic ticker"),ctx);
+ let r=ctx.heroReadingState(false,task,task);
+ assert.equal(r.totalGoal,10200);assert.equal(r.total,3000);assert.equal(r.progressRead,3000);assert.equal(r.left,7200);
+ assert.equal(r.percent.toFixed(2),"29.41");assert.equal(r.dailyGoal,300);assert.equal(r.previous,6900);assert.equal(r.dayLeft,7200);
+ queued=400;r=ctx.heroReadingState(false,task,task);
+ assert.equal(r.total,3000);assert.equal(r.progressRead,3400);assert.equal(r.left,6800);
+ assert.equal(r.todayCount,400);assert.equal(r.previous,6800);assert.equal(r.dayLeft,6800);
+ assert.equal(task.total,3000);assert.equal(Object.keys(task.dailyLedger).length,10);
+ queued=0;
+ const legacy={...task,total:3500};r=ctx.heroReadingState(false,legacy,legacy);
+ assert.equal(r.total,3500);assert.equal(r.progressRead,3000);assert.equal(r.left,7200,"undated legacy records never erase dated obligations");
+ assert(source.includes('id="wz-mini-previous"')||source.includes('"wz-mini-previous"'));
 }

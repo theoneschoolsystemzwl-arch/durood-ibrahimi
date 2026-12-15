@@ -1248,3 +1248,6 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 #wazaif-root .wz-hero-reader .wz-ticker-pause[aria-pressed=true]{border-color:#ffe19c!important;background:#684a17!important;color:#fff!important}
 #wazaif-root .wz-hero-reader .wz-ticker-window{transform:translateZ(0);contain:layout paint;isolation:isolate}
 #wazaif-root .wz-hero-reader .wz-ticker-text{will-change:transform;backface-visibility:hidden;pointer-events:none}
+
+/* Separate actual daily target, live previous balance, read and remaining. */
+.wz-hero-reader .wz-session-card .wz-hero-six.wz-hero-six-daily{grid-template-columns:repeat(4,minmax(0,1fr))}
