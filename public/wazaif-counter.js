@@ -110,7 +110,15 @@ export async function recordPersonalWazifa(id,amount=1,day=readingDay(),
   throw Error("تعداد، وقت یا تاریخ درست نہیں۔");
  const receipt=syncId?doc(db,"memberWazaif",user.uid,"syncReceipts",syncId):null;
  return runTransaction(db,async tx=>{
-  if(receipt && (await tx.get(receipt)).exists())return {duplicate:true};
+  if(receipt){
+   const prior=await tx.get(receipt);
+   if(prior.exists()){
+    const saved=prior.data();
+    if(saved.taskId!==id||saved.day!==day||saved.amount!==Math.abs(amount)||(saved.delta??saved.amount)!==amount)
+     throw Error("سنک رسید کی تعداد یا تاریخ مختلف ہے۔");
+    return {duplicate:true,beforeDay:saved.beforeDay,afterDay:saved.afterDay,beforeTotal:saved.beforeTotal,afterTotal:saved.afterTotal,delta:amount};
+   }
+  }
   const ref=doc(db,"memberWazaif",user.uid,"items",id);
   const snap=await tx.get(ref);
   if(!snap.exists())throw Error("وظیفہ موجود نہیں ہے۔");
@@ -158,8 +166,9 @@ export async function recordPersonalWazifa(id,amount=1,day=readingDay(),
    total:previous+amount,day:latestDay,today:newToday,dailyLedger,
    lastReadingDay:day,lastReadingSource:source,updatedAt:serverTimestamp()
   });
+  const balances={beforeDay:prevCount,afterDay:newCount,beforeTotal:previous,afterTotal:previous+amount,delta:amount};
   if(receipt)tx.set(receipt,{uid:user.uid,kind:"personal",taskId:id,
-    beforeTotal:previous,afterTotal:previous+amount,delta:amount,inputMethod,day,amount:Math.abs(amount),source,createdAt:serverTimestamp()});
-  return {duplicate:false};
+    ...balances,inputMethod,day,amount:Math.abs(amount),source,createdAt:serverTimestamp()});
+  return {duplicate:false,...balances};
  });
 }

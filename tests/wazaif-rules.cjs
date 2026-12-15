@@ -612,7 +612,8 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
     "\nreturn {recordPersonalWazifa,recordGroupWazifaOnly};")(
     {currentUser:{uid:memberUid}},member,doc,runTransaction,serverTimestamp,()=>"2026-11-26");
   const receipt1="11111111111111111111111111111111",receipt2="22222222222222222222222222222222";
-  const priorPersonal=(await getDoc(privateRef)).data().total;
+  const priorPersonalData=(await getDoc(privateRef)).data();
+  const priorPersonal=priorPersonalData.total,priorDay=priorPersonalData.dailyLedger?.["2026-11-24"]?.count||0;
   await assertSucceeds(ctx.recordPersonalWazifa(privateRef.id,100,"2026-11-24",{durationMs:10000,intervals:100,syncId:receipt1}));
   await assertSucceeds(ctx.recordPersonalWazifa(privateRef.id,100,"2026-11-24",{durationMs:10000,intervals:100,syncId:receipt1}));
   if((await getDoc(privateRef)).data().total!==priorPersonal+100)throw Error("Personal Save must add exactly 100 once");
@@ -624,7 +625,9 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
   const logRef=client=>collection(client,"memberWazaif",memberUid,"syncReceipts");
   const logQuery=client=>query(logRef(client),where("taskId","==",privateRef.id),where("day","==","2026-11-24"),limit(100));
   const log=await assertSucceeds(getDocs(logQuery(member)));
-  if(!log.docs.some(row=>row.id===receipt1&&row.data().delta===100&&row.data().inputMethod==="tasbih"))throw Error("Saved count missing from member log");
+  if(!log.docs.some(row=>row.id===receipt1&&row.data().delta===100&&row.data().inputMethod==="tasbih"&&row.data().beforeDay===priorDay&&row.data().afterDay===priorDay+100))throw Error("Saved count or exact daily balances missing from member log");
+  await assertSucceeds(getDocs(query(logRef(member),where("day","==","2026-11-24"),limit(100))));
+  await assertFails(getDocs(query(logRef(other),where("day","==","2026-11-24"),limit(100))));
   await assertFails(getDocs(logQuery(other)));
   await assertFails(getDocs(logRef(member)));
   console.log("Production personal/group Save 100 and receipt retry passed.");

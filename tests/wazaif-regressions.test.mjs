@@ -1048,3 +1048,22 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert.equal(r.total,3500);assert.equal(r.progressRead,3000);assert.equal(r.left,7200,"undated legacy records never erase dated obligations");
  assert(source.includes('id="wz-mini-previous"')||source.includes('"wz-mini-previous"'));
 }
+
+ // Manual save receipt math: daily values take precedence over lifetime balances.
+ {
+ const a=source.indexOf("function receiptMath("),b=source.indexOf("function receiptLabel(",a);
+ const context=vm.createContext({fmt:n=>Number(n).toLocaleString("en"),Number,Math});
+ vm.runInContext(source.slice(a,b),context);
+ const getMath=vm.runInContext("receiptMath",context),merge=vm.runInContext("mergeReceiptMath",context),equation=vm.runInContext("receiptEquation",context);
+ const first={beforeDay:3100,afterDay:3200,beforeTotal:90039,afterTotal:90139,delta:100};
+ assert.equal(equation(getMath(first)),"3,100 + 100 = 3,200");
+ assert.equal(equation(getMath({beforeDay:3200,afterDay:3090,delta:-110})),"3,200 − 110 = 3,090");
+ assert.equal(getMath({beforeTotal:90039,afterTotal:90139,delta:100}).kind,"total");
+ assert.equal(equation(merge(merge(null,first),{beforeDay:3200,afterDay:3310,delta:110})),"3,100 + 210 = 3,310");
+ assert.equal(equation(merge(merge(null,first),{beforeDay:3300,afterDay:3410,delta:110})),"","Concurrent intervening receipts must not create a false equation");
+ assert.equal(equation(getMath({beforeDay:3100,afterDay:3299,delta:100})),"");
+ assert(source.includes('where("day","==",day)')&&source.includes('getDocsFromServer(query(ref,...filters,limit(100)))'));
+ assert(source.includes("showReceiptSuccess(task,day,signedAmount,op.confirmedBalance,verifiedCount)"));
+ assert(counter.includes("beforeDay:prevCount,afterDay:newCount"));
+ assert(rules.includes("'beforeDay','afterDay'"));
+ }

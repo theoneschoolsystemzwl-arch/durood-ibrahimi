@@ -1251,3 +1251,27 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 
 /* Separate actual daily target, live previous balance, read and remaining. */
 .wz-hero-reader .wz-session-card .wz-hero-six.wz-hero-six-daily{grid-template-columns:repeat(4,minmax(0,1fr))}
+
+/* Compact save notification bar, collapsed until opened. */
+.wz-receipt-bar{border:1px solid #c6a66b;border-radius:11px;overflow:hidden;margin:0 0 8px;color:#f3fff6;background:#123a2d;font:inherit;text-align:start}
+.wz-receipt-bar .wz-receipt-toggle{display:flex;align-items:center;justify-content:space-between;gap:9px;width:100%;min-height:36px;padding:5px 11px;color:#fff5d7;background:#164d37;border:0;border-radius:0;font:inherit;cursor:pointer}
+.wz-receipt-toggle strong{flex:1;text-align:start;font-weight:800}
+.wz-receipt-toggle>span{font:900 20px/1 system-ui}
+.wz-receipt-bar #wz-receipt-panel{padding:8px;max-height:56vh;overflow:auto;overscroll-behavior:contain}
+.wz-receipt-bar #wz-receipt-panel[hidden]{display:none}
+.wz-receipt-controls{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:space-between;margin:0 0 8px}
+.wz-receipt-controls label{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.wz-receipt-controls input,.wz-receipt-controls button{font:inherit;color:#123a2d;background:#fff;border:1px solid #a5ccaf;border-radius:7px;padding:5px 8px;min-height:33px;max-width:100%}
+.wz-receipt-group{border:1px solid #72998577;border-radius:8px;margin:8px 0;padding:0 8px;background:#224d3b}
+.wz-receipt-group h3{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0;padding:6px 1px;border-bottom:1px solid #94c1a377;color:#ffe3a5;font-size:1rem}
+.wz-receipt-group h3 small{font:700 .79rem system-ui}
+.wz-receipt-entry,.wz-receipt-success{display:flex;align-items:center;gap:9px;padding:7px 6px;border-bottom:1px solid #94c1a333}
+.wz-receipt-entry:last-child{border:0}
+.wz-receipt-entry>div,.wz-receipt-success>div{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px;line-height:1.55;overflow-wrap:anywhere}
+.wz-receipt-entry small,.wz-receipt-success small{color:#d8efdf;font-size:.77rem}
+.wz-receipt-entry strong,.wz-receipt-equation{font:850 1.08rem/1.35 system-ui;color:#fff}
+.wz-receipt-check{display:grid;place-items:center;flex:none;width:27px;height:27px;border-radius:50%;background:#d8fbe2;color:#146537;font:900 19px/1 system-ui}
+.wz-receipt-success{background:#0a5832;color:white}
+.wz-receipt-success>div>strong{color:#e9ffeb;font-weight:850}
+.wz-receipt-toast{position:fixed;z-index:9500;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translateX(-50%);width:min(94vw,425px);box-sizing:border-box;border:2px solid #a0e8a5;border-radius:12px;box-shadow:0 7px 26px #001d16aa;padding:10px 12px}
+.wz-receipt-toast button{flex:none;align-self:flex-start;color:white;border:1px solid #92d4aa;background:#236344;border-radius:6px;min-height:28px;width:28px;font:800 19px/1 system-ui}

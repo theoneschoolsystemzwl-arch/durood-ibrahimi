@@ -2225,7 +2225,7 @@ service cloud.firestore {
       allow create: if self(uid) && currentMember() &&
         receiptId.matches('^[a-f0-9]{32}$') &&
         request.resource.data.keys().hasOnly([
-          'uid','kind','taskId','day','amount','source','createdAt','delta','inputMethod','beforeTotal','afterTotal']) &&
+          'uid','kind','taskId','day','amount','source','createdAt','delta','inputMethod','beforeTotal','afterTotal','beforeDay','afterDay']) &&
         request.resource.data.keys().hasAll([
           'uid','kind','taskId','day','amount','source','createdAt']) &&
         request.resource.data.uid == uid &&
@@ -2246,7 +2246,13 @@ service cloud.firestore {
            request.resource.data.afterTotal is int && request.resource.data.afterTotal >= 0 &&
            request.resource.data.afterTotal - request.resource.data.beforeTotal ==
              request.resource.data.get('delta', request.resource.data.amount))) &&
-        (!('inputMethod' in request.resource.data) || request.resource.data.inputMethod in ['manual','tasbih']) &&
+        ((!('beforeDay' in request.resource.data) && !('afterDay' in request.resource.data)) ||
+           (request.resource.data.kind == 'personal' &&
+            request.resource.data.beforeDay is int && request.resource.data.beforeDay >= 0 &&
+            request.resource.data.afterDay is int && request.resource.data.afterDay >= 0 &&
+            request.resource.data.afterDay - request.resource.data.beforeDay ==
+              request.resource.data.get('delta', request.resource.data.amount))) &&
+         (!('inputMethod' in request.resource.data) || request.resource.data.inputMethod in ['manual','tasbih']) &&
         request.resource.data.source in ['tasbih','manual'] &&
         request.resource.data.createdAt == request.time;
     }

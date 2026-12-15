@@ -2,7 +2,7 @@
 // No personal task is ever stored in another member's browser or Firestore path.
 import {auth,db} from "./firebase-client.js";
 import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=group-goal-heading-20261210-v67";
-import {readingDay,groupReadingDay,recordPersonalWazifa,recordGroupWazifaOnly} from "./wazaif-counter.js?v=group-rates-20261203-v1";
+import {readingDay,groupReadingDay,recordPersonalWazifa,recordGroupWazifaOnly} from "./wazaif-counter.js?v=receipt-day-balances-20261215-v80";
 import {collection,doc,onSnapshot,query,limit,serverTimestamp,setDoc,updateDoc,deleteDoc,runTransaction,getDocFromServer,getDocsFromServer,where,startAfter,orderBy}
   from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import {wazifaSerial,validMemberSerial,assignLegacyWazifaSerial,createPersonalWazifaWithSerial,
@@ -590,6 +590,7 @@ function updatePendingBell(count,open,recoveryCount=0){
  if(badge){badge.hidden=count===0;badge.textContent=String(count);}
 }
 function refreshPendingNotice(){
+ refreshReceiptBar();
  try{window.dispatchEvent(new Event('durood-widget-sync'));}catch{}
  const host=$("#wz-dashboard-pending");
  if(!host)return;
@@ -1773,6 +1774,124 @@ function logText(en,ur,id){
  const lang=document.documentElement.lang;
  return lang==="ur"?ur:lang==="id"?id:en;
 }
+// Confirmed, date-wise save notifications. No Firestore reads while collapsed.
+let receiptNotice={uid:null,open:false,day:"",rows:[],busy:false,error:false,loaded:false,latest:null,toast:false,request:0};
+let receiptToastTimer=null;
+function receiptMath(row){
+ const delta=Number.isSafeInteger(row?.delta)?row.delta:Number.isSafeInteger(row?.beforeTotal)&&Number.isSafeInteger(row?.afterTotal)?row.afterTotal-row.beforeTotal:null;
+ if(!Number.isSafeInteger(delta))return null;
+ for(const [a,b,kind] of [["beforeDay","afterDay","day"],["beforeTotal","afterTotal","total"]])
+  if(Number.isSafeInteger(row[a])&&Number.isSafeInteger(row[b])&&row[a]>=0&&row[b]>=0&&row[b]-row[a]===delta)return {before:row[a],after:row[b],delta,kind};
+ return null;
+}
+function mergeReceiptMath(previous,result){
+ const next=receiptMath(result);
+ if(!previous)return next?{...next,continuous:true}:{continuous:false};
+ if(!next||!previous.continuous||previous.kind!==next.kind||previous.after!==next.before)return {continuous:false};
+ return {...previous,after:next.after,delta:previous.delta+next.delta};
+}
+function receiptEquation(balance){
+ if(!balance||balance.continuous===false)return "";
+ return fmt(balance.before)+(balance.delta<0?" − ":" + ")+fmt(Math.abs(balance.delta))+" = "+fmt(balance.after);
+}
+function receiptLabel(kind){return kind==="day"?logText("Daily count","روزانہ شمار","Jumlah harian"):logText("Overall count","مجموعی شمار","Jumlah keseluruhan");}
+function receiptTaskName(id){
+ if(id==="_group_"||id==="_durood_")return logText("Group","گروپ وظیفہ","Wazifa grup")+" · "+currentGroup().title;
+ const task=state.personal.find(item=>item.id===id);
+ return task?wazifaSerial(task)+" · "+task.title:logText("Archived wazifa","سابقہ وظیفہ","Wazifa arsip")+" · "+id;
+}
+function receiptDayLimit(){return [readingDay(),groupReadingDay()].sort().at(-1);}
+function resetReceiptNotice(uid){
+ clearTimeout(receiptToastTimer);
+ receiptNotice={uid,open:false,day:receiptDayLimit(),rows:[],busy:false,error:false,loaded:false,latest:null,toast:false,request:0};
+}
+function receiptNoticeRows(rows){
+ const groups=new Map();
+ for(const row of rows.slice().sort((a,b)=>b.createdAt.seconds-a.createdAt.seconds||b.createdAt.nanoseconds-a.createdAt.nanoseconds)){
+  const id=row.taskId==="_durood_"?"_group_":row.taskId;
+  if(!groups.has(id))groups.set(id,[]);
+  groups.get(id).push(row);
+ }
+ const time=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Karachi",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+ return Array.from(groups,([id,items])=>'<section class="wz-receipt-group"><h3 dir="auto">'+esc(receiptTaskName(id))+' <small>'+fmt(items.length)+'</small></h3>'+
+  items.map(row=>{
+   const balance=receiptMath(row),equation=receiptEquation(balance);
+   const method=(row.inputMethod||row.source)==="manual"?logText("Manual","دستی","Manual"):logText("Tasbih","تسبیح","Tasbih");
+   const delta=Number.isSafeInteger(row.delta)?row.delta:null;
+   return '<div class="wz-receipt-entry"><span class="wz-receipt-check" aria-label="'+logText("Saved","محفوظ","Tersimpan")+'">✓</span><div><small>'+esc(time.format(row.createdAt.toDate()))+' PKT · '+method+'</small>'+
+    (equation?'<strong><bdi dir="ltr">'+esc(equation)+'</bdi></strong><small>'+receiptLabel(balance.kind)+'</small>':'<strong><bdi dir="ltr">'+(delta===null?"±":delta<0?"−":"+")+fmt(Math.abs(delta??row.amount))+'</bdi></strong>')+'</div></div>';
+  }).join("")+'</section>').join("");
+}
+function receiptSuccessMarkup(latest){
+ if(!latest)return "";
+ const balance=latest.balance,equation=receiptEquation(balance);
+ return '<div class="wz-receipt-success wz-receipt-toast" role="status"><span class="wz-receipt-check" aria-hidden="true">✓</span><div><strong>'+logText("Successfully saved","کامیابی سے محفوظ ہوگیا","Berhasil disimpan")+'</strong><small dir="auto">'+esc(latest.title)+' · <bdi>'+esc(latest.day)+'</bdi></small>'+
+  (equation?'<b class="wz-receipt-equation"><bdi dir="ltr">'+esc(equation)+'</bdi></b><small>'+receiptLabel(balance.kind)+'</small>':'<bdi dir="ltr">'+(latest.delta<0?"−":"+")+fmt(Math.abs(latest.delta))+'</bdi>')+
+  (latest.verifiedCount!==null&&(!equation||balance.kind!=="day")?'<small>'+logText("Current day total","اس تاریخ کا موجودہ کل","Jumlah tanggal ini")+' <bdi>'+fmt(latest.verifiedCount)+'</bdi></small>':'')+'</div>'+
+  '<button type="button" data-receipt-close aria-label="'+logText("Close","بند کریں","Tutup")+'">×</button></div>';
+}
+function refreshReceiptBar(){
+ const main=$("#main-content"),pending=$("#wz-dashboard-pending"),uid=auth.currentUser?.uid;
+ if(!main||!pending||pending.dataset.recoveryOnly==="true"||!uid||state.profile?.uid!==uid){
+  $("#wz-receipt-bar")?.remove();if(receiptNotice.uid!==uid)resetReceiptNotice(uid||null);return;
+ }
+ if(receiptNotice.uid!==uid)resetReceiptNotice(uid);
+ let bar=$("#wz-receipt-bar");
+ if(!bar){
+  bar=document.createElement("section");bar.id="wz-receipt-bar";bar.className="wz-receipt-bar";
+  bar.setAttribute("aria-label",logText("Save notifications","محفوظ انٹریوں کی اطلاعات","Notifikasi penyimpanan"));main.prepend(bar);
+ }
+ const book=receiptNotice,date=book.day||receiptDayLimit();
+ const button='<button type="button" class="wz-receipt-toggle" data-receipt-toggle aria-expanded="'+book.open+'" aria-controls="wz-receipt-panel"><span aria-hidden="true">✓</span><strong>'+logText("Save notifications","محفوظ انٹریوں کی اطلاعات","Notifikasi penyimpanan")+'</strong><span aria-hidden="true">'+(book.open?"−":"+")+'</span></button>';
+ const results=book.busy?'<p role="status">'+logText("Loading confirmed receipts…","تصدیق شدہ رسیدیں لوڈ ہو رہی ہیں…","Memuat bukti terkonfirmasi…")+'</p>':
+  book.error?'<p role="alert">'+logText("Could not load receipts. Please refresh.","رسیدیں لوڈ نہیں ہو سکیں؛ دوبارہ تازہ کریں۔","Gagal memuat bukti.")+'</p>':
+  book.loaded?(book.rows.length?receiptNoticeRows(book.rows):'<p>'+logText("No saved receipts on this date.","اس تاریخ کی کوئی محفوظ رسید نہیں۔","Tidak ada bukti pada tanggal ini.")+'</p>'):"";
+ const panel=book.open?'<div id="wz-receipt-panel"><div class="wz-receipt-controls"><label>'+logText("Ledger date","کھاتے کی تاریخ","Tanggal catatan")+' <input type="date" data-receipt-day value="'+esc(date)+'" max="'+receiptDayLimit()+'"></label><button type="button" data-receipt-refresh>'+logText("Refresh","تازہ کریں","Muat ulang")+'</button></div>'+results+'</div>':'<div id="wz-receipt-panel" hidden></div>';
+ const html=button+panel+(book.toast?receiptSuccessMarkup(book.latest):"");
+ if(bar.innerHTML!==html)bar.innerHTML=html;
+}
+async function loadReceiptNotice(){
+ const book=receiptNotice,uid=book.uid,day=book.day;
+ if(!book.open||!uid||auth.currentUser?.uid!==uid||!dayOk(day))return;
+ const request=++book.request;
+ book.busy=true;book.error=false;book.loaded=false;book.rows=[];refreshReceiptBar();
+ const rows=[];
+ try{
+  const ref=collection(db,"memberWazaif",uid,"syncReceipts");
+  let cursor=null;
+  do{
+   const filters=[where("day","==",day)];if(cursor)filters.push(startAfter(cursor));
+   const page=await getDocsFromServer(query(ref,...filters,limit(100)));
+   if(receiptNotice!==book||book.request!==request||auth.currentUser?.uid!==uid)return;
+   rows.push(...page.docs.map(d=>({...d.data(),receiptId:d.id})).filter(row=>row.day===day&&row.createdAt?.toDate));
+   cursor=page.size===100?page.docs[page.size-1]:null;
+  }while(cursor);
+  book.rows=rows;book.loaded=true;
+ }catch(error){if(receiptNotice===book&&book.request===request)book.error=true;}
+ finally{if(receiptNotice===book&&book.request===request){book.busy=false;refreshReceiptBar();}}
+}
+function showReceiptSuccess(task,day,delta,balance,verifiedCount){
+ if(receiptNotice.uid!==auth.currentUser?.uid)resetReceiptNotice(auth.currentUser?.uid);
+ receiptNotice.latest={title:wazifaSerial(task)+" · "+task.title,day,delta,balance,verifiedCount};receiptNotice.toast=true;
+ clearTimeout(receiptToastTimer);
+ receiptToastTimer=setTimeout(()=>{receiptNotice.toast=false;refreshReceiptBar();},8500);
+ refreshReceiptBar();
+ if(receiptNotice.open){receiptNotice.day=day;void loadReceiptNotice();}
+}
+document.addEventListener("click",event=>{
+ const button=event.target?.closest?.("#wz-receipt-bar button");if(!button)return;
+ if(button.hasAttribute("data-receipt-toggle")){
+  receiptNotice.open=!receiptNotice.open;
+  if(receiptNotice.open)void loadReceiptNotice();
+  else{receiptNotice.request++;receiptNotice.busy=false;refreshReceiptBar();}
+ }else if(button.hasAttribute("data-receipt-refresh"))void loadReceiptNotice();
+ else if(button.hasAttribute("data-receipt-close")){receiptNotice.toast=false;refreshReceiptBar();}
+});
+document.addEventListener("change",event=>{
+ const input=event.target?.closest?.("#wz-receipt-bar [data-receipt-day]");if(!input)return;
+ if(dayOk(input.value)&&input.value<=receiptDayLimit()){receiptNotice.day=input.value;void loadReceiptNotice();}
+ else input.value=receiptNotice.day;
+});
 function renderLog(root){
  const t=logText, all=logBook.task==="_all_", group=logBook.task==="_group_";
  const task=group?currentGroup():state.personal.find(row=>row.id===logBook.task);
@@ -2900,10 +3019,11 @@ document.addEventListener("submit",event=>{
       const step=Math.min(1000,amount-op.saved);
       const index=Math.floor(op.saved/1000);
       // The same receipt ID is replayed on retries, never counted twice.
-      await recordPersonalWazifa(task.id,operation==="remove"?-step:step,day,{
+      const result=await recordPersonalWazifa(task.id,operation==="remove"?-step:step,day,{
         durationMs:0,intervals:0,source:op.source==="tasbih"&&op.amount>0?"tasbih":"manual",
         inputMethod:"manual",syncId:manualReceipt(op.token,index)
       });
+      op.confirmedBalance=mergeReceiptMath(op.saved>0?(op.confirmedBalance||{continuous:false}):null,result);
       op.saved+=step;
       storeManualOperation(key,op);
     }
@@ -2935,6 +3055,7 @@ document.addEventListener("submit",event=>{
     state.shareNotice=displayRecordDate(day)+" — دستی "+(signedAmount<0?"کمی ":"اضافہ ")+fmt(amount)+" محفوظ ہوگیا۔"+(verifiedCount===null?" ریکارڈ کی تازہ تصدیق باقی ہے۔":" اس تاریخ کا کل: "+fmt(verifiedCount));
     refreshHeroReader();
     const note=$("#wz-session-note");if(note)note.textContent=state.shareNotice;
+    showReceiptSuccess(task,day,signedAmount,op.confirmedBalance,verifiedCount);
    })
    .catch(error=>{
     if(feedback){
