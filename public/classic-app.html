@@ -1239,7 +1239,7 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 </style>
 <link rel="stylesheet" href="./emerald.css?v=3">
 <link rel="stylesheet" href="./wazaif.css?v=manual-popup-save-only-20261130-v8">
-<link rel="stylesheet" href="./wazaif-rollover.css?v=wazifa-save-notifications-20261215-v80">
+<link rel="stylesheet" href="./wazaif-rollover.css?v=daily-progress-20261216-v81">
 <script defer src="./pull-refresh.js?v=group-goal-heading-20261210-v67"></script>
 <link rel="stylesheet" href="./prayer-calendar-fix.css?v=ledger-no-scroll-20261123-v6">
 
@@ -1711,6 +1711,25 @@ recovery-notices[hidden]{display:none!important}
 :root[data-theme] body .prayer-timing .prayer-details summary:focus-visible {
   outline-color:var(--prayer-settings-ink)!important;
 }
+</style>
+<style>
+.daily-progress{min-width:0;line-height:1.4}
+.daily-progress .dp-label{font:600 .66rem/1.3 system-ui,sans-serif;opacity:.88}
+.daily-progress .dp-percent{font:800 .95rem/1.2 system-ui,sans-serif}
+.daily-progress .dp-percent.is-complete{color:#22e5a0}
+.daily-progress .dp-percent.is-warning{color:#ffd36a}
+.daily-progress .dp-percent.is-pending{color:#ff8585}
+.daily-progress-compact{display:flex;flex-direction:column;align-items:center;gap:1px;margin-bottom:3px;white-space:nowrap}
+.daily-progress-compact .dp-label{font-size:clamp(.54rem,2.1vw,.68rem)}
+.daily-progress-profile{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.daily-progress-profile .dp-fraction{opacity:.85;font:600 .7rem/1.3 system-ui,sans-serif}
+.daily-progress-banner{display:grid;gap:6px;padding:9px 12px;border:1px solid var(--line,#23896b);border-radius:12px;background:var(--surface,#07372a);margin:5px 0}
+.dp-banner-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.daily-progress-banner .dp-percent{font-size:1.35rem}
+.dp-bar{width:100%;height:6px;accent-color:#25bb86}
+.dp-day-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;text-align:center;font-size:.73rem}
+.dp-day-grid span{display:grid;gap:2px}
+.dp-day-grid bdi{font:800 .9rem/1.2 system-ui,sans-serif}
 </style>
 </head>
 <body>
@@ -2363,7 +2382,7 @@ function profileDetails(person) {
     tr("</small></div></div><button class=\"button secondary\" data-action=\"nav\" data-value=\"directory\">Back to users</button></div>", '</small></div></div><button class="button secondary" data-action="nav" data-value="directory">صارفین پر واپس</button></div>') +
     '<div class="member-profile-status member-login-status" data-login-uid="'+esc(person.uid||"")+'" data-login-disabled="'+(person.disabled?'1':'0')+'">'+memberLoginMarkup(person.uid,person.disabled)+'</div>'+
     '<div class="member-profile-summary">'+stat(tr("Total Durood","کل درود"),displayNumber(score(person,"all","current")))+stat(tr("Group","گروپ"),esc(joinedGroupName(person.id)))+stat(tr("Level","لیول"),esc(String(memberLevel(person))))+'</div>'+
-    '<dl class="detail-grid member-profile-details">' + values.map(([key,value]) => '<div><dt>' + key + '</dt><dd dir="auto">' + esc(value || '—') + '</dd></div>').join('') +
+    dailyProgressMarkup(person,"banner")+'<dl class="detail-grid member-profile-details">' + values.map(([key,value]) => '<div><dt>' + key + '</dt><dd dir="auto">' + esc(value || '—') + '</dd></div>').join('') +
     '</dl>'+familyProfileCheckbox(person)+(currentUser()?.isOwner&&person.uid?'<div class="form-actions"><button type="button" class="button secondary" data-action="check-member-photo" data-value="'+person.id+'">Firebase سے تصویر لوڈ کریں</button></div>'+feedback("member-photo-check")+
       "":"")+'</section>' + (person.isOwner ? '' :
       tr("<section class=\"panel section\"><div class=\"panel-head\"><h2>Manage account</h2><span class=\"account-status", '<section class="panel section"><div class="panel-head"><h2>اکاؤنٹ کا انتظام</h2><span class="account-status') +
@@ -2605,7 +2624,7 @@ function profileCard(person) {
     (!person.isOwner?'<small class="muted member-community-line">'+tr("Total members in community","کمیونٹی کے کل ارکان")+' · <bdi>'+(groupDirectoryReady?displayNumber(visibleMembers().filter(p=>p.gender===person.gender).length):'—')+'</bdi></small>'+
     '<small class="muted member-community-line">'+tr("Your group","آپ کا گروپ")+' · <bdi dir="ltr">'+esc(joinedGroupName(person.id))+'</bdi></small>':'')+
     '<small class="muted">'+tr("Login ID","لاگ اِن آئی ڈی")+' <bdi>'+esc(person.username)+'</bdi></small>' +
-    ur(tr("Member since <bdi>", 'رکنیت کی تاریخ <bdi>') + esc(membershipDateLabel(person)) + '</bdi>','small','join-date') + '</div></div>' +
+    ur(tr("Member since <bdi>", 'رکنیت کی تاریخ <bdi>') + esc(membershipDateLabel(person)) + '</bdi>','small','join-date') + dailyProgressMarkup(person) + '</div></div>' +
     tr("<div class=\"profile-card-foot\"><span class=\"profile-logout-controls\"><button class=\"button secondary logout\" data-action=\"logout\">Log out</button>", '<div class="profile-card-foot"><span class="profile-logout-controls"><button class="button secondary logout" data-action="logout">لاگ آؤٹ</button>') + pendingBellMarkup() + '</span>' +
     '<span class="royal-rs-label" dir="ltr">My Earning: <bdi data-royal-rs aria-live="polite">—</bdi> RS</span>' + '<span class="pill account-id">' + displayId(person.id) + '<span aria-hidden="true">·</span>' + role +
     '<span aria-hidden="true">·</span>' + tr('Level','لیول') + ' <bdi data-profile-member-level>' + formatNumber(memberLevel(person)) + '</bdi>' +
@@ -3008,6 +3027,59 @@ function liveFeed() {
 
 let todayReaders=null,previousDayReaders=null,readerListDay=null,readerListError=false;
 let readerGoalsByUid=new Map();
+// Per-day consistency, separate from cumulative totals and backlog settlements.
+let dailyProgressDirectory=new Map(),dailyProgressReads={male:new Map(),female:new Map()};
+function dailyProgressSummary(meta,goals,end,readDay){
+ if(!targetDateValid(meta?.joined)||!targetDateValid(end)||!Array.isArray(goals))return null;
+ if(meta.active===false&&targetDateValid(meta.inactiveDay)&&meta.inactiveDay<end)end=meta.inactiveDay;
+ const rows=goals.filter(r=>targetDateValid(r.date)&&Number.isSafeInteger(r.goal)&&r.goal>=0&&r.goal<=1000000).sort((a,b)=>a.date.localeCompare(b.date));
+ if(!rows.length)return null;
+ const from=meta.joined>rows[0].date?meta.joined:rows[0].date;
+ let completed=0,days=0,i=0;
+ for(let day=from;day<=end;day=targetAddDays(day,1)){
+  while(i+1<rows.length&&rows[i+1].date<=day)i++;
+  const goal=rows[i].date<=day?rows[i].goal:0;
+  if(goal<=0)continue;
+  const count=readDay(day);
+  if(!Number.isSafeInteger(count)||count<0)return null;
+  days++;if(count>=goal)completed++;
+ }
+ if(!days)return null;
+ const percent=completed===days?100:Math.min(99.9,Math.round(completed*1000/days)/10);
+ return {days,completed,missed:days-completed,percent};
+}
+function dailyProgressFor(uid,end=globalDateKey()){
+ const entry=dailyProgressDirectory.get(uid);
+ if(!entry)return null;
+ return dailyProgressSummary(entry.meta,entry.daily,end,day=>{
+  const records=dailyProgressReads[entry.meta.gender]?.get(day);
+  return records?(records.has(uid)?records.get(uid):0):null;
+ });
+}
+function dailyProgressContents(uid,end,kind){
+ const p=dailyProgressFor(uid,end),value=p?String(p.percent)+'%':'—';
+ const color=p?p.percent===100?' is-complete':p.percent>=80?' is-warning':' is-pending':'';
+ const label="Daily Progress";
+ const tooltip=p?(tr("Completed days: ","مکمل دن: ")+p.completed+" / "+p.days):tr("Waiting for verified daily history or a positive target","تصدیق شدہ روزانہ ریکارڈ یا مقررہ ہدف کا انتظار");
+ const head='<span class="dp-label">'+label+'</span><bdi class="dp-percent'+color+'" dir="ltr" title="'+esc(tooltip)+'">'+value+'</bdi>';
+ if(kind==='compact')return head;
+ if(kind==='profile')return head+(p?'<span class="dp-fraction" dir="ltr">'+p.completed+' / '+p.days+'</span>':'');
+ return '<span class="dp-banner-heading">'+head+'</span>'+
+  (p?'<progress class="dp-bar" aria-label="'+label+'" max="100" value="'+p.percent+'"></progress><span class="dp-day-grid"><span>'+tr("Total days","کل دن")+' <bdi>'+p.days+'</bdi></span><span>'+tr("Completed","مکمل")+' <bdi>'+p.completed+'</bdi></span><span>'+tr("Incomplete","نامکمل")+' <bdi>'+p.missed+'</bdi></span></span>':'<small class="muted">'+esc(tooltip)+'</small>');
+}
+function dailyProgressMarkup(person,kind="profile",end=globalDateKey()){
+ if(!person?.uid)return "";
+ return '<span class="daily-progress daily-progress-'+kind+'" data-daily-progress-uid="'+esc(person.uid)+'" data-daily-progress-kind="'+kind+'"'+(kind==="compact"?' data-daily-progress-date="'+end+'"':'')+'>'+dailyProgressContents(person.uid,end,kind)+'</span>';
+}
+function refreshDailyProgress(){
+ document.querySelectorAll("[data-daily-progress-uid]").forEach(node=>{
+  const next=dailyProgressContents(node.dataset.dailyProgressUid,node.dataset.dailyProgressDate||globalDateKey(),node.dataset.dailyProgressKind);
+  if(node.innerHTML!==next)node.innerHTML=next;
+ });
+}
+function dashboardProgressPerson(){
+ return ownerViewingWomen()?visibleMembers().find(p=>p.isFoundingSpouse):currentUser();
+}
 let readerAuditToday=null,readerAuditPast=null;
 const legacyRepairDay="2026-11-24";
 function legacyRepairTarget(requireDate=true){
@@ -3084,7 +3156,7 @@ function readerList(){
        '<span class="reader-meta"><bdi dir="ltr">'+memberId+'</bdi><span> · '+tr('Level','لیول')+' '+esc(level)+'</span></span>'+
        '<small>'+status+' · '+
        tr("Last reading","آخری شمار")+' '+(lastReading?(seconds<60?formatNumber(seconds)+tr("s ago"," سیکنڈ پہلے"):timeFormat.format(new Date(lastReading))):"—")+
-       '</small><small>'+tr("Tasbih: ","تسبیح: ")+displayNumber(Number(row.total)||0)+' · '+tr("Offline: ","آف لائن: ")+displayNumber(Number(row.manualTotal)||0)+'</small></span><strong class="dashboard-reader-count" title="'+tr('Saved count / daily target','محفوظ شمار / روزانہ ہدف')+'"><bdi dir="ltr" style="white-space:nowrap;font-size:clamp(.72rem,3.2vw,1.05rem)">'+countMarkup+'</bdi></strong></li>';
+       '</small><small>'+tr("Tasbih: ","تسبیح: ")+displayNumber(Number(row.total)||0)+' · '+tr("Offline: ","آف لائن: ")+displayNumber(Number(row.manualTotal)||0)+'</small></span><strong class="dashboard-reader-count" title="'+tr('Saved count / daily target','محفوظ شمار / روزانہ ہدف')+'">'+dailyProgressMarkup(row,"compact",readerDayLabel())+'<bdi dir="ltr" style="white-space:nowrap;font-size:clamp(.72rem,3.2vw,1.05rem)">'+countMarkup+'</bdi></strong></li>';
  }).join('')+'</ol>';
 }
 
@@ -3376,7 +3448,7 @@ function overview() {
      ur(tr("Group Durood Sharif","گروپ درود شریف")+'<span style="display:block" data-dashboard-group-title>'+esc(groupTitleLabel())+'</span>')+'</div>'+
    '<section class="recitation-banner all-time-durood-card"><h2>'+tr("All-time Durood recited","اب تک پڑھا گیا کل درود")+
    '</h2><strong id="global-total" dir="ltr">'+dashboardTotalText()+'</strong><span id="global-total-mf">'+combinedBreakdown(combinedSideCount("male","all"),combinedSideCount("female","all"))+'</span></section><div class="dashboard-rawda"><svg class="dashboard-rawda-icon" viewBox="0 0 120 116" role="img" aria-label="روضۂ رسول ﷺ" xmlns="http://www.w3.org/2000/svg"><g stroke="#e6be65" stroke-width="1.4" stroke-linejoin="round"><path fill="#174c3c" d="M9 100h102v8H9z"/><path fill="#b2a87c" d="M16 39h12v62H16z"/><path fill="#d9c998" d="M13 39h18v5H13zM15 56h14v4H15zM15 79h14v4H15z"/><path fill="#0a7752" d="M16 39V30l6-13 6 13v9z"/><path fill="none" stroke-linecap="round" d="M22 17V8"/><path fill="#c7b887" d="M92 27h12v74H92z"/><path fill="#e1ce9c" d="M89 27h18v5H89zM91 49h14v4H91zM91 73h14v4H91z"/><path fill="#0a7752" d="M92 27V19l6-12 6 12v8z"/><path fill="none" stroke-linecap="round" d="M98 7V3"/><path fill="#e1d4a7" d="M34 77h52v24H34z"/><path fill="#09784e" d="M31 77v-8h58v8z"/><path fill="#0c9a5b" d="M34 69c0-19 10-33 26-42 16 9 26 23 26 42z"/><path fill="#08764a" d="M60 27c11 14 15 29 15 42h11c0-19-10-33-26-42z"/><path fill="none" d="M60 27c-11 14-15 29-15 42"/><path fill="#eac76e" d="M60 15v12M60 15c-6 0-8-6-4-9-2 5 4 8 8 5-1 3-2 4-4 4z"/><path fill="#07543e" d="M42 100V88q5-8 10 0v12M55 100V86q5-8 10 0v14M68 100V88q5-8 10 0v12"/></g></svg></div></header>'+
-   '<div class="recitation-periods" id="dashboard-period-cards">'+metricCards+'</div>'+
+   '<div class="recitation-periods" id="dashboard-period-cards">'+metricCards+'</div>'+dailyProgressMarkup(dashboardProgressPerson(),"banner")+
    '<p class="muted period-note">'+
    tr("Dashboard accounting from 1 November 2026; week starts Monday. Earlier records are preserved.","ڈیش بورڈ کا حساب یکم نومبر 2026 سے؛ ہفتہ پیر سے شروع۔ پرانا ریکارڈ محفوظ ہے۔")+'</p>'+
    '<section class="panel section readers-section"><div class="reader-card-heading"><h2><span aria-hidden="true">♧</span> '+
@@ -5634,7 +5706,7 @@ function womenSectionCard(person) {
     (founder ? esc(memberName(founder)) : tr('Women’s section','خواتین کا سیکشن')) + '</strong>' +
     '<small class="muted direct-invites">' + tr('Members (including founder): ', 'بانی سمیت گروپ کے ارکان: ') +
     '<bdi data-profile-member-count>'+(founder?formatNumber(groupMemberCount(founder)):"—")+'</bdi></small>'+
-    '<small class="muted">'+tr("Level ","لیول ")+'<bdi data-profile-member-level>'+(founder?formatNumber(memberLevel(founder)):"—")+'</bdi></small></div></div>' +
+    '<small class="muted">'+tr("Level ","لیول ")+'<bdi data-profile-member-level>'+(founder?formatNumber(memberLevel(founder)):"—")+'</bdi></small>'+dailyProgressMarkup(founder)+'</div></div>' +
     '<div class="profile-card-foot">' + pendingBellMarkup() + (founder?'<span class="pill account-id">'+displayId(founder.id)+'</span>':'') + '</div></section></header>';
 }
 
@@ -6306,7 +6378,7 @@ window.duroodClassicBridge = {
   },
   enter(profile,rows,totals,refresh=false){
     if(!refresh){
-      liveGroupMemberCounts=new Map();readerGoalsByUid=new Map();
+      liveGroupMemberCounts=new Map();readerGoalsByUid=new Map();dailyProgressDirectory=new Map();dailyProgressReads={male:new Map(),female:new Map()};
       savedMemberWirds=new Map();savedMemberWirdsComplete=false;ownGroupWirds=new Map();groupDirectoryReady=false;
       liveMemberPhotos=new Map();
       periodCounts=null;periodDatedCounts=null;combinedGoalRows=null;combinedPublishedTargets=null;combinedDatedCounts={male:null,female:null};todayReaders=null;previousDayReaders=null;readerListDay=null;readerListError=false;readerAuditToday=null;readerAuditPast=null;dashboardGroupTitle='';dashboardGroupSettings=null;dashboardGroupStats=null;dashboardGroupYear=null;dashboardGroupDays=null;memberGoalRows=null;memberReaderGoalRows=null;ownerGoalRows=null;dashboardPartialGoalRows=null;memberGroupDays=null;memberGroupSummary=null;prayerEditedDays.clear();prayerLocalRevision=0;readerHistoryLimit=31;
@@ -6522,7 +6594,7 @@ setInterval(()=>{if(!document.hidden)updateNextPrayerTicker();},1000);
 let lastGroupSessionDay=globalDateKey();
 setInterval(()=>{
  const day=globalDateKey();
- if(day!==lastGroupSessionDay){lastGroupSessionDay=day;refreshDashboardTargetCards();refreshDashboardGroupProgress();refreshMemberGroupProgress();window.duroodWazaif?.refreshGroupTargets?.();}
+ if(day!==lastGroupSessionDay){lastGroupSessionDay=day;refreshDailyProgress();refreshDashboardTargetCards();refreshDashboardGroupProgress();refreshMemberGroupProgress();window.duroodWazaif?.refreshGroupTargets?.();}
  const clock=document.getElementById("global-pkt-clock");
  if(clock&&!document.hidden){const markup=globalClockMarkup();if(clock.innerHTML!==markup)clock.innerHTML=markup;}
  const node=document.querySelector("[data-group-session-countdown]");
@@ -6546,7 +6618,7 @@ document.addEventListener('keydown',event => {
 
 <script type="module">
 import "./profile-contacts.js";
-import "./wazaif.js?release=wazifa-save-notifications-20261215-v80";
+import "./wazaif.js?release=daily-progress-20261216-v81";
 import {qazaReadSpark,qazaSaveSpark} from "./qaza-firebase.js?v=qaza-audit-1";
 import "./owner-recovery.js?v=recovery-bell-20261129-v4";
 import {auth,db} from "./firebase-client.js";
@@ -7055,10 +7127,76 @@ function observeCounters(side){
     const {days,...summary}=rolled;
     bridge.groupProgressStats(summary);bridge.groupProgressDays(days);
   };
+  // Read one server collection per historical date, not one read per member per date.
+  // Keep confirmed historical snapshots for this login; retry failures after a backoff.
+  const progressFetched={male:new Set(),female:new Set()};
+  const progressRetry=new Map();
+  let progressLoading=false,stopProgressOpposite=()=>{};
+  function captureDailyProgress(gender,day,snap,repair=null){
+    if(!stillCurrent()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return false;
+    const records=new Map();
+    for(const item of snap.docs){
+      const d=item.data(),taps=d.total??0,manual=d.manualTotal??0;
+      const count=Number.isSafeInteger(taps)&&taps>=0&&Number.isSafeInteger(manual)&&manual>=0&&Number.isSafeInteger(taps+manual)?taps+manual:null;
+      records.set(item.id,count);
+    }
+    if(repair?.uid){
+      const actual=snap.docs.find(item=>item.id===repair.uid)?.data();
+      if(!actual?.manualTotal&&Number.isSafeInteger(repair.amount)&&repair.amount>0){
+        const taps=actual?.total??0;
+        if(Number.isSafeInteger(taps)&&taps>=0)records.set(repair.uid,taps+repair.amount);
+      }
+    }
+    dailyProgressReads[gender].set(day,records);
+    refreshDailyProgress();return true;
+  }
+  async function loadDailyProgressHistory(){
+    if(progressLoading||!stillCurrent())return;
+    const today=globalDay(),tasks=[];
+    for(const gender of (currentProfile?.role==="owner"?["male","female"]:[side])){
+      const earliest=[...dailyProgressDirectory.values()].filter(r=>r.meta.gender===gender&&targetDateValid(r.meta.joined)&&Array.isArray(r.daily)).map(r=>{
+        const first=r.daily.filter(g=>targetDateValid(g.date)&&Number.isSafeInteger(g.goal)&&g.goal>0).sort((a,b)=>a.date.localeCompare(b.date))[0];
+        return first?(r.meta.joined>first.date?r.meta.joined:first.date):null;
+      }).filter(Boolean).sort()[0];
+      if(!earliest)continue;
+      for(let day=earliest;day<today;day=targetAddDays(day,1)){
+        const key=gender+"|"+day;
+        if(!progressFetched[gender].has(day)&&(progressRetry.get(key)||0)<=Date.now())tasks.push({gender,day,key});
+      }
+    }
+    if(!tasks.length)return;
+    progressLoading=true;
+    try{
+      for(let i=0;i<tasks.length&&stillCurrent();i+=6){
+        await Promise.all(tasks.slice(i,i+6).map(async ({gender,day,key})=>{
+          try{
+            const ref=doc(db,"genderStats",gender,"days",day);
+            const snap=await getDocsFromServer(collection(ref,"readers"));
+            let repair=null;
+            if(currentProfile?.role==="owner"&&gender==="male"&&day===legacyRepairDay){
+              const marker=await getDocFromServer(doc(ref,"legacyAttribution","DI-2"));
+              if(marker.exists())repair=marker.data();
+            }
+            if(captureDailyProgress(gender,day,snap,repair))progressFetched[gender].add(day);
+            else progressRetry.set(key,Date.now()+300000);
+          }catch(err){
+            progressRetry.set(key,Date.now()+300000);
+            console.warn("Daily progress history unavailable",err?.code);
+          }
+        }));
+      }
+    }finally{progressLoading=false;}
+  }
   const publishGoals=()=>{
     if(!stillCurrent())return;
     const allRows=[...goalMembers.values()];
     const rows=allRows.filter(r=>r.meta.gender===side);
+    dailyProgressDirectory=new Map((currentProfile?.role==="owner"?allRows:rows).map(r=>[r.meta.uid,{meta:r.meta,daily:r.daily}]));
+    if(currentProfile?.role!=="owner"&&!Array.isArray(dailyProgressDirectory.get(observedUid)?.daily)&&Array.isArray(memberReaderGoalRows)){
+      const joined=registrationDate(currentUser());
+      dailyProgressDirectory.set(observedUid,{meta:{uid:observedUid,gender:side,joined:joined?globalDay(joined):null},daily:memberReaderGoalRows});
+    }
+    refreshDailyProgress();void loadDailyProgressHistory();
     if(currentProfile?.role==="owner"){
       combinedGoalRows=goalDirectoryReady?Object.fromEntries(["male","female"].map(g=>{
         const members=allRows.filter(r=>r.meta.gender===g);
@@ -7188,7 +7326,7 @@ function observeCounters(side){
       if(generation!==historyGeneration||!stillCurrent()||snap.metadata.fromCache)return;
       bridge.readerAudit(day,snap.exists()?Number(snap.data().total):0,false);
     },err=>console.warn("Historical total audit",err.code));
-    let baseRows=null,repair=null,repairReady=currentProfile?.role!=="owner"||day!==legacyRepairDay||side!=="male";
+    let baseRows=null,progressSnapshot=null,repair=null,repairReady=currentProfile?.role!=="owner"||day!==legacyRepairDay||side!=="male";
     const publish=()=>{
       if(!baseRows||!repairReady||generation!==historyGeneration||!stillCurrent())return;
       const combined=baseRows.map(r=>({...r}));
@@ -7197,6 +7335,7 @@ function observeCounters(side){
         if(existing){if(!existing.manualTotal){existing.manualTotal=100;existing.legacyOnly=true;}}
         else combined.push({uid:repair.uid,name:repair.name,total:0,manualTotal:100,lastManual:0,lastTap:0,seen:0,legacyOnly:true});
       }
+      if(progressSnapshot&&captureDailyProgress(side,day,progressSnapshot,repair))progressFetched[side].add(day);
       bridge.previousReaders(day,combined.sort((a,b)=>(b.total+b.manualTotal)-(a.total+a.manualTotal)));
     };
     const stopRepair=repairReady?()=>{}:onSnapshot(doc(sideRef,"days",day,"legacyAttribution","DI-2"),{includeMetadataChanges:true},snap=>{
@@ -7205,6 +7344,7 @@ function observeCounters(side){
     },err=>{repairReady=true;publish();console.warn("Legacy attribution unavailable",err.code);});
     const stopList=onSnapshot(collection(sideRef,"days",day,"readers"),{includeMetadataChanges:true},snap=>{
       if(generation!==historyGeneration||!stillCurrent()||snap.metadata.fromCache)return;
+      if(!snap.metadata.hasPendingWrites)progressSnapshot=snap;
       baseRows=decodeReaderRows(snap);publish();
     },err=>{
       if(generation===historyGeneration&&stillCurrent())bridge.previousReaders(day,null,true);
@@ -7278,17 +7418,24 @@ function observeCounters(side){
   }
   function watchDays(){
     watchGroupYear();refreshDashboardGroupProgress();
-    stopDays();stopOppositeDays();stopRows();rows=null;bridge.readers(null);refreshReaderDateControls();
+    stopDays();stopOppositeDays();stopRows();stopProgressOpposite();rows=null;bridge.readers(null);refreshReaderDateControls();
     const now=new Date(globalNow()),today=globalDay(now);
     observedDay=today;
     syncFamilyReaders();
     bridge.readerAudit(today,null,true);
     const readers=collection(sideRef,"days",today,"readers");
+    if(currentProfile?.role==="owner"){
+      const gender=side==="male"?"female":"male";
+      stopProgressOpposite=onSnapshot(collection(db,"genderStats",gender,"days",today,"readers"),{includeMetadataChanges:true},snap=>{
+        if(stillCurrent()&&today===globalDay())captureDailyProgress(gender,today,snap);
+      },err=>{if(stillCurrent()){dailyProgressReads[gender].delete(today);refreshDailyProgress();}console.warn("Opposite daily progress",err?.code);});
+    }
     stopRows=onSnapshot(readers,{includeMetadataChanges:true},snap=>{
       if(!stillCurrent()||(snap.metadata.fromCache && snap.empty))return;
       rows=decodeReaderRows(snap);
+      if(today===globalDay())captureDailyProgress(side,today,snap);
       bridge.readers(rows);
-    },e=>{if(stillCurrent())bridge.readers(null);console.warn("Readers",e.code);});
+    },e=>{if(stillCurrent()){dailyProgressReads[side].delete(today);refreshDailyProgress();bridge.readers(null);}console.warn("Readers",e.code);});
     const week=globalWeekStart(today),month=today.slice(0,7)+"-01",year=today.slice(0,4)+"-01-01";
     stopSharedDays();
     if(currentProfile?.role==="owner")publishSideGroup();else {
@@ -7330,7 +7477,7 @@ function observeCounters(side){
     timer=setTimeout(watchDays,Math.max(100,globalDayEnd(today)-globalNow()+100));
   }
   watchDays();
-  stopCounters=()=>{stopFamilyFlags();clearFamilyReaders();clearFamilyInfo();familyFlags=null;familyReaderRows=[];delete window.duroodSyncFamilyReaders;delete window.duroodSaveFamilyFlag;refreshFamilyRecord();window.removeEventListener("focus",retryPhotos);for(const stop of photoStops.values())stop();photoStops.clear();stopGoalDirectory();stopInviteDirectory();clearTimeout(groupRefreshTimer);for(const r of goalMembers.values())r.stops.forEach(stop=>stop());goalMembers.clear();stopGroupTitle();stopWelcome();stopCombinedTargets();window.removeEventListener("focus",retryCombinedOnFocus);window.removeEventListener("online",retryCombinedOnFocus);clearTimeout(publishTimer);stopOppositeDays();stopMemberTargets();stopMemberGroup();stopMemberDays();stopGroupStats();stopGroupYear();stopWirdTotals();stopOppositeAuditWirds();targetAuditOppositeWirds=null;for(const stop of ownWirdStops.values())stop();ownWirdStops.clear();delete window.duroodWatchOwnGroupWirds;stopTotal();stopDays();stopRows();stopHistory();historyGeneration++;if(window.duroodWatchReaderDate===watchReaderDate)delete window.duroodWatchReaderDate;stopSharedDays();clearInterval(pulse);clearTimeout(timer);};
+  stopCounters=()=>{stopFamilyFlags();clearFamilyReaders();clearFamilyInfo();familyFlags=null;familyReaderRows=[];delete window.duroodSyncFamilyReaders;delete window.duroodSaveFamilyFlag;refreshFamilyRecord();window.removeEventListener("focus",retryPhotos);for(const stop of photoStops.values())stop();photoStops.clear();stopGoalDirectory();stopInviteDirectory();stopProgressOpposite();clearTimeout(groupRefreshTimer);for(const r of goalMembers.values())r.stops.forEach(stop=>stop());goalMembers.clear();stopGroupTitle();stopWelcome();stopCombinedTargets();window.removeEventListener("focus",retryCombinedOnFocus);window.removeEventListener("online",retryCombinedOnFocus);clearTimeout(publishTimer);stopOppositeDays();stopMemberTargets();stopMemberGroup();stopMemberDays();stopGroupStats();stopGroupYear();stopWirdTotals();stopOppositeAuditWirds();targetAuditOppositeWirds=null;for(const stop of ownWirdStops.values())stop();ownWirdStops.clear();delete window.duroodWatchOwnGroupWirds;stopTotal();stopDays();stopRows();stopHistory();historyGeneration++;if(window.duroodWatchReaderDate===watchReaderDate)delete window.duroodWatchReaderDate;stopSharedDays();clearInterval(pulse);clearTimeout(timer);};
 }
 let presenceUid="",presenceTimer=null,presenceLast=0,presenceBusy=false,presenceGeneration=0;
 function startPresence(profile){

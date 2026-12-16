@@ -527,7 +527,7 @@ console.log("Wazifa regression checks passed (numbering, fixed continuation, dat
  const classic=fs.readFileSync("public/classic-app.html","utf8");
  const a=classic.indexOf("const publishGoals=()=>{"),b=classic.indexOf("const isGoalOwner=",a);
  const reports=[];
- const ctx=vm.createContext({stillCurrent:()=>true,goalDirectoryReady:true,observedUid:"owner",side:"male",currentProfile:{role:"owner"},combinedGoalRows:null,refreshDashboardTargetCards(){},scheduleCombinedPublish(){},goalMembers:new Map([["a",{daily:[{date:"2026-11-23",goal:100}],meta:{uid:"a",gender:"male"}}],["b",{daily:null,meta:{uid:"b",gender:"male"}}],["f",{daily:[{date:"2026-11-23",goal:50}],meta:{uid:"f",gender:"female"}}]]),bridge:{readerDirectoryGoals(){},aggregateGoalRows(...args){reports.push(args);}}});
+ const ctx=vm.createContext({stillCurrent:()=>true,goalDirectoryReady:true,observedUid:"owner",side:"male",currentProfile:{role:"owner"},combinedGoalRows:null,dailyProgressDirectory:new Map(),refreshDailyProgress(){},loadDailyProgressHistory(){},refreshDashboardTargetCards(){},scheduleCombinedPublish(){},goalMembers:new Map([["a",{daily:[{date:"2026-11-23",goal:100}],meta:{uid:"a",gender:"male"}}],["b",{daily:null,meta:{uid:"b",gender:"male"}}],["f",{daily:[{date:"2026-11-23",goal:50}],meta:{uid:"f",gender:"female"}}]]),bridge:{readerDirectoryGoals(){},aggregateGoalRows(...args){reports.push(args);}}});
  vm.runInContext(classic.slice(a,b).trim().replace(/\{\s*$/,"")+"\npublishGoals();",ctx);
  assert.equal(reports[0][1],null);assert.equal(reports[0][2].length,1);assert.equal(reports[0][2][0].daily[0].goal,100);
  assert.equal(ctx.combinedGoalRows.male,null);assert.equal(ctx.combinedGoalRows.female[0].daily[0].goal,50);
@@ -919,7 +919,7 @@ assert(sharing.includes('tx.set(newItem,{...config,uid,total:0,today:0') && shar
    familyDisplayMeta:new Map([[uid,{label:"M3 A3",level:2}]]),familyPortraits:new Map([[uid,photo]]),familyPresence:new Map(),
    presenceOnline:who=>who===uid,memberLevel:()=>0,readerGoalsByUid:new Map([[uid,[{goal:500}]]]),
    readerCountAndTarget:(r,d,g)=>r.total+" / "+(g?.[0]?.goal??100),readerDayLabel:()=>"2026-12-05",memberReaderGoalRows:null,
-   timeFormat:{format:()=>"12:30"},formatNumber:String,displayNumber:String,displayId:()=>"F1 A1",esc:String,tr:x=>x,avatar:p=>p.photo||"avatar"});
+   dailyProgressMarkup:()=>'<span>Daily Progress</span>',timeFormat:{format:()=>"12:30"},formatNumber:String,displayNumber:String,displayId:()=>"F1 A1",esc:String,tr:x=>x,avatar:p=>p.photo||"avatar"});
  vm.runInContext(html.slice(start,end),ctx);
  const markup=vm.runInContext("readerList()",ctx);
  assert.equal((markup.match(/<ol class="reader-list">/g)||[]).length,1);
@@ -1067,3 +1067,31 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert(counter.includes("beforeDay:prevCount,afterDay:newCount"));
  assert(rules.includes("'beforeDay','afterDay'"));
  }
+
+ // Daily consistency counts complete calendar days, never cumulative surplus.
+{
+ const html=fs.readFileSync("public/classic-app.html","utf8");
+ const start=html.indexOf("function dailyProgressSummary("),end=html.indexOf("function dailyProgressFor(",start);
+ const ctx=vm.createContext({
+  targetDateValid:s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T00:00:00Z")),
+  targetAddDays:(d,n)=>new Date(Date.parse(d+"T00:00:00Z")+n*86400000).toISOString().slice(0,10)
+ });
+ vm.runInContext(html.slice(start,end),ctx);
+ const calc=ctx.dailyProgressSummary,meta={joined:"2026-12-01"},goals=[{date:"2026-12-01",goal:10}];
+ const score=(end,read)=>JSON.parse(JSON.stringify(calc(meta,goals,end,read)));
+ assert.deepEqual(score("2026-12-01",()=>500),{days:1,completed:1,missed:0,percent:100});
+ assert.deepEqual(score("2026-12-10",day=>day==="2026-12-05"?0:500),{days:10,completed:9,missed:1,percent:90});
+ assert.deepEqual(score("2026-12-02",day=>day==="2026-12-01"?500:9),{days:2,completed:1,missed:1,percent:50});
+ assert.equal(score("2026-12-10",day=>day==="2026-12-05"?null:10),null);
+ assert.equal(calc({joined:null},goals,"2026-12-10",()=>10),null);
+ assert.equal(calc(meta,[],"2026-12-10",()=>10),null);
+ assert.equal(calc(meta,[{date:"2026-12-05",goal:10}],"2026-12-05",()=>10).days,1);
+ assert.equal(calc({joined:"2026-12-05"},goals,"2026-12-05",()=>10).days,1);
+ assert.equal(calc(meta,[...goals,{date:"2026-12-02",goal:0},{date:"2026-12-03",goal:20}],"2026-12-03",()=>10).percent,50);
+ assert.equal(calc(meta,[{date:"2026-12-01",goal:0}],"2026-12-10",()=>10),null);
+ assert.equal(calc(meta,[...goals,{date:"2026-12-02",goal:20}],"2026-12-02",()=>10).percent,50);
+ assert(html.includes('dailyProgressMarkup(row,"compact",readerDayLabel())'));
+ assert(html.includes('dailyProgressMarkup(dashboardProgressPerson(),"banner")'));
+ assert(html.includes('dailyProgressMarkup(person)'));
+ console.log("Daily Progress: date boundaries, missed days, target changes, no carry-forward, unknown records passed");
+}
