@@ -1095,3 +1095,27 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert(html.includes('dailyProgressMarkup(person)'));
  console.log("Daily Progress: date boundaries, missed days, target changes, no carry-forward, unknown records passed");
 }
+
+// Personal deletion: mock all side effects; never access a live member record.
+{
+ const start=source.indexOf("const PERSONAL_DELETE_TAPS=5"),end=source.indexOf('document.addEventListener("keydown",event=>{',start);
+ assert(start>=0&&end>start);
+ let now=1000,confirmations=0,deletions=0,confirmed=false,pending=false,timeout=null,backs=0,errors=0;
+ const auth={currentUser:{uid:"owner"}},state={profile:{uid:"owner"},mode:"form",formScope:"personal",editId:"w5",busy:false,tapBusy:false};
+ function makeButton(){const count={textContent:"0/5"};return {count,isConnected:true,disabled:false,querySelector:()=>count,classList:{toggle(){}}};}
+ const env=vm.createContext({auth,state,Date:{now:()=>now},wzSync:{pending:()=>pending},window:{confirm:()=>{confirmations++;return confirmed;}},setTimeout(fn){timeout=fn;return 1;},clearTimeout(){timeout=null;},setError(){errors++;},doc:(_db,...segments)=>segments,db:{},deleteDoc:async path=>{assert.deepEqual(Array.from(path),["memberWazaif","owner","items","w5"]);deletions++;},back:()=>{backs++;}});
+ vm.runInContext(source.slice(start,end),env);
+ const tap=vm.runInContext("handlePersonalDeleteTap",env),reset=vm.runInContext("resetPersonalDeleteTap",env),button=makeButton();
+ for(let i=1;i<=4;i++){await tap(button,"w5");assert.equal(button.count.textContent,i+"/5");assert.equal(confirmations,0);assert.equal(deletions,0);}
+ await tap(button,"w5");assert.equal(confirmations,1);assert.equal(deletions,0);assert.equal(button.count.textContent,"0/5");
+ await tap(button,"w5");timeout();assert.equal(button.count.textContent,"0/5");
+ await tap(button,"w5");now+=5001;await tap(button,"w5");assert.equal(button.count.textContent,"1/5");
+ reset();await tap(button,"w5");const other=makeButton();await tap(other,"w5");assert.equal(button.count.textContent,"0/5");assert.equal(other.count.textContent,"1/5");
+ auth.currentUser.uid="other";await tap(other,"w5");assert.equal(other.count.textContent,"0/5");assert.equal(deletions,0);auth.currentUser.uid="owner";
+ pending=true;await tap(button,"w5");assert.equal(errors,1);assert.equal(deletions,0);pending=false;
+ state.editId="w6";await tap(button,"w5");assert.equal(deletions,0);state.editId="w5";
+ confirmed=true;for(let i=0;i<5;i++)await tap(button,"w5");assert.equal(confirmations,2);assert.equal(deletions,1);assert.equal(backs,1);assert.equal(button.count.textContent,"0/5");
+ assert(source.includes('class="wz-button wz-delete wz-delete-compact"'));
+ assert(fs.readFileSync("public/wazaif.css","utf8").includes("#wazifa-form .wz-delete-compact"));
+ console.log("Personal deletion: 5 taps, final confirmation, interruption, expiry, account/task and unsynced count safeguards passed");
+}

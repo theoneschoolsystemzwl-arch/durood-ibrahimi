@@ -682,6 +682,11 @@ const labels=Object.freeze({
     "en": "Save",
     "id": "Simpan"
   },
+  "وظیفہ حذف کرنے کے لیے مسلسل پانچ بار دبائیں": {
+    "ur": "وظیفہ حذف کرنے کے لیے مسلسل پانچ بار دبائیں",
+    "en": "Tap five times in a row to delete the wirid",
+    "id": "Ketuk lima kali berturut-turut untuk menghapus wirid"
+  },
   "وظیفہ حذف کریں": {
     "ur": "وظیفہ حذف کریں",
     "en": "Delete wirid",

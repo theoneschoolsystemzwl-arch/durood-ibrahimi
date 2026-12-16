@@ -485,6 +485,7 @@ async function reconcileLegacySerials(){
  return state.migrationPromise;
 }
 function stop(){
+  resetPersonalDeleteTap();
   wzSync.stop();
   state.subscriptions.forEach(fn=>{try{fn();}catch{}});
   state.subscriptions=[];state.started=false;state.personalStarted=false;state.personalReady=false;state.migrating=false;state.migrationPromise=null;
@@ -1037,7 +1038,7 @@ function formMarkup(){
  (!g&&state.editId?'<button type="button" class="wz-button" data-wazifa-action="save-arabic-only">صرف عربی عبارت محفوظ کریں</button><p class="wz-help">عبارت کی اصلاح سے سابقہ گنتی، ہدف اور تاریخ تبدیل نہیں ہوں گے۔</p>':'')+
  '<button type="submit" class="wz-button wz-primary" '+(state.busy?'disabled':'')+'>محفوظ کریں</button>'+
  (!g&&state.editId&&isDailyPlan(original)&&original.startDate<=readingDay()?'<div class="wz-actions"><button type="button" class="wz-button '+(pausedOn(original,readingDay())?'wz-primary':'')+'" data-wazifa-action="pause-personal" data-wazifa-id="'+esc(state.editId)+'">'+(pausedOn(original,readingDay())?'▶ وظیفہ دوبارہ جاری کریں (Resume)':'⏸ وظیفہ روکیں (Pause)')+'</button></div>':'')+
- (state.editId&&!g?'<button type="button" class="wz-button wz-delete" data-wazifa-action="delete-personal" data-wazifa-id="'+esc(state.editId)+'">وظیفہ حذف کریں</button>':'')+
+ (state.editId&&!g?'<div class="wz-personal-delete-row"><button type="button" class="wz-button wz-delete wz-delete-compact" data-wazifa-action="delete-personal" data-wazifa-id="'+esc(state.editId)+'" title="وظیفہ حذف کرنے کے لیے مسلسل پانچ بار دبائیں"><span>وظیفہ حذف کریں</span><bdi dir="ltr" class="wz-delete-tap-count" data-wz-delete-count aria-live="polite">0/5</bdi></button></div>':'')+
  '</form>';
 }
 // Decorative icons match the emerald screenshot but all numbers remain live.
@@ -2163,6 +2164,7 @@ function openContinuationForm(id,edit=false){
  render();
 }
 function openForm(scope,id=null){
+ resetPersonalDeleteTap();
  if(scope==="group"&&!owner())return;
  state.formScope=scope;state.editId=id;
  state.mode="form";state.error="";
@@ -2170,6 +2172,7 @@ function openForm(scope,id=null){
  render();
 }
 function back(){
+ resetPersonalDeleteTap();
  if(state.immersive)setWazifaImmersive(false);
  persistDraft();wzSync.schedule(0);
  if(state.tapBusy){state.pendingBack=true;return;}
@@ -2640,13 +2643,14 @@ function consumeFeedbackClick(event,action){
 }
 
 document.addEventListener("visibilitychange",()=>{
+ if(document.hidden)resetPersonalDeleteTap();
  if(!document.hidden){checkWzIdle();wzSync.schedule(0);}
  if(document.hidden&&state.clockStart!==null){
    state.clockMs=elapsedTime();state.clockStart=null;state.clockLastTap=null;persistDraft();
  }
  if(document.hidden)wzSync.schedule(0);
 });
-window.addEventListener("pagehide",()=>{persistDraft();wzSync.schedule(0);});
+window.addEventListener("pagehide",()=>{resetPersonalDeleteTap();persistDraft();wzSync.schedule(0);});
 setInterval(checkWzIdle,20000);
 // Dated records open only on the third tap of their own edit button.
 function advanceHistoryEditTap(tracker,day,now){
@@ -2749,8 +2753,49 @@ function closeManualEdit(modal){
  if(typeof modal.close==="function")modal.close();else modal.removeAttribute("open");
 }
 document.addEventListener("close",event=>{if(event.target?.id==="wz-edit-dialog")state.historyDay=null;},true);
+// Deletion requires five deliberate consecutive taps on the same personal task.
+const PERSONAL_DELETE_TAPS=5,PERSONAL_DELETE_GAP_MS=5000;
+const personalDeleteTap={uid:"",id:"",count:0,last:0,button:null,timer:null};
+function paintPersonalDeleteTap(button,count){
+ const output=button?.querySelector("[data-wz-delete-count]");
+ if(output)output.textContent=count+"/"+PERSONAL_DELETE_TAPS;
+ button?.classList.toggle("is-armed",count>0);
+}
+function resetPersonalDeleteTap(){
+ if(personalDeleteTap.timer!==null)clearTimeout(personalDeleteTap.timer);
+ paintPersonalDeleteTap(personalDeleteTap.button,0);
+ Object.assign(personalDeleteTap,{uid:"",id:"",count:0,last:0,button:null,timer:null});
+}
+function personalDeleteAllowed(uid,id,button){
+ return !!uid&&auth.currentUser?.uid===uid&&state.profile?.uid===uid&&state.mode==="form"&&state.formScope==="personal"&&state.editId===id&&button?.isConnected&&!button.disabled&&!state.busy&&!state.tapBusy;
+}
+async function handlePersonalDeleteTap(button,id){
+ const uid=auth.currentUser?.uid;
+ if(!personalDeleteAllowed(uid,id,button)){resetPersonalDeleteTap();return;}
+ if(wzSync.pending(id)){resetPersonalDeleteTap();setError("پہلے فون میں محفوظ گنتی Firebase پر منتقل کریں؛ وظیفہ ابھی حذف نہیں ہو سکتا۔");return;}
+ const now=Date.now();
+ if(personalDeleteTap.button!==button||personalDeleteTap.uid!==uid||personalDeleteTap.id!==id||now<personalDeleteTap.last||now-personalDeleteTap.last>=PERSONAL_DELETE_GAP_MS)resetPersonalDeleteTap();
+ if(personalDeleteTap.timer!==null)clearTimeout(personalDeleteTap.timer);
+ Object.assign(personalDeleteTap,{uid,id,button,last:now,timer:null,count:personalDeleteTap.count+1});
+ paintPersonalDeleteTap(button,personalDeleteTap.count);
+ if(personalDeleteTap.count<PERSONAL_DELETE_TAPS){personalDeleteTap.timer=setTimeout(resetPersonalDeleteTap,PERSONAL_DELETE_GAP_MS);return;}
+ const confirmed=window.confirm("یہ ذاتی وظیفہ حذف کریں؟ اس کا ذاتی ریکارڈ بھی ختم ہوگا۔");
+ resetPersonalDeleteTap();
+ if(!confirmed||!personalDeleteAllowed(uid,id,button))return;
+ if(wzSync.pending(id)){setError("پہلے فون میں محفوظ گنتی Firebase پر منتقل کریں؛ وظیفہ ابھی حذف نہیں ہو سکتا۔");return;}
+ state.busy=true;button.disabled=true;
+ try{
+  await deleteDoc(doc(db,"memberWazaif",uid,"items",id));
+  if(auth.currentUser?.uid===uid&&state.profile?.uid===uid&&state.mode==="form"&&state.editId===id)back();
+ }catch(error){if(auth.currentUser?.uid===uid&&state.profile?.uid===uid)setError(error);}
+ finally{state.busy=false;if(button.isConnected)button.disabled=false;}
+}
+document.addEventListener("keydown",event=>{
+ if(event.repeat&&["Enter"," "].includes(event.key)&&event.target?.closest?.('[data-wazifa-action="delete-personal"]')){event.preventDefault();event.stopImmediatePropagation();}
+},true);
 const historyEditTap={day:"",count:0,last:0};
 document.addEventListener("click",event=>{
+ if(!event.target?.closest?.('[data-wazifa-action="delete-personal"]')&&personalDeleteTap.count)resetPersonalDeleteTap();
  const editModal=$("#wz-edit-dialog");
  if(isManualBackdropClick(event,editModal)){
   event.preventDefault();event.stopImmediatePropagation();
@@ -2953,13 +2998,10 @@ document.addEventListener("click",event=>{
    return;
  }
  if(action==="tap"){if(!consumeFeedbackClick(event,action))return tap();return;}
- if(action==="delete-personal"&&id){
-   if(wzSync.pending(id)){setError("پہلے فون میں محفوظ گنتی Firebase پر منتقل کریں؛ وظیفہ ابھی حذف نہیں ہو سکتا۔");return;}
-   if(!window.confirm("یہ ذاتی وظیفہ حذف کریں؟ اس کا ذاتی ریکارڈ بھی ختم ہوگا۔"))return;
-   deleteDoc(doc(db,"memberWazaif",auth.currentUser.uid,"items",id)).then(back).catch(setError);return;
- }
+ if(action==="delete-personal"&&id){void handlePersonalDeleteTap(button,id);return;}
 },true);
 document.addEventListener("submit",event=>{
+ if(personalDeleteTap.count)resetPersonalDeleteTap();
  if(event.target?.id==="wz-shared-form"){event.preventDefault();event.stopImmediatePropagation();void saveSharedSetup(event.target);return;}
  if(event.target?.id==="wz-continue-form"){
   event.preventDefault();event.stopImmediatePropagation();
@@ -3072,6 +3114,7 @@ document.addEventListener("submit",event=>{
  saveForm(event.target);
 },true);
 document.addEventListener("change",event=>{
+ if(personalDeleteTap.count)resetPersonalDeleteTap();
  if(event.target?.closest("#wz-shared-form")&&["kind","startDate","durationDays"].includes(event.target.name)){syncSharedDates(event.target.closest("form"));return;}
  if(event.target?.id==="wz-pdf-file"){
   const input=event.target,form=input.closest("#wazifa-form"),file=input.files?.[0];input.value="";
@@ -3099,6 +3142,7 @@ document.addEventListener("focusout",event=>{
  if(event.target?.matches?.('#wz-arabic-input,.wz-extra-arabic'))sizeArabicEditor(event.target);
 },true);
 document.addEventListener("input",event=>{
+ if(personalDeleteTap.count)resetPersonalDeleteTap();
  if(event.target?.closest("#wz-continue-form")&&
     ["nextStart","nextEnd","nextDuration","nextFixedGoal","nextDailyGoal"].includes(event.target.name)){
    syncContinuationForm(event.target.name);return;
