@@ -520,6 +520,18 @@ console.log("Wazifa regression checks passed (numbering, fixed continuation, dat
  assert(groupSave>=0&&groupSave<groupDial,"group Save appears above the dial");
  assert(classic.includes('tasbihSync.flush("_durood_")'));
  assert(classic.includes('set(\'group-unsaved\',formatNumber(taps))'));
+ // The group reader displays the dated ledger inline, below the dial, and
+ // keeps daily goal editing adjacent to its own numeric tile.
+ const a=classic.indexOf("function tasbih()"),b=classic.indexOf("function updateClock()",a);
+ const readerMarkup=classic.slice(a,b);
+ assert(readerMarkup.includes('<section id="group-reader-history" class="reader-history reader-history-inline"'));
+ assert(readerMarkup.indexOf('data-action="count-durood"')<readerMarkup.indexOf('id="daily-records"'));
+ assert(!readerMarkup.includes('group-reader-history-dialog'),"daily records must not be hidden in a modal");
+ const gridMarkup=classic.slice(classic.indexOf("function groupCounterBoxes()"),classic.indexOf("function refreshGroupCounterBoxes()"));
+ assert(gridMarkup.includes('id="read-target"')&&gridMarkup.includes('data-group-daily-goal'));
+ assert(gridMarkup.includes('reader-goal-tile')&&gridMarkup.includes('reader-edit-goal'));
+ assert(classic.includes('.group-reader-screen>.bottom-nav{position:fixed!important'));
+
  }
 
 // A failed member goal listener must not suppress the other verified goals.

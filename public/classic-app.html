@@ -1733,22 +1733,22 @@ recovery-notices[hidden]{display:none!important}
 </style>
 <style id="group-reader-fullscreen-design">
 /* Group reader only: royal teal, gold and plum. Preserve every existing data action. */
-:root[data-theme] .group-reader-screen{height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column;background:#0b262d;overflow:hidden}
+:root[data-theme] .group-reader-screen{height:auto;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:var(--paper,#0b262d);overflow:visible}
 :root[data-theme] .group-reader-screen>.app-head,:root[data-theme] .group-reader-screen>.main>.next-prayer-ticker{display:none}
-:root[data-theme] .group-reader-screen>.main{display:flex;flex-direction:column;flex:1;min-height:0;width:min(100%,640px);margin:0 auto;padding:3px 4px;overflow:hidden}
-:root[data-theme] .group-reader-screen>.bottom-nav{position:relative;flex:none;inset:auto;width:100%;padding:2px 3px max(2px,env(safe-area-inset-bottom));background:#081e28;border-color:#487b7e;box-shadow:none}
+:root[data-theme] .group-reader-screen>.main{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;max-width:1040px;margin:0 auto;padding:3px 3px max(60px,calc(56px + env(safe-area-inset-bottom)));overflow:visible}
+:root[data-theme] .group-reader-screen>.bottom-nav{position:fixed;z-index:2;flex:none;inset:auto 0 0;width:100%;padding:2px 3px max(2px,env(safe-area-inset-bottom));background:#081e28;border-color:#487b7e;box-shadow:none}
 :root[data-theme] .group-reader-screen>.bottom-nav .nav-inner{gap:1px}
 :root[data-theme] .group-reader-screen>.bottom-nav .nav{min-width:0;flex:1 1 0;min-height:39px;padding:1px 0;font-size:clamp(.44rem,1.9vw,.68rem);line-height:1.45;border-radius:6px}
 :root[data-theme] .group-reader-screen>.bottom-nav .nav .nav-icon{height:18px}
 :root[data-theme] .group-reader-screen>.bottom-nav .nav .nav-icon svg{width:18px;height:18px}
 :root[data-theme] .group-reader-compact{
- --ru:clamp(.68px,calc((100dvh - 62px) / 750),1.1px);
+ --ru:clamp(.81px,calc((100vh - 112px) / 755),1.12px);
  --read-ink:#f2fff7;--read-mute:#c7e1d7;--read-panel:#21454b;--read-line:#5d938c80;
- flex:1;min-height:0;margin:0;padding:calc(6 * var(--ru));border:1px solid #b49c6d;border-radius:14px;
+ flex:1;min-height:0;width:100%;margin:0;padding:calc(6 * var(--ru));border:1px solid #b49c6d;border-radius:14px;
  background:linear-gradient(155deg,#1a424d,#0b272e 52%,#102f38);color:#edfdf7;box-shadow:none;overflow:hidden
 }
 :root[data-theme] .group-reader-compact .reader-inner{
- display:flex;flex-direction:column;gap:calc(3 * var(--ru));height:100%;min-height:0;max-width:100%;margin:auto;padding:0;background:transparent;color:#edfdf7;box-shadow:none;overflow-y:auto;scrollbar-width:thin
+ display:flex;flex-direction:column;gap:calc(4 * var(--ru));height:auto;min-height:0;max-width:100%;margin:0;padding:0;background:transparent;color:#edfdf7;box-shadow:none;overflow:visible
 }
 :root[data-theme] .group-reader-compact .reader-inner>*{flex-shrink:0;min-width:0}
 :root[data-theme] .group-reader-compact .reader-inner>[hidden],:root[data-theme] .group-reader-compact [hidden]{display:none!important}
@@ -1814,7 +1814,7 @@ recovery-notices[hidden]{display:none!important}
 :root[data-theme] .group-reader-compact .pace-grid .reader-metric strong{font-size:calc(15 * var(--ru))}
 :root[data-theme] .group-reader-compact .pace-grid .group-save-inline{grid-area:auto;display:grid;align-content:center;justify-items:center;gap:1px;min-height:calc(29 * var(--ru));font-size:calc(10 * var(--ru));line-height:1.2;padding:1px 2px}
 :root[data-theme] .group-reader-compact .pace-grid .group-save-inline b{font:800 calc(15 * var(--ru))/1.1 system-ui,sans-serif}
-:root[data-theme] .group-reader-compact .dial:not(.is-floating){width:clamp(108px,calc(151 * var(--ru)),min(46vw,200px));min-height:0;aspect-ratio:1;flex:0 0 auto;margin:calc(5 * var(--ru)) auto calc(4 * var(--ru));padding:4px;gap:1px;border:calc(5 * var(--ru)) solid transparent;outline:2px solid #c4af70;background:radial-gradient(circle at 44% 18%,#2f766c,#153940 80%) padding-box,conic-gradient(#f9d490 0deg var(--ring-progress),#567a75 var(--ring-progress) 360deg) border-box;box-shadow:0 0 12px #c9ad6340;color:#f9fbe9}
+:root[data-theme] .group-reader-compact .dial:not(.is-floating){width:clamp(132px,38vw,184px);min-height:0;aspect-ratio:1;flex:0 0 auto;margin:calc(5 * var(--ru)) auto calc(4 * var(--ru));padding:4px;gap:1px;border:calc(5 * var(--ru)) solid transparent;outline:2px solid #c4af70;background:radial-gradient(circle at 44% 18%,#2f766c,#153940 80%) padding-box,conic-gradient(#f9d490 0deg var(--ring-progress),#567a75 var(--ring-progress) 360deg) border-box;box-shadow:0 0 12px #c9ad6340;color:#f9fbe9}
 :root[data-theme] .group-reader-compact .dial:not(.is-floating) strong{font:850 calc(49 * var(--ru))/1.05 system-ui,sans-serif;color:#fff7df}
 :root[data-theme] .group-reader-compact .dial:not(.is-floating) small{font-size:calc(12 * var(--ru));line-height:1.4;color:#f8dca5}
 :root[data-theme] .group-reader-compact .dial:not(.is-floating) .session-clock{font-size:calc(10 * var(--ru));line-height:1.5;padding:1px 4px;background:#092a30;color:#e7fff5}
@@ -1851,6 +1851,28 @@ recovery-notices[hidden]{display:none!important}
 :root[data-theme] body .group-reader-compact .dial:not(.is-floating) small{color:#f8dca5!important;-webkit-text-fill-color:#f8dca5!important}
 :root[data-theme] .group-reader-compact .reader-inner .reader-history-launch{margin-top:auto}
 @media(max-height:620px){:root[data-theme] .group-reader-compact .dial:not(.is-floating){width:clamp(92px,calc(132 * var(--ru)),150px)}}
+
+/* Restore fixed bottom dock, full-width card and inline dated ledger. */
+:root[data-theme] body .group-reader-screen{height:auto!important;min-height:100vh;min-height:100dvh;overflow:visible!important}
+:root[data-theme] body .group-reader-screen>.bottom-nav{position:fixed!important;inset:auto 0 0!important;width:100%!important}
+:root[data-theme] body .group-reader-screen>.main{max-width:1040px;width:100%;overflow:visible!important}
+:root[data-theme] body .group-reader-compact .reader-inner{height:auto!important;overflow:visible!important;min-height:0}
+:root[data-theme] body .group-reader-compact .reader-top-strip .community-sum{background:#244c43!important;border-color:#cdb46b!important}
+:root[data-theme] body .group-reader-compact .reader-top-strip .community-sum small,:root[data-theme] body .group-reader-compact .reader-top-strip .community-sum strong{color:#fff2b9!important;-webkit-text-fill-color:#fff2b9!important;text-shadow:none}
+:root[data-theme] .group-reader-compact .reader-blue-strip{grid-template-columns:minmax(0,1.22fr) minmax(0,1fr)}
+:root[data-theme] body .group-reader-compact .reader-blue-strip .reader-goal-tile{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.92fr);gap:3px;padding:3px}
+:root[data-theme] .group-reader-compact .reader-goal-value{display:grid;justify-items:center;align-content:center;min-width:0;gap:1px}
+:root[data-theme] .group-reader-compact .reader-goal-tile .reader-edit-goal{background:#853d37!important;color:#fff6d7!important;border:1px solid #e1bd74!important;border-radius:6px!important;padding:2px 3px;min-height:calc(34 * var(--ru));font-size:calc(10.5 * var(--ru));line-height:1.5}
+:root[data-theme] .group-reader-compact .reader-history-inline{margin:calc(4 * var(--ru)) 0 0;padding:calc(5 * var(--ru)) 0 0;border-top:1px solid #a9c9b58c;width:100%;overflow:visible;text-align:start}
+:root[data-theme] .group-reader-compact .reader-history-inline .panel-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0 0 4px}
+:root[data-theme] .group-reader-compact .reader-history-inline .panel-head h2{font-size:calc(17 * var(--ru));line-height:1.6;margin:0;color:#f5e4a9}
+:root[data-theme] .group-reader-compact .reader-history-inline .panel-head button{min-height:calc(34 * var(--ru));font-size:calc(11.5 * var(--ru));white-space:normal;padding:2px 7px}
+:root[data-theme] .group-reader-compact .reader-history-inline .record-list{margin:4px 0 0;padding:0;max-height:none;overflow:visible}
+:root[data-theme] .group-reader-compact .reader-history-inline .durood-ledger-row{scroll-margin-bottom:65px}
+:root[data-theme] .group-reader-compact .reader-history-inline .group-record-caption{margin:2px 0;font-size:calc(11 * var(--ru));color:#d5e9df}
+:root[data-theme] .group-reader-compact .group-tap-help{font-size:calc(10.5 * var(--ru));color:#e5f2dd}
+:root[data-theme] .group-reader-compact:is(:fullscreen,.is-focused){overflow:auto;min-height:100vh}
+@media(max-height:620px){:root[data-theme] .group-reader-compact .dial:not(.is-floating){width:clamp(112px,36vw,154px)}}
 </style>
 </head>
 <body>
@@ -4084,38 +4106,30 @@ function groupCounterBoxes(){
   '<div id="read-owned-total-wrap"><small>'+tr("Own group total","اپنے گروپ کا کل ورد")+'</small><strong id="read-global" dir="ltr">—</strong></div>'+
   '<div id="read-joined-total-wrap" hidden><small>'+tr("Joined group total","شامل گروپ کا ورد")+'</small><strong id="read-joined-group-total" dir="ltr">—</strong></div></div>'+
   '<div class="reader-group-ids">'+info(tr("My group","اپنا گروپ"),"read-owned-group")+info(tr("Joined group","شامل گروپ"),"read-joined-group")+'</div></div>'+
-  '<div class="reader-blue-strip">'+box(tr("Daily goal","روزانہ ہدف"),"read-target")+box(tr("Annual goal","سالانہ ہدف"),"read-annual-goal")+'</div>'+
+  '<div class="reader-blue-strip"><div class="reader-metric reader-goal-tile"><div class="reader-goal-value"><small>'+tr("Daily goal","روزانہ ہدف")+'</small><strong id="read-target" dir="ltr">—</strong></div>'+
+  '<button type="button" class="button secondary reader-edit-goal" data-group-daily-goal>'+tr("Edit goal","ہدف بدلیں")+'</button></div>'+box(tr("Annual goal","سالانہ ہدف"),"read-annual-goal")+'</div>'+
   '<div class="reader-annual-progress"><div><small>'+tr("My annual progress","میری سالانہ پیش رفت")+'</small><bdi id="read-annual-value" dir="ltr">—</bdi></div><progress id="read-annual-progress" dir="ltr" max="100" value="0" aria-label="'+tr("Annual progress","سالانہ پیش رفت")+'"></progress></div>'+
   '<div class="reader-totals-strip">'+box(tr("My total target to date","آج تک میرا ہدف"),"read-target-to-date")+box(tr("My total read to date","میرا کل پڑھا گیا"),"read-all")+box(tr("Above target to date","ہدف سے زائد"),"read-surplus-to-date","surplus")+'</div>'+
   dailyProgressMarkup(currentUser(),"reader")+
   '<div class="reader-daily-strip">'+box(tr("Previous due remaining","پچھلا بقایا"),"read-previous-outstanding","previous-due")+box(tr("Read today","آج پڑھا گیا"),"read-today","read-today")+box(tr("Remaining","باقی"),"read-remaining","due-left")+'</div></div>';
 }
-// Fit the actual rendered Urdu/English layout to the available phone height.
-// Keep all controls reachable when accessibility settings require more space.
-let readerFitFrame=0,readerFitReset=false;
-function scheduleGroupReaderFit(reset=false){
-  readerFitReset=readerFitReset||reset;
+// Use the actual available viewport for readable initial dashboard sizing.
+ // All dated records remain in the same normal scrolling page below the counter.
+let readerFitFrame=0;
+function scheduleGroupReaderFit(){
   if(readerFitFrame)return;
   readerFitFrame=requestAnimationFrame(()=>{
     readerFitFrame=0;
-    const reader=document.querySelector(".group-reader-compact"),inner=reader?.querySelector(".reader-inner");
-    if(!reader||!inner){readerFitReset=false;return;}
-    if(readerFitReset){reader.style.removeProperty("--ru");readerFitReset=false;}
-    if(inner.clientHeight<=0)return;
-    if(inner.scrollHeight-inner.clientHeight>1){
-      const metric=reader.querySelector(".reader-totals-strip .reader-metric strong");
-      const resolved=metric?parseFloat(getComputedStyle(metric).fontSize)/21:NaN;
-      if(Number.isFinite(resolved)&&resolved>.681){
-        const next=Math.max(.68,resolved*Math.min(.98,inner.clientHeight/inner.scrollHeight));
-        reader.style.setProperty("--ru",next.toFixed(3)+"px");
-        if(next<resolved-.002)scheduleGroupReaderFit();
-      }
-    }
+    const reader=document.querySelector(".group-reader-compact");
+    if(!reader)return;
+    const height=window.visualViewport?.height||window.innerHeight||document.documentElement.clientHeight;
+    if(height>0)reader.style.setProperty("--ru",Math.min(1.12,Math.max(.81,(height-112)/755)).toFixed(3)+"px");
   });
 }
-window.addEventListener("resize",()=>scheduleGroupReaderFit(true),{passive:true});
-document.addEventListener("fullscreenchange",()=>scheduleGroupReaderFit(true));
-document.fonts?.ready?.then(()=>scheduleGroupReaderFit(true));
+window.addEventListener("resize",scheduleGroupReaderFit,{passive:true});
+window.visualViewport?.addEventListener("resize",scheduleGroupReaderFit,{passive:true});
+document.addEventListener("fullscreenchange",scheduleGroupReaderFit);
+document.fonts?.ready?.then(scheduleGroupReaderFit);
 function refreshGroupCounterBoxes(){
  if(!document.getElementById("read-joined"))return {};
  const s=window.duroodGroupCounterSummary(true,true);
@@ -4139,7 +4153,10 @@ function refreshGroupCounterBoxes(){
   if(joinedWrap)joinedWrap.hidden=!joined||same;
   if(same&&s.ownedGroupTotal==="—")set("read-global",s.joinedGroupTotal||"—");
   const goalButton=document.querySelector('.group-reader-compact [data-group-daily-goal]');
- if(goalButton)goalButton.textContent=s.goal==null?tr("Save goal for the first time","پہلی دفعہ ہدف محفوظ کریں"):tr("Edit daily goal","روزانہ ہدف تبدیل کریں");
+  if(goalButton){
+   goalButton.textContent=s.goal==null?tr("Set goal","ہدف مقرر کریں"):tr("Edit goal","ہدف بدلیں");
+   goalButton.setAttribute("aria-label",s.goal==null?tr("Set daily goal","روزانہ ہدف مقرر کریں"):tr("Edit daily goal","روزانہ ہدف تبدیل کریں"));
+  }
  const node=document.getElementById("read-remaining");if(node)node.style.color=s.remaining==null?"":s.remaining===0?"#6effa0":"#ff777f";
  const previous=document.getElementById("read-previous-outstanding");
  if(previous){previous.style.color=s.previousOutstanding==null?"":s.previousOutstanding===0?"#6effa0":"#ff777f";
@@ -4175,14 +4192,13 @@ function tasbih() {
     '<button class="dial'+(dialFloating?' is-floating':'')+'" data-action="count-durood" aria-label="'+tr("Count one Durood","ایک درود شمار کریں")+'"><small>'+tr("Unsaved tasbih","غیر محفوظ تسبیح")+'</small><strong id="session-count">0</strong>'+
     '<span class="session-clock">'+tr("Elapsed","نشست کا وقت")+' <span id="read-clock" dir="ltr">0</span></span><span class="dial-plus" aria-hidden="true">+</span></button>'+
     '<p class="group-tap-help">'+tr("Tap once after each complete recitation.","ہر مکمل درود پڑھ کر ایک مرتبہ دبائیں۔")+'</p>'+
-    '<div class="reader-save-actions"><button type="button" class="button" data-action="manual-day">'+tr("Add offline Durood","آف لائن درود شامل کریں")+'</button>'+
-    '<button type="button" class="button secondary" data-group-daily-goal>'+tr("Save goal for the first time","پہلی دفعہ ہدف محفوظ کریں")+'</button></div>'+
     '<div class="reader-utility"><p class="read-status ur" id="read-status" role="status" aria-live="polite"></p></div>'+
-    '<button type="button" class="button reader-history-launch" data-action="reader-history">'+tr("Daily records","روزانہ ریکارڈ")+' <span aria-hidden="true">‹</span></button></div>'+
+    '<section id="group-reader-history" class="reader-history reader-history-inline" aria-labelledby="group-history-title">'+
+    '<div class="panel-head"><h2 id="group-history-title">'+tr("Daily records","روزانہ ریکارڈ")+'</h2><button type="button" class="button" data-action="manual-day">'+tr("Add offline Durood","آف لائن درود شامل کریں")+'</button></div>'+
+    '<p class="group-record-caption" id="group-record-caption"></p><ul class="record-list" id="daily-records"></ul></section></div>'+
     '<dialog id="group-reader-info-dialog" class="reader-detail-dialog" aria-labelledby="group-info-title"><div class="panel-head"><h2 id="group-info-title">'+tr("Recitation","وظیفے کی عبارت")+'</h2><button type="button" class="button secondary" data-action="close-reader-dialog">'+tr("Close","بند کریں")+'</button></div>'+
     '<section class="wz-reading-text wz-reading-text-visible group-reader-intro"><h3>'+tr("Arabic text","عربی عبارت")+'</h3><div class="durood-copy" lang="ar" dir="rtl">'+arabic+'</div><p><b>'+tr("How to recite:","پڑھنے کا طریقہ:")+'</b> '+esc(description)+'</p><p><b>'+tr("Purpose:","مقصد:")+'</b> '+esc(purpose)+'</p></section></dialog>'+
-    '<dialog id="group-reader-history-dialog" class="reader-detail-dialog reader-history" aria-labelledby="group-history-title"><div class="panel-head"><h2 id="group-history-title">'+tr("Daily records","روزانہ ریکارڈ")+'</h2><button type="button" class="button secondary" data-action="close-reader-dialog">'+tr("Close","بند کریں")+'</button></div>'+
-    '<p class="group-record-caption" id="group-record-caption"></p><ul class="record-list" id="daily-records"></ul></dialog>'+readingDialogs()+'</section>';
+    readingDialogs()+'</section>';
 }
 
 function updateClock() {
@@ -4375,9 +4391,9 @@ function handleReaderAction(action,button,value) {
   else if (action === 'reader-info') {
     document.getElementById('group-reader-info-dialog')?.showModal();
   } else if (action === 'reader-history') {
-    const dialog=document.getElementById('group-reader-history-dialog'),target=document.getElementById('daily-records'),person=currentUser();
+    const history=document.getElementById('group-reader-history'),target=document.getElementById('daily-records'),person=currentUser();
     if(target&&person)target.innerHTML=historyRows(person,globalDateKey());
-    dialog?.showModal();
+    history?.scrollIntoView({block:"start",behavior:"smooth"});
     window.duroodRefreshGroupHistory?.();
   } else if (action === 'reader-history-more') {
     readerHistoryLimit=Math.min(3660,readerHistoryLimit+31);

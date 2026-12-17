@@ -1,4 +1,4 @@
-const RELEASE="group-reader-fullscreen-20261217-v84";
+const RELEASE="group-reader-inline-ledger-20261217-v85";
 const seenKey="durood-update-refresh-v2";
 const IDLE_MS=12000, RETRY_MS=60000, NOTICE_MS=10000;
 let checking=false,updateButton=null,offeredVersion=null,hideTimer=null,lastNotice=0,lastActivity=Date.now();
