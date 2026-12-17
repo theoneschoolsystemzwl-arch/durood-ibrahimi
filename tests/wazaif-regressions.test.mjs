@@ -1079,9 +1079,10 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  vm.runInContext(html.slice(start,end),ctx);
  const calc=ctx.dailyProgressSummary,meta={joined:"2026-12-01"},goals=[{date:"2026-12-01",goal:10}];
  const score=(end,read)=>JSON.parse(JSON.stringify(calc(meta,goals,end,read)));
- assert.deepEqual(score("2026-12-01",()=>500),{days:1,completed:1,missed:0,percent:100});
- assert.deepEqual(score("2026-12-10",day=>day==="2026-12-05"?0:500),{days:10,completed:9,missed:1,percent:90});
- assert.deepEqual(score("2026-12-02",day=>day==="2026-12-01"?500:9),{days:2,completed:1,missed:1,percent:50});
+ assert.deepEqual(score("2026-12-01",()=>500),{days:1,completed:1,missed:0,readDays:1,unreadDays:0,percent:100});
+ assert.deepEqual(score("2026-12-10",day=>day==="2026-12-05"?0:500),{days:10,completed:9,missed:1,readDays:9,unreadDays:1,percent:90});
+ assert.deepEqual(score("2026-12-02",day=>day==="2026-12-01"?500:9),{days:2,completed:1,missed:1,readDays:2,unreadDays:0,percent:50});
+ assert.deepEqual(score("2026-12-03",day=>day==="2026-12-01"?100:day==="2026-12-02"?4:0),{days:3,completed:1,missed:2,readDays:2,unreadDays:1,percent:33.3});
  assert.equal(score("2026-12-10",day=>day==="2026-12-05"?null:10),null);
  assert.equal(calc({joined:null},goals,"2026-12-10",()=>10),null);
  assert.equal(calc(meta,[],"2026-12-10",()=>10),null);
@@ -1092,6 +1093,7 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert.equal(calc(meta,[...goals,{date:"2026-12-02",goal:20}],"2026-12-02",()=>10).percent,50);
  assert(html.includes('dailyProgressMarkup(row,"compact",readerDayLabel())'));
  assert(html.includes('dailyProgressMarkup(dashboardProgressPerson(),"banner")'));
+ assert(html.includes('dailyProgressMarkup(currentUser(),"reader")'));
  assert(html.includes('dailyProgressMarkup(person)'));
  console.log("Daily Progress: date boundaries, missed days, target changes, no carry-forward, unknown records passed");
 }

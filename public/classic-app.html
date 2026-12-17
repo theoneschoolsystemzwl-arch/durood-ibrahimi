@@ -1809,9 +1809,11 @@ recovery-notices[hidden]{display:none!important}
 :root[data-theme] .group-reader-compact .reader-progress{margin:0;gap:2px}
 :root[data-theme] .group-reader-compact .reader-goal-note{justify-content:center;text-align:center}
 :root[data-theme] .group-reader-compact .reader-goal-note strong{font:800 calc(16 * var(--ru))/1.25 system-ui,sans-serif;color:#effff3}
-:root[data-theme] .group-reader-compact .pace-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:0}
+:root[data-theme] .group-reader-compact .pace-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin:0}
 :root[data-theme] .group-reader-compact .pace-grid .reader-metric{grid-area:auto;min-height:calc(29 * var(--ru));background:#21464e;padding:1px 2px}
 :root[data-theme] .group-reader-compact .pace-grid .reader-metric strong{font-size:calc(15 * var(--ru))}
+:root[data-theme] .group-reader-compact .pace-grid .group-save-inline{grid-area:auto;display:grid;align-content:center;justify-items:center;gap:1px;min-height:calc(29 * var(--ru));font-size:calc(10 * var(--ru));line-height:1.2;padding:1px 2px}
+:root[data-theme] .group-reader-compact .pace-grid .group-save-inline b{font:800 calc(15 * var(--ru))/1.1 system-ui,sans-serif}
 :root[data-theme] .group-reader-compact .dial:not(.is-floating){width:clamp(108px,calc(151 * var(--ru)),min(46vw,200px));min-height:0;aspect-ratio:1;flex:0 0 auto;margin:calc(5 * var(--ru)) auto calc(4 * var(--ru));padding:4px;gap:1px;border:calc(5 * var(--ru)) solid transparent;outline:2px solid #c4af70;background:radial-gradient(circle at 44% 18%,#2f766c,#153940 80%) padding-box,conic-gradient(#f9d490 0deg var(--ring-progress),#567a75 var(--ring-progress) 360deg) border-box;box-shadow:0 0 12px #c9ad6340;color:#f9fbe9}
 :root[data-theme] .group-reader-compact .dial:not(.is-floating) strong{font:850 calc(49 * var(--ru))/1.05 system-ui,sans-serif;color:#fff7df}
 :root[data-theme] .group-reader-compact .dial:not(.is-floating) small{font-size:calc(12 * var(--ru));line-height:1.4;color:#f8dca5}
@@ -1823,7 +1825,7 @@ recovery-notices[hidden]{display:none!important}
 :root[data-theme] .group-reader-compact button[data-action="manual-day"]{background:linear-gradient(130deg,#4b5f78,#273e50)!important}
 :root[data-theme] .group-reader-compact .reader-utility{display:flex;justify-content:space-between;align-items:center;gap:4px}
 :root[data-theme] .group-reader-compact .reader-utility .read-status{flex:1;min-height:0;margin:0;color:#b7f5d0;font-size:calc(10 * var(--ru));line-height:1.4;overflow-wrap:anywhere}
-:root[data-theme] .group-reader-compact .reader-utility button[data-group-daily-goal]{background:#624c28!important;font-size:calc(10 * var(--ru));min-height:calc(26 * var(--ru));padding:1px 5px;border-radius:6px!important}
+:root[data-theme] .group-reader-compact .reader-save-actions button[data-group-daily-goal]{background:#624c28!important;font-size:calc(10 * var(--ru));min-height:calc(26 * var(--ru));padding:1px 5px;border-radius:6px!important}
 :root[data-theme] .group-reader-compact .reader-history-launch{display:flex;justify-content:space-between;align-items:center;background:#1b3b44;color:#e6f6f4;border-color:#73938b;min-height:calc(27 * var(--ru));padding-inline:8px}
 :root[data-theme] .group-reader-compact .reader-detail-dialog{width:min(94vw,620px);max-width:94vw;max-height:86dvh;overflow:auto;border:1px solid #c9b47e;border-radius:13px;background:#102e35;color:#f3fff8;padding:12px}
 :root[data-theme] .group-reader-compact .reader-detail-dialog h2,:root[data-theme] .group-reader-compact .reader-detail-dialog h3{color:#ffe4aa}
@@ -4168,13 +4170,14 @@ function tasbih() {
     '<div class="pace-grid">'+
     '<div class="reader-metric"><small>'+tr("Sec / Durood","سیکنڈ فی درود")+'</small><strong id="pace-sec">—</strong></div>'+
     '<div class="reader-metric"><small>'+tr("Durood / min","درود فی منٹ")+'</small><strong id="pace-minute">—</strong></div>'+
-    '<div class="reader-metric"><small>'+tr("Durood / hr","درود فی گھنٹہ")+'</small><strong id="pace-hour">—</strong></div></div>'+
+    '<div class="reader-metric"><small>'+tr("Durood / hr","درود فی گھنٹہ")+'</small><strong id="pace-hour">—</strong></div>'+
+    '<button type="button" class="button primary group-save-inline" data-action="save-durood" disabled>'+tr("Save","محفوظ کریں")+' <b id="group-unsaved">0</b></button></div>'+
     '<button class="dial'+(dialFloating?' is-floating':'')+'" data-action="count-durood" aria-label="'+tr("Count one Durood","ایک درود شمار کریں")+'"><small>'+tr("Unsaved tasbih","غیر محفوظ تسبیح")+'</small><strong id="session-count">0</strong>'+
     '<span class="session-clock">'+tr("Elapsed","نشست کا وقت")+' <span id="read-clock" dir="ltr">0</span></span><span class="dial-plus" aria-hidden="true">+</span></button>'+
     '<p class="group-tap-help">'+tr("Tap once after each complete recitation.","ہر مکمل درود پڑھ کر ایک مرتبہ دبائیں۔")+'</p>'+
-    '<div class="reader-save-actions"><button type="button" class="button primary group-save-inline" data-action="save-durood" disabled>'+tr("Save","محفوظ کریں")+' <b id="group-unsaved">0</b></button>'+
-    '<button type="button" class="button" data-action="manual-day">'+tr("Add offline Durood","آف لائن درود شامل کریں")+'</button></div>'+
-    '<div class="reader-utility"><p class="read-status ur" id="read-status" role="status" aria-live="polite"></p><button type="button" class="button secondary" data-group-daily-goal>'+tr("Save goal for the first time","پہلی دفعہ ہدف محفوظ کریں")+'</button></div>'+
+    '<div class="reader-save-actions"><button type="button" class="button" data-action="manual-day">'+tr("Add offline Durood","آف لائن درود شامل کریں")+'</button>'+
+    '<button type="button" class="button secondary" data-group-daily-goal>'+tr("Save goal for the first time","پہلی دفعہ ہدف محفوظ کریں")+'</button></div>'+
+    '<div class="reader-utility"><p class="read-status ur" id="read-status" role="status" aria-live="polite"></p></div>'+
     '<button type="button" class="button reader-history-launch" data-action="reader-history">'+tr("Daily records","روزانہ ریکارڈ")+' <span aria-hidden="true">‹</span></button></div>'+
     '<dialog id="group-reader-info-dialog" class="reader-detail-dialog" aria-labelledby="group-info-title"><div class="panel-head"><h2 id="group-info-title">'+tr("Recitation","وظیفے کی عبارت")+'</h2><button type="button" class="button secondary" data-action="close-reader-dialog">'+tr("Close","بند کریں")+'</button></div>'+
     '<section class="wz-reading-text wz-reading-text-visible group-reader-intro"><h3>'+tr("Arabic text","عربی عبارت")+'</h3><div class="durood-copy" lang="ar" dir="rtl">'+arabic+'</div><p><b>'+tr("How to recite:","پڑھنے کا طریقہ:")+'</b> '+esc(description)+'</p><p><b>'+tr("Purpose:","مقصد:")+'</b> '+esc(purpose)+'</p></section></dialog>'+
