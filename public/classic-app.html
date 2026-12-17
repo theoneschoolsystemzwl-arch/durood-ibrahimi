@@ -1240,7 +1240,7 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 <link rel="stylesheet" href="./emerald.css?v=3">
 <link rel="stylesheet" href="./wazaif.css?v=wazifa-pdf-recovery-20261217-v83">
 <link rel="stylesheet" href="./wazaif-rollover.css?v=wazifa-pdf-recovery-20261217-v83">
-<script defer src="./pull-refresh.js?v=group-goal-heading-20261210-v67"></script>
+<script defer src="./pull-refresh.js?v=no-pull-refresh-20261217-v87"></script>
 <link rel="stylesheet" href="./prayer-calendar-fix.css?v=ledger-no-scroll-20261123-v6">
 
 <style>.tree-node .tree-member-label{display:inline-flex;align-items:center;gap:.8em}</style>
@@ -1875,6 +1875,7 @@ recovery-notices[hidden]{display:none!important}
 :root[data-theme] .group-reader-compact:is(:fullscreen,.is-focused){overflow:auto;min-height:100vh}
 @media(max-height:620px){:root[data-theme] .group-reader-compact .dial:not(.is-floating){width:clamp(112px,36vw,154px)}}
 </style>
+<style id="disable-pull-refresh">html,body{overscroll-behavior-y:none!important}</style>
 </head>
 <body>
 <div id="app"></div>

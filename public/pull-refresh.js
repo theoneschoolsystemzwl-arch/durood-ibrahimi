@@ -1,18 +1,8 @@
-// Pull down from the top to fetch the newest live Firebase website.
+// Explicit refresh and safe release updates only. Swiping never reloads the app.
 (()=>{
  "use strict";
  // Explicit refresh works on any device, including Android WebViews.
- const LIMIT=88;
- let touch=null, refreshing=false, indicator=null, hideTimer=null;
- const isControl=el=>el?.closest?.("button,a,input,select,textarea,label,summary,[contenteditable],[role=button],[data-no-pull],.dial,.wz-dial");
- function scrollableAbove(el){
-  const doc=document.scrollingElement||document.documentElement;
-  if(window.scrollY>2||doc.scrollTop>2||document.body.scrollTop>2)return true;
-  for(let node=el;node&&node!==document.body&&node!==document.documentElement;node=node.parentElement){
-   if(node.scrollTop>2&&node.scrollHeight>node.clientHeight+2)return true;
-  }
-  return false;
- }
+ let refreshing=false, indicator=null, hideTimer=null;
  function show(message,offset=0){
   if(!indicator){
    indicator=document.createElement("div");
@@ -78,33 +68,4 @@
  document.addEventListener("click",event=>{
   if(event.target?.closest?.("[data-durood-refresh]")){event.preventDefault();event.stopImmediatePropagation();void fetchLatest();}
  },true);
- document.addEventListener("touchstart",event=>{
-  touch=null;
-  if(refreshing||event.touches.length!==1||!document.body)return;
-  const origin=event.target instanceof Element?event.target:null;
-  if(!origin||isControl(origin)||scrollableAbove(origin))return;
-  touch={x:event.touches[0].clientX,y:event.touches[0].clientY,dy:0,cancelled:false};
- },{passive:true,capture:true});
- document.addEventListener("touchmove",event=>{
-  if(!touch||refreshing)return;
-  if(event.touches.length!==1){touch=null;hide();return;}
-  const dx=event.touches[0].clientX-touch.x;
-  const dy=event.touches[0].clientY-touch.y;
-  if(dy<0 || (Math.abs(dx)>18&&Math.abs(dx)>dy*1.15)){
-   touch.cancelled=true;hide();return;
-  }
-  if(dy<12||touch.cancelled)return;
-  if(scrollableAbove(event.target)){touch.cancelled=true;hide();return;}
-  touch.dy=dy;
-  if(event.cancelable)event.preventDefault();
-  show(dy>=LIMIT?"چھوڑیں تو ایپ ریفریش ہوگی":"نیچے کھینچیں، اپ ڈیٹ کریں",dy);
- },{passive:false,capture:true});
- document.addEventListener("touchend",()=>{
-  if(!touch)return;
-  const pulled=!touch.cancelled&&touch.dy>=LIMIT;
-  touch=null;
-  if(pulled)void fetchLatest();
-  else hide();
- },{passive:true});
- document.addEventListener("touchcancel",()=>{touch=null;hide();},{passive:true});
 })();

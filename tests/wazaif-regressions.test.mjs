@@ -507,6 +507,30 @@ console.log("Wazifa regression checks passed (numbering, fixed continuation, dat
  state.tapBusy=true;handler(event);assert.equal(blocked,1);assert.equal(persisted,1);
  assert(classic.includes("data-durood-refresh")&&refresh.includes("window.duroodRefreshPage=fetchLatest"));
  assert(refresh.includes("Promise.race")&&!refresh.includes("caches.delete"));
+ // Neither app document permits the browser's vertical overscroll refresh,
+ // and no app-level touch handlers may turn an ordinary swipe into navigation.
+ for(const file of ["public/index.html","public/classic-app.html"]){
+  const page=fs.readFileSync(file,"utf8");
+  assert(page.includes('html,body{overscroll-behavior-y:none!important}'));
+  assert(/pull-refresh\.js\?v=[^"']+/.test(page));
+ }
+ const listeners=new Map(),navigations=[];
+ let allowed=false;
+ const location={href:"https://example.test/",origin:"https://example.test",replace:url=>navigations.push(url)};
+ const refreshWindow={location,dispatchEvent:()=>true,Event:class {}};
+ refreshWindow.top=refreshWindow;
+ vm.runInNewContext(refresh,{window:refreshWindow,location,URL,navigator:{onLine:true},
+  CustomEvent:class {},clearTimeout:()=>{},setTimeout:()=>0,
+  document:{addEventListener:(name,fn)=>listeners.set(name,fn),dispatchEvent:()=>allowed,
+   getElementById:()=>null,createElement:()=>({style:{},setAttribute:()=>{}}),body:{appendChild:()=>{}}}});
+ assert.deepEqual([...listeners.keys()],["click"]);
+ assert.equal(typeof refreshWindow.duroodRefreshPage,"function");
+ assert(!/touch(start|move|end|cancel)|pointerdown|pointerup/.test(refresh));
+ const click={target:{closest:()=>true},preventDefault:()=>{},stopImmediatePropagation:()=>{}};
+ listeners.get("click")(click);assert.equal(navigations.length,0,"active write blocks explicit refresh");
+ allowed=true;listeners.get("click")(click);assert.equal(navigations.length,1,"manual refresh still navigates");
+ assert(navigations[0].includes("_refresh="));
+ 
  }
 
  // Both group reader variants and the existing personal Save submit only on click.
