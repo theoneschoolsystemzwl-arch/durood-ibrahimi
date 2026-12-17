@@ -1081,7 +1081,7 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert.equal(r.totalGoal,10200);assert.equal(r.total,3000);assert.equal(r.progressRead,3000);assert.equal(r.left,7200);
  assert.equal(r.percent.toFixed(2),"29.41");assert.equal(r.dailyGoal,300);assert.equal(r.previous,6900);assert.equal(r.dayLeft,7200);
  queued=400;r=ctx.heroReadingState(false,task,task);
- assert.equal(r.total,3000);assert.equal(r.progressRead,3400);assert.equal(r.left,6800);
+ assert.equal(r.total,3400);assert.equal(r.progressRead,3400);assert.equal(r.left,6800);
  assert.equal(r.todayCount,400);assert.equal(r.previous,6800);assert.equal(r.dayLeft,6800);
  assert.equal(task.total,3000);assert.equal(Object.keys(task.dailyLedger).length,10);
  queued=0;
@@ -1176,4 +1176,59 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert(moduleSource.includes('if(expectedPages&&pdf.numPages!==expectedPages)'));
  assert(moduleSource.includes('pdf.numPages>500'));
  console.log("Recovered PDF marker and actual page-count validation passed");
+}
+
+// Fixed personal Tasbih: all visible lifetime figures include accepted local
+// taps, and the same values survive the handoff to the confirmed ledger.
+{
+ const today="2026-12-17",previous="2026-12-16";
+ const task={id:"FixedWazifa1",kind:"fixed",goal:125000,startDate:"2026-11-12",endDate:"2026-12-22",day:today,today:753,total:95508,
+  dailyLedger:{[previous]:{count:94755},[today]:{count:753,tasbihCount:753}}};
+ let pendingByDay={[today]:1};
+ const sync={byDay:()=>pendingByDay,pending:(id,day,source)=>source==="manual"?0:day?(pendingByDay[day]||0):Object.values(pendingByDay).reduce((a,b)=>a+b,0)};
+ const ctx=vm.createContext({readingDay:()=>today,dayOk:x=>!!x,addDays:(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10),
+   pausedOn:()=>false,targetForDay:()=>3049,readingSources:(entry,n)=>({tasbih:entry.tasbihCount||0,manual:n-(entry.tasbihCount||0)}),
+   wzSync:sync,fixedPlan:()=>({goal:125000}),continuationActive:()=>false,personalEffectiveTarget:()=>15005,
+   personalTodayLeft:w=>ctx.selectedDayFigures(false,w,w,today).pending,state:{draftDay:today}});
+ const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
+ vm.runInContext(section("function datedProgress(record){","function historyEditMarkup(")+section("function selectedDayFigures(","// Read-only catch-up advice")+section("function heroReadingState(","// Reader-only Arabic ticker"),ctx);
+ let live=ctx.heroReadingState(false,task,task);
+ assert.equal(live.total,95509);assert.equal(live.left,29491);assert.equal(live.todayCount,754);
+ assert.equal(live.percent.toFixed(2),"76.41");
+ assert.equal(task.total,95508,"render never writes the projected count to the record");
+ const raw=ctx.selectedDayFigures(false,task,task,today);assert.equal(raw.tasbih,754);
+ pendingByDay={[today]:1,[previous]:10};
+ const mixed=ctx.selectedDayFigures(false,task,task,today);
+ assert.equal(mixed.pending,raw.pending-10,"earlier queued date reduces current outstanding debt");
+ live=ctx.heroReadingState(false,task,task);assert.equal(live.total,95519);assert.equal(live.left,29481);
+ const confirmed={...task,total:95519,today:754,dailyLedger:{[previous]:{count:94765},[today]:{count:754,tasbihCount:754}}};
+ pendingByDay={};
+ const saved=ctx.heroReadingState(false,confirmed,confirmed);
+ assert.equal(saved.total,live.total);assert.equal(saved.left,live.left);assert.equal(saved.todayCount,live.todayCount);
+ assert.equal(ctx.selectedDayFigures(false,confirmed,confirmed,today).pending,mixed.pending);
+}
+
+// A successful explicit save reads the confirmed record before repainting,
+// even if the realtime collection listener has not delivered its snapshot.
+{
+ const id="FixedWazifa1",uid="owner",today="2026-12-17";
+ const old={id,total:95508,day:today,today:753},fresh={...old,total:95509,today:754,dailyLedger:{[today]:{count:754}}};
+ let pending=1,offline=false,reads=0,painted=[],reset=0;
+ const state={mode:"personal-reader",readerId:id,profile:{uid},personal:[old],tapBusy:false,tapQueue:1};
+ const button={},dial={},unsaved={},note={},history={dataset:{wzRenderStamp:"old"}};
+ const ctx=vm.createContext({auth:{currentUser:{uid}},state,db:{},doc:(...args)=>args,
+  wzSync:{pending:()=>pending,status:()=>({error:offline?"offline":""}),flush:async()=>{if(!offline)pending=0;}},
+  getDocFromServer:async()=>{reads++;assert.equal(state.tapBusy,true);return {exists:()=>true,id,data:()=>fresh};},
+  $:q=>q.includes("save-taps")?button:q==="#wz-dial-number"?dial:q==="#wz-unsaved"?unsaved:q==="#wz-session-note"?note:q==="#wz-record-history"?history:null,
+  refreshHeroReader:()=>painted.push(state.personal[0].total+pending),updateWzSyncStatus:()=>{},resetWzSession:()=>{reset++;state.tapQueue=0;},
+  fmt:String,persistDraft:()=>{},setError:error=>{throw error;},console});
+ vm.runInContext(source.slice(source.indexOf("async function drain(){"),source.indexOf("function tick(){")),ctx);
+ await ctx.drain();
+ assert.deepEqual(painted,[95509,95509]);assert.equal(reads,1);assert.equal(reset,1);
+ assert.equal(state.personal[0].total,95509);assert.equal(history.dataset.wzRenderStamp,undefined);
+ assert.equal(dial.textContent,"0");assert.equal(button.disabled,true);
+ offline=true;pending=2;state.tapQueue=2;await ctx.drain();
+ assert.equal(pending,2);assert.equal(reads,1);assert.equal(reset,1);assert.equal(dial.textContent,"2");
+ assert.equal(painted.at(-1),95511);assert.equal(button.disabled,false);
+ console.log("Personal Tasbih: live lifetime/remaining, dated pending balance, confirmed save and offline retention passed");
 }

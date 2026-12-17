@@ -1,4 +1,4 @@
-const RELEASE="no-pull-refresh-20261217-v87";
+const RELEASE="personal-live-total-save-20261217-v88";
 const seenKey="durood-update-refresh-v2";
 const IDLE_MS=12000, RETRY_MS=60000, NOTICE_MS=10000;
 let checking=false,updateButton=null,offeredVersion=null,hideTimer=null,lastNotice=0,lastActivity=Date.now();

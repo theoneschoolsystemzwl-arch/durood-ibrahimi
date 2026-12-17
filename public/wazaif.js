@@ -1136,15 +1136,19 @@ function selectedDayFigures(group,w,record,day=readingDay(),personalId=w?.id||st
   Math.max(0,Number(dated?.count??entry.count??(record?.day===selected?record.today:0))||0);
  const source=readingSources(entry,base);
  const dailyGoal=group?memberGroupDailyGoal(w,selected):Number(dated?.goal??targetForDay(w,selected));
- const previous=Math.max(0,Number(dated?.previousDue)||0);
- const credit=Math.max(0,Number(dated?.previousCredit)||0);
- const goal=group?dailyGoal:Number(dated?.netGoal??(dailyGoal+previous-credit));
+ // A pending entry on an earlier date must affect the selected day's balance
+ // exactly as its confirmed dated ledger entry will after Save.
+ const priorQueued=group?0:Object.entries(wzSync.byDay?.(taskId)||{}).reduce(
+  (sum,[date,count])=>date<selected&&date>=record.startDate?sum+Math.max(0,Number(count)||0):sum,0);
+ const priorBalance=Math.max(0,Number(dated?.previousCredit)||0)-Math.max(0,Number(dated?.previousDue)||0)+priorQueued;
+ const previous=Math.max(0,-priorBalance),credit=Math.max(0,priorBalance);
+ const goal=group?dailyGoal:dailyGoal+previous-credit;
  const read=base+queuedManual+queuedTasbih;
  const tasbih=(group?base:source.tasbih)+queuedTasbih;
  const manual=(group?0:source.manual)+queuedManual;
  // Match the existing reminder: today's obligation is settled first, then prior debt.
  const previousRemaining=Math.max(0,previous-Math.max(0,read-Math.max(0,dailyGoal-credit)));
- return {goal,dailyGoal,previousRemaining,tasbih,manual,read,pending:group?Math.max(0,goal-read):goal-read};
+ return {goal,dailyGoal,previousRemaining,priorQueued,tasbih,manual,read,pending:group?Math.max(0,goal-read):goal-read};
 }
 // Read-only catch-up advice for a personal fixed-duration plan. It never changes
 // the original daily target, carried balance or the saved recitation ledger.
@@ -1396,19 +1400,21 @@ function groupCounterSummaryMarkup(){
 function heroReadingState(group,w,record){
  const today=group?groupReadingDay():readingDay();
  const daily=!group&&w.kind==="daily";
- const dailyFiguresNow=daily?selectedDayFigures(false,w,record,today,w.id):null;
- const todayCount=group?ownGroupDay(today):daily?dailyFiguresNow.read:
-  (record.day===today?Math.max(0,Number(record.today)||0):0);
- const total=Math.max(0,Number(record.total)||0);
+ const dailyFiguresNow=group?null:selectedDayFigures(false,w,record,today,w.id);
+ const todayCount=group?ownGroupDay(today):dailyFiguresNow.read;
+ const queued=group?0:wzSync.pending(w.id);
+ // The personal reader displays confirmed counts plus locally durable taps.
+ // Only the original journal is sent to Firebase; the projected total is never written.
+ const total=Math.max(0,Number(record.total)||0)+queued;
  const plan=!group?fixedPlan(w):null;
  const continuing=!group&&continuationActive(w,today);
  const accrued=daily?datedProgress(record).at(-1):null;
  // A daily plan's configured goal is per day, not its lifetime obligation.
  // Use the same dated ledger as the list card; never count undated legacy totals
  // toward dated obligations. Queued readings update the display without resaving.
- const progressRead=daily?Math.max(0,Number(accrued?.cumulativeRead||0)+wzSync.pending(w.id)):total;
+ const progressRead=daily?Math.max(0,Number(accrued?.cumulativeRead||0)+queued):total;
  const dailyGoal=group?memberGroupDailyGoal(w,today):daily?targetForDay(w,today):
-  w.kind==="open"?activeDailyGoal(w,today):personalEffectiveTarget(w,today);
+  w.kind==="open"?activeDailyGoal(w,today):personalEffectiveTarget(w,today)-(dailyFiguresNow.priorQueued||0);
  const totalGoal=continuing?plan.goal:
   group?Number(window.duroodAggregateGroupTargets?.()?.yearlyGoal||0):
   daily?Math.max(0,Number(accrued?.cumulativeGoal||0)):Number(w.goal||0);
@@ -1529,7 +1535,7 @@ function readerMarkup(group){
  '<p class="wz-reading-purpose"><b>وظیفے کا مقصد:</b> '+esc(localizeBuiltin(w.purpose||"مقصد درج نہیں کیا گیا۔"))+'</p></section>'+
  '<section class="wz-session-card" aria-label="تسبیح کاؤنٹر اور روزانہ کا حساب">'+
  (group?'<div class="wz-group-counter-grid" id="wz-group-counter-summary">'+groupCounterSummaryMarkup()+'</div>':showDates?'<div class="wz-hero-six">'+
- heroTile("روزانہ ہدف",fmtSigned(s.dailyGoal),"target")+
+ heroTile("روزانہ ہدف",fmtSigned(s.dailyGoal),"target","wz-mini-goal")+
  heroTile("کل دن",visible.mode==="daily"?"روزانہ":fmt(days),"date")+
  heroTile("مکمل دن",fmt(s.continuing?s.plan.currentDay:elapsed),"check")+
  heroTile(s.continuing?"اضافی دن":"باقی دن",s.continuing?"+"+fmt(s.plan.extraDays):fmt(remaining),"date")+
@@ -1617,6 +1623,9 @@ function readerMarkup(group){
 function refreshHeroReader(){
  const root=$("#wazaif-root");if(!root||!root.querySelector("#wz-dial"))return;
  const group=state.mode==="group-reader",w=group?currentGroup():state.personal.find(x=>x.id===state.readerId);
+ // A transaction snapshot may arrive slightly before its queue receipt is removed.
+ // Preserve the live display during explicit Save, then repaint the confirmed ledger.
+ if(!group&&state.tapBusy){updateWzSyncStatus();return;}
  const record=group?(state.groupMember||{}):w;
  if(!w||!record)return;
  const s=heroReadingState(group,w,record);
@@ -2537,26 +2546,57 @@ function tap(){
 }
 async function drain(){
  if(state.tapBusy)return;
- const id=state.mode==="group-reader"?"_group_":state.readerId;
- if(!id||!wzSync.pending(id))return;
+ const personal=state.mode==="personal-reader";
+ const id=personal?state.readerId:"_group_",uid=auth.currentUser?.uid;
+ if(!id||!uid||!wzSync.pending(id))return;
+ const before=wzSync.pending(id);
+ const sameReader=()=>auth.currentUser?.uid===uid&&state.profile?.uid===uid&&
+  state.mode===(personal?"personal-reader":"group-reader")&&(!personal||state.readerId===id);
+ // Paint the final accepted tap before freezing the live personal totals for Save.
+ if(personal)try{refreshHeroReader();}catch{}
  state.tapBusy=true;
  const save=$('[data-wazifa-action="save-taps"]');if(save)save.disabled=true;
  try{
   try{updateWzSyncStatus();}catch{}
-  await wzSync.flush(id);state.tapQueue=wzSync.pending(id);
+  await wzSync.flush(id);
+  if(!sameReader())return;
+  state.tapQueue=wzSync.pending(id);
+  let verified=false;
+  if(personal&&state.tapQueue<before){
+   // The write is already acknowledged. Read back the authoritative total and dated ledger
+   // so removing pending taps never leaves old numbers onscreen after a successful save.
+   try{
+    const fresh=await getDocFromServer(doc(db,"memberWazaif",uid,"items",id));
+    if(!sameReader())return;
+    if(fresh.exists()){
+     const latest={id:fresh.id,...fresh.data()};
+     const current=state.personal.find(item=>item.id===id);
+     const newer=(a,b)=>(a?.seconds??0)>(b?.seconds??0)||
+       ((a?.seconds??0)===(b?.seconds??0)&&(a?.nanoseconds??0)>(b?.nanoseconds??0));
+     if(!newer(current?.updatedAt,latest.updatedAt))
+      state.personal=state.personal.map(item=>item.id===id?latest:item);
+     const history=$("#wz-record-history");if(history)delete history.dataset.wzRenderStamp;
+     verified=true;
+    }
+   }catch(error){console.warn("Tasbih saved; ledger refresh pending",error?.code||error?.message);}
+  }
+  if(!sameReader())return;
   if(!state.tapQueue&&!wzSync.status().error){
    state.error="";resetWzSession();
-   const note=$("#wz-session-note");if(note)note.textContent="گنتی Firebase میں محفوظ ہو گئی۔";
+   const note=$("#wz-session-note");
+   if(note)note.textContent=personal&&!verified?"گنتی Firebase میں محفوظ ہو گئی؛ تازہ ریکارڈ لوڈ ہو رہا ہے۔":"گنتی Firebase میں محفوظ ہو گئی۔";
   }else persistDraft();
- }catch(error){setError(error);persistDraft();}
+ }catch(error){if(sameReader()){setError(error);persistDraft();}}
  finally{
-  state.tapBusy=false;
-  const remaining=wzSync.pending(id);state.tapQueue=remaining;
-  const button=$('[data-wazifa-action="save-taps"]');if(button)button.disabled=!remaining;
-  const dial=$("#wz-dial-number"),unsaved=$("#wz-unsaved");if(dial)dial.textContent=fmt(remaining);if(unsaved)unsaved.textContent=fmt(remaining);
-  updateWzSyncStatus();
-  try{refreshHeroReader();}catch(error){console.debug("Saved count redraw",error);}
-  if(state.pendingBack)back();
+  if(sameReader()){
+   state.tapBusy=false;
+   const remaining=wzSync.pending(id);state.tapQueue=remaining;
+   const button=$('[data-wazifa-action="save-taps"]');if(button)button.disabled=!remaining;
+   const dial=$("#wz-dial-number"),unsaved=$("#wz-unsaved");if(dial)dial.textContent=fmt(remaining);if(unsaved)unsaved.textContent=fmt(remaining);
+   updateWzSyncStatus();
+   try{refreshHeroReader();}catch(error){console.debug("Saved count redraw",error);}
+   if(state.pendingBack)back();
+  }else if(auth.currentUser?.uid===uid&&state.profile?.uid===uid){state.tapBusy=false;}
  }
 }
 function tick(){
