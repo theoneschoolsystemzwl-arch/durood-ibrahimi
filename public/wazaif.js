@@ -703,7 +703,8 @@ function compactCount(label,number){
 // Long Arabic passages get a deliberate scroll switch. In the default
 // state the *page* keeps scrolling when the reader swipes on Arabic text.
 // The switch unlocks a bounded Arabic pane for lengthy verses/Surahs.
-const pdfMark=value=>/^\[\[WZPDF:[a-f0-9]{32}:[1-9]\d{0,2}:[1-9]\d?\]\]$/.test(String(value??""));
+// A recovered attachment may have an unknown page count (0) until opened; the original bytes determine it.
+const pdfMark=value=>/^\[\[WZPDF:[a-f0-9]{32}:(?:0|[1-9]\d{0,2}):[1-9]\d?\]\]$/.test(String(value??""));
 const pendingPdf=new WeakMap();
 function pdfViewerMarkup(value,scope,auto=false){
  if(!pdfMark(value))return "";
@@ -713,7 +714,7 @@ async function showSavedPdf(container){
  const host=container?.querySelector("[data-wz-pdf-host]");if(!host||host.dataset.started)return;
  const uid=auth.currentUser?.uid;if(!uid)return;host.dataset.started="1";
  const button=container.querySelector("[data-wazifa-action='pdf-view']");if(button)button.hidden=true;
- try{const p=await import("./wazifa-pdf.js?v=5");if(!host.isConnected||auth.currentUser?.uid!==uid)return;
+ try{const p=await import("./wazifa-pdf.js?v=6");if(!host.isConnected||auth.currentUser?.uid!==uid)return;
   const value=container.dataset.wzPdfMarker,scope=container.dataset.wzPdfScope;
   await p.mountPdfViewer(host,()=>p.loadPdfAttachment(value,uid,scope),p.pdfMarker(value)?.pages);
  }catch(e){host.textContent=String(e?.message||e);delete host.dataset.started;if(button)button.hidden=false;}
@@ -2058,7 +2059,7 @@ async function importWazifaPdf(form,file){
  const button=form.querySelector("[data-wazifa-action='pdf-upload']");button.disabled=true;
  pdfStatus(form,"PDF کھول رہے ہیں…");
  try{
-  const p=await import("./wazifa-pdf.js?v=5"),prepared=await p.preparePdf(file);
+  const p=await import("./wazifa-pdf.js?v=6"),prepared=await p.preparePdf(file);
   if(!form.isConnected||auth.currentUser?.uid!==uid)return;
   if(field.value!==prior)throw Error("عبارت بدل چکی ہے۔ دوبارہ PDF منتخب کریں۔");
   const previous=pendingPdf.get(form)?.previous??prior;
@@ -2244,12 +2245,12 @@ async function saveForm(form){
    if(attachment&&attachment.marker===arabic){
     const scope=kind==="group"?"group":"personal",uid=auth.currentUser?.uid;
     if(uid!==attachment.uid)throw Error("اکاؤنٹ تبدیل ہو چکا ہے۔");
-    const p=await import("./wazifa-pdf.js?v=5");
+    const p=await import("./wazifa-pdf.js?v=6");
     const result=await p.savePdfAttachment(attachment,uid,scope,(n,total)=>pdfStatus(form,"PDF محفوظ ہو رہی ہے: "+n+" / "+total));
     localPdfOnly=result.localOnly;
    }else if(pdfMark(arabic)){
     if((state.formScope==="group")!==(kind==="group"))throw Error("PDF کو نئے وظیفے میں دوبارہ اپلوڈ کریں۔");
-    const p=await import("./wazifa-pdf.js?v=5");
+    const p=await import("./wazifa-pdf.js?v=6");
     await p.ensurePdfCloud(arabic,auth.currentUser.uid,kind==="group"?"group":"personal");
    }
    if(kind==="group"){

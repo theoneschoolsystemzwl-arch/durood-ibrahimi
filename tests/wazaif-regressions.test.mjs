@@ -1119,3 +1119,18 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert(fs.readFileSync("public/wazaif.css","utf8").includes("#wazifa-form .wz-delete-compact"));
  console.log("Personal deletion: 5 taps, final confirmation, interruption, expiry, account/task and unsynced count safeguards passed");
 }
+
+// A recovered PDF may omit its page count; the viewer reads the true count from the original bytes.
+{
+ const moduleSource=fs.readFileSync("public/wazifa-pdf.js","utf8");
+ const parse=vm.runInNewContext(moduleSource.slice(moduleSource.indexOf("export function pdfMarker"),moduleSource.indexOf("async function openDocument")).replace("export function","function")+"\npdfMarker");
+ const id="a".repeat(32),marker="[[WZPDF:"+id+":0:13]]";
+ assert.equal(parse(marker).pages,0);assert.equal(parse(marker).chunks,13);assert.equal(parse("[[WZPDF:"+id+":501:13]]"),null);
+ assert.equal(parse("[[WZPDF:"+id+":20:13]]").pages,20);
+ assert.equal(parse("[[WZPDF:"+id+":0:0]]"),null);
+ const match=vm.runInNewContext(source.slice(source.indexOf("const pdfMark="),source.indexOf("const pendingPdf="))+"\npdfMark");
+ assert.equal(match(marker),true);
+ assert(moduleSource.includes('if(expectedPages&&pdf.numPages!==expectedPages)'));
+ assert(moduleSource.includes('pdf.numPages>500'));
+ console.log("Recovered PDF marker and actual page-count validation passed");
+}

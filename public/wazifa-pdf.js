@@ -4,7 +4,7 @@ import {doc,getDocFromServer,Bytes,writeBatch} from "https://www.gstatic.com/fir
 const root="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/";
 const CHUNK=400000,MAX=25*1024*1024;
 export function pdfMarker(value){
- const m=/^\[\[WZPDF:([a-f0-9]{32}):([1-9]\d{0,2}):([1-9]\d?)\]\]$/.exec(String(value??""));
+ const m=/^\[\[WZPDF:([a-f0-9]{32}):(0|[1-9]\d{0,2}):([1-9]\d?)\]\]$/.exec(String(value??""));
  if(!m||+m[2]>500||+m[3]>66)return null;
  return {id:m[1],pages:+m[2],chunks:+m[3],marker:m[0]};
 }
@@ -99,6 +99,7 @@ export async function mountPdfViewer(host,bytesOrLoader,expectedPages){
   if(closed)return;
   const opened=await openDocument(bytes);task=opened.task;const pdf=opened.pdf;
   if(closed){await task.destroy();return;}
+  if(!Number.isInteger(pdf.numPages)||pdf.numPages<1||pdf.numPages>500)throw Error("PDF کی حد 500 صفحات ہے۔");
   if(expectedPages&&pdf.numPages!==expectedPages)throw Error("PDF کے صفحات کی تعداد درست نہیں۔");
   host.innerHTML='<div class="wz-pdf-nav" dir="rtl"><button type="button" data-pdf-scroll-toggle aria-pressed="false">اسکرول OFF</button><strong>کل '+pdf.numPages+' صفحات</strong><button type="button" data-pdf-zoom>بڑی تصویر</button></div><div class="wz-pdf-scroll is-scroll-off" tabindex="-1" aria-label="PDF کے تمام صفحات"></div><p class="wz-pdf-message" role="status"></p>';
   const scroll=host.querySelector(".wz-pdf-scroll"),toggle=host.querySelector("[data-pdf-scroll-toggle]"),zoom=host.querySelector("[data-pdf-zoom]"),msg=host.querySelector(".wz-pdf-message");
