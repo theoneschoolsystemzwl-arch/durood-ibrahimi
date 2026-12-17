@@ -531,6 +531,11 @@ console.log("Wazifa regression checks passed (numbering, fixed continuation, dat
  assert(gridMarkup.includes('id="read-target"')&&gridMarkup.includes('data-group-daily-goal'));
  assert(gridMarkup.includes('reader-goal-tile')&&gridMarkup.includes('reader-edit-goal'));
  assert(classic.includes('.group-reader-screen>.bottom-nav{position:fixed!important'));
+ // The shared member profile is the first visible card on the group reader.
+ assert(classic.includes('.group-reader-screen>.app-head{flex:none}'));
+ assert(!classic.includes('.group-reader-screen>.app-head,:root[data-theme] .group-reader-screen>.main>.next-prayer-ticker{display:none}'));
+ assert(classic.includes('women ? womenSectionCard(person) : profileCard(person)'));
+
 
  }
 
