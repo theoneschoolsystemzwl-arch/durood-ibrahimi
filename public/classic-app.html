@@ -1530,6 +1530,14 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 @media(max-width:340px){:root[data-theme] .dashboard-home .reader-card-heading{gap:3px}:root[data-theme] .dashboard-home .reader-card-heading h2{font-size:.68rem;padding:1px 3px}:root[data-theme] .dashboard-home .reader-card-heading h2 span{display:none}:root[data-theme] .dashboard-home .reader-date-nav{grid-template-columns:24px auto 24px;gap:2px}:root[data-theme] .dashboard-home .reader-date-nav button{min-width:24px;min-height:24px!important;height:24px}}
 </style>
 <style id="member-wird-compact">
+#reader-live-note{display:flex;align-items:center;justify-content:center;gap:6px;max-width:440px;box-sizing:border-box;margin:3px auto 5px;padding:3px 9px;border:1px solid #48ca89;border-radius:16px;color:#effff3;background:#075b37;font:650 12px/1.5 system-ui;white-space:nowrap}
+#reader-live-note .avatar,#reader-live-note img{display:grid;place-items:center;width:25px;height:25px;min-width:25px;flex:none;object-fit:cover;border-radius:50%;font-size:10px;overflow:hidden}
+#reader-live-note .live-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#reader-live-note>span:last-child{color:#adffd0}
+.directory-wird-line{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap}
+.daily-progress.daily-progress-directory{display:block;font:650 12px/1.8 system-ui;white-space:normal;margin:3px 0}
+.daily-progress-directory bdi{white-space:nowrap;font-variant-numeric:tabular-nums}
+
 :root[data-theme] .member-photo-wird{display:inline-flex;flex-direction:column;align-items:center;gap:2px;flex:none;max-width:100%}
 :root[data-theme] .profile-portrait-level{position:relative;display:inline-flex;flex:none}
 :root[data-theme] .profile-portrait-level .node-dot{top:1px;right:1px;z-index:2;min-width:26px;height:26px}
@@ -2446,25 +2454,102 @@ function groupMessagesPage() {
     '</button></form><p id="group-chat-feedback" class="feedback" role="status"></p></section>';
 }
 
+function loginElapsed(seconds,now=window.duroodGlobalClock?.now()??Date.now()){
+ if(!(seconds>0))return "";
+ const minutes=Math.max(0,Math.floor((now-seconds*1000)/60000));
+ if(!minutes)return tr("just now","ابھی");
+ const d=Math.floor(minutes/1440),h=Math.floor(minutes/60)%24,m=minutes%60;
+ return [d?d+tr("d"," دن"):"",d||h?h+tr("h"," گھنٹے"):"",m+tr("m ago"," منٹ پہلے")].filter(Boolean).join(" ");
+}
+let activityPeople=new Map(),activityBacklog=[],activityTimer=0,activityCurrent=null;
+const activityCooldown=new Map();
+function clearActivity(){
+ clearTimeout(activityTimer);activityTimer=0;activityCurrent=null;activityBacklog=[];activityCooldown.clear();
+ document.getElementById("reader-live-note")?.remove();
+}
+function activityAllowed(row){
+ const viewer=currentUser(),who=activityPeople.get(row.uid);
+ if(!viewer||!row.viewer||viewer.uid!==row.viewer||!who||who.side!==row.side||viewer.deleted||viewer.disabled)return false;
+ return viewer.isOwner===true||(viewer.gender===(who.side==="female"?"Female":"Male")&&window.duroodCurrentSide===who.side);
+}
+function paintActivity(){
+ const old=document.getElementById("reader-live-note");
+ const row=activityCurrent;
+ const anchor=document.querySelector(".dashboard-quick-strip")||document.querySelector(".next-prayer-ticker");
+ if(!anchor||!row||!activityAllowed(row)||document.hidden){old?.remove();return;}
+ const who=activityPeople.get(row.uid);
+ const note=old||document.createElement("div");
+ note.id="reader-live-note";note.setAttribute("role","status");
+ const status=row.kind==="tap"?tr("Reading","تسبیح جاری"):row.kind==="login"&&currentUser()?.isOwner?tr("Logged in","لاگ اِن"):tr("Online","آن لائن");
+ note.innerHTML=avatar({uid:row.uid,name:who.name,photo:liveMemberPhotos.get(row.uid)||""})+
+ '<bdi dir="ltr">'+esc(who.label)+'</bdi><bdi class="live-name">'+esc(who.name)+'</bdi><span>'+status+'</span>';
+ if(!old)anchor.after(note);
+}
+function nextActivity(){
+ clearTimeout(activityTimer);activityTimer=0;activityCurrent=null;
+ while(activityBacklog.length){
+  const item=activityBacklog.shift();
+  if(!document.hidden&&activityAllowed(item)&&Date.now()-item.at<30000){activityCurrent=item;break;}
+ }
+ paintActivity();
+ if(activityCurrent)activityTimer=setTimeout(nextActivity,4300);
+}
+function announceActivity(uid,side,kind){
+ const row={uid,side,kind,viewer:currentUser()?.uid,at:Date.now()};
+ if(document.hidden||!activityAllowed(row))return;
+ if(kind==="online"&&row.at-(activityCooldown.get(uid+":login")||0)<15000)return;
+ const key=uid+":"+kind;
+ if(row.at-(activityCooldown.get(key)||0)<(kind==="tap"?60000:15000))return;
+ activityCooldown.set(key,row.at);
+ activityBacklog=activityBacklog.filter(x=>x.uid!==uid);
+ activityBacklog.push(row);if(activityBacklog.length>7)activityBacklog.shift();
+ if(activityCurrent?.uid===uid&&kind==="login")nextActivity();
+ else if(!activityCurrent)nextActivity();
+}
+function setActivityPeople(rows,owner,side){
+ const allowed=rows.filter(m=>owner||m.gender===side);
+ const labels=familyDirectoryMetadata(allowed);
+ activityPeople=new Map(allowed.filter(m=>labels.has(m.uid)).map(m=>[m.uid,{
+   name:String(m.name||tr("Member","ممبر")),side:m.gender==="female"?"female":"male",label:labels.get(m.uid).label
+ }]));
+ paintActivity();
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)clearActivity();});
+let directoryGroupDays=new Map();
+function directoryWazifa(uid,end){
+ if(!currentUser()?.isOwner)return "";
+ const entry=dailyProgressDirectory.get(uid);
+ let stats=null;
+ if(dashboardGroupSettings?.countAsDurood!==false)stats=dailyProgressFor(uid,end);
+ else if(entry&&directoryGroupDays.has(uid)){
+  const days=directoryGroupDays.get(uid);
+  stats=dailyProgressSummary(entry.meta,entry.daily,end,d=>days[d]??0);
+ }
+ const days=stats?stats.readDays+" / "+stats.days:"—";
+ return '<span>'+tr("Group Wazifa","گروپ وظیفہ")+'</span> <bdi dir="ltr">'+days+'</bdi> '+tr("days","دن")+
+  ' · '+tr("Goal","ہدف")+' <bdi dir="ltr">'+(stats?stats.percent+"%":"—")+'</bdi>';
+}
+
 function presenceOnline(uid,now=Date.now()){
  const data=window.duroodMemberLoginStatus;
  const seen=Number(data?.presence?.get(uid)||0);
  return seen>0&&now-seen<180000;
 }
 function memberLoginMarkup(uid,disabled=false) {
+  if(!currentUser()?.isOwner)return "";
   const data=window.duroodMemberLoginStatus;
   const own=uid===currentUser()?.uid;
   const lease=data?.leases?.get(uid);
   const known=own||disabled||data?.leasesReady===true;
-  const loggedIn=!disabled&&(own||!!lease);
-  const online=!disabled&&presenceOnline(uid);
+  const loggedIn=!disabled&&(own||data?.leasesReady===true&&!!lease);
+  const online=!disabled&&(!known||loggedIn)&&presenceOnline(uid);
   const presenceKnown=data?.presenceReady===true;
   const status=presenceKnown||disabled?(online?'online':'offline'):'unknown';
   const time=Math.max(Number(lease?.authTime)||0,Number(data?.history?.get(uid)?.authTime)||0);
   const date=time>0?new Intl.DateTimeFormat(language==='ur'?'ur-PK':language==='id'?'id-ID':'en-PK',{timeZone:'Asia/Karachi',dateStyle:'medium',timeStyle:'short'}).format(new Date(time*1000)):'—';
   return '<span class="member-login-light '+status+'" aria-hidden="true"></span><span>'+
     (presenceKnown||disabled?(online?tr('Online','آن لائن'):tr('Offline','آف لائن')):tr('Presence unknown','آن لائن اسٹیٹس نامعلوم'))+' · '+(known?(loggedIn?tr('Logged in','لاگ اِن'):tr('Logged out','لاگ آؤٹ')):tr('Login unknown','لاگ اِن نامعلوم'))+
-    '</span><span>'+tr('Last login: ','آخری لاگ اِن: ')+'<bdi>'+esc(date)+'</bdi></span>';
+    '</span><span>'+tr('Last login: ','آخری لاگ اِن: ')+'<bdi>'+esc(date)+'</bdi>'+(time?' · '+esc(loginElapsed(time)):'')+'</span>';
 }
 function directory() {
   const members = visibleMembers();
@@ -2478,7 +2563,7 @@ function directory() {
       '<span class="serial">' + displayId(person.id) +
       '</span>' + avatar(person) + '<span class="member-content"><strong dir="auto">' + esc(memberName(person)) +
       tr("</strong><small>Login ID: <bdi>", '</strong><small>لاگ اِن آئی ڈی: <bdi>') + esc(person.username) + tr("</bdi></small><small>Group ", '</bdi></small><small>گروپ ') + '<bdi>' + esc(directoryGroupName(person.id)) + '</bdi>' +
-      '</small>' + memberWirdMarkup(person) +
+      '</small><span class="directory-wird-line">' + memberWirdMarkup(person) + (currentUser()?.isOwner?dailyProgressMarkup(person,"directory"):"")+'</span>' +
       (person.deleted?'<small class="account-status disabled">'+tr("Deleted","حذف شدہ")+'</small>':person.disabled?tr("<small class=\"account-status disabled\">Suspended</small>", '<small class="account-status disabled">معطل</small>'):'') + '</span><span class="chevron" aria-hidden="true">‹</span></button>'
     ).join('') + '</div>';
 }
@@ -2535,7 +2620,7 @@ function profileDetails(person) {
     tr("</small></div></div><button class=\"button secondary\" data-action=\"nav\" data-value=\"directory\">Back to users</button></div>", '</small></div></div><button class="button secondary" data-action="nav" data-value="directory">صارفین پر واپس</button></div>') +
     '<div class="member-profile-status member-login-status" data-login-uid="'+esc(person.uid||"")+'" data-login-disabled="'+(person.disabled?'1':'0')+'">'+memberLoginMarkup(person.uid,person.disabled)+'</div>'+
     '<div class="member-profile-summary">'+stat(tr("Total Durood","کل درود"),displayNumber(score(person,"all","current")))+stat(tr("Group","گروپ"),esc(joinedGroupName(person.id)))+stat(tr("Level","لیول"),esc(String(memberLevel(person))))+'</div>'+
-    dailyProgressMarkup(person,"banner")+'<dl class="detail-grid member-profile-details">' + values.map(([key,value]) => '<div><dt>' + key + '</dt><dd dir="auto">' + esc(value || '—') + '</dd></div>').join('') +
+    (currentUser()?.isOwner?dailyProgressMarkup(person,"directory"):"")+dailyProgressMarkup(person,"banner")+'<dl class="detail-grid member-profile-details">' + values.map(([key,value]) => '<div><dt>' + key + '</dt><dd dir="auto">' + esc(value || '—') + '</dd></div>').join('') +
     '</dl>'+familyProfileCheckbox(person)+(currentUser()?.isOwner&&person.uid?'<div class="form-actions"><button type="button" class="button secondary" data-action="check-member-photo" data-value="'+person.id+'">Firebase سے تصویر لوڈ کریں</button></div>'+feedback("member-photo-check")+
       "":"")+'</section>' + (person.isOwner ? '' :
       tr("<section class=\"panel section\"><div class=\"panel-head\"><h2>Manage account</h2><span class=\"account-status", '<section class="panel section"><div class="panel-head"><h2>اکاؤنٹ کا انتظام</h2><span class="account-status') +
@@ -3210,6 +3295,7 @@ function dailyProgressFor(uid,end=globalDateKey()){
  });
 }
 function dailyProgressContents(uid,end,kind){
+ if(kind==='directory')return directoryWazifa(uid,end);
  const p=dailyProgressFor(uid,end),value=p?String(p.percent)+'%':'—';
  const color=p?p.percent===100?' is-complete':p.percent>=80?' is-warning':' is-pending':'';
  const label="Daily Progress";
@@ -6431,7 +6517,7 @@ window.duroodClassicBridge = {
   },
   welcomeSettings(value){applyDashboardWelcome(value);},
   groupSettings(value){
-    dashboardGroupSettings=value||null;
+    dashboardGroupSettings=value||null;refreshDailyProgress();
     try{if(currentUser()?.uid)window.parent.duroodCacheGroup?.(currentUser().uid,dashboardGroupSettings);}catch{}
     this.groupTitle(value?.title);
     refreshDashboardTargetCards();
@@ -6593,6 +6679,7 @@ window.duroodClassicBridge = {
   },
   enter(profile,rows,totals,refresh=false){
     if(!refresh){
+      clearActivity();activityPeople.clear();directoryGroupDays.clear();
       liveGroupMemberCounts=new Map();readerGoalsByUid=new Map();dailyProgressDirectory=new Map();dailyProgressReads={male:new Map(),female:new Map()};
       savedMemberWirds=new Map();savedMemberWirdsComplete=false;ownGroupWirds=new Map();groupDirectoryReady=false;
       liveMemberPhotos=new Map();
@@ -6718,6 +6805,7 @@ window.duroodClassicBridge = {
   photoSelection:currentPhotoSelection,
   memberPhoto(uid,image){
     liveMemberPhotos.set(uid,image||"");
+    if(activityCurrent?.uid===uid)paintActivity();
     const p=users.find(m=>m.uid===uid);
     if(!p)return;
     p.photo=image||"";
@@ -7337,6 +7425,13 @@ function observeCounters(side){
   }
   const publishSideGroup=()=>{
     if(!stillCurrent()||currentProfile?.role!=="owner")return;
+    directoryGroupDays=new Map();
+    for(const [uid,r] of goalMembers){
+      if(r.meta.gender!==side||!r.groupSummary||!r.groupDays)continue;
+      const own=rollupSideGroup([r],globalDay());
+      if(own&&own.undated===0)directoryGroupDays.set(uid,own.days);
+    }
+    if(dashboardGroupSettings?.countAsDurood===false)refreshDailyProgress();
     const rolled=goalDirectoryReady?rollupSideGroup([...goalMembers.values()].filter(r=>r.meta.gender===side),globalDay()):null;
     if(!rolled){bridge.groupProgressStats(null);bridge.groupProgressDays(null);return;}
     const {days,...summary}=rolled;
@@ -7432,6 +7527,7 @@ function observeCounters(side){
       if(!stillCurrent()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
       const directoryRows=snap.docs.map(d=>({...d.data(),uid:d.id}));
       refreshOnDirectoryChange(directoryRows);
+      setActivityPeople(directoryRows,isGoalOwner,side);
       if(isGoalOwner){
         bridge.liveMemberCounts(observedUid,directoryRows,true,side);
         ownerFamilyMeta=familyDirectoryMetadata(directoryRows);syncFamilyReaders();syncFamilyMetadata();
@@ -7448,7 +7544,7 @@ function observeCounters(side){
         return [d.id,{uid:d.id,gender:m.role==="owner"?"male":(m.gender==="female"?"female":"male"),name:m.name||"",memberNumber:Number(m.memberNumber)||0,active:!inactive,joined:joined?globalDay(joined):null,inactiveDay:inactive&&changed?globalDay(changed):null}];
       }));
       const active=new Set(directory.keys());
-      watchPhotos([...active].filter(uid=>directory.get(uid).gender===side&&(isGoalOwner||directory.get(uid).active)));
+      watchPhotos([...active].filter(uid=>isGoalOwner?directory.get(uid).active:directory.get(uid).gender===side&&directory.get(uid).active));
       for(const [uid,r] of goalMembers)if(!active.has(uid)){r.stops.forEach(stop=>stop());goalMembers.delete(uid);}
       for(const uid of active)if(goalMembers.has(uid))goalMembers.get(uid).meta=directory.get(uid);
       for(const uid of active)if(!goalMembers.has(uid)){
@@ -7632,6 +7728,16 @@ function observeCounters(side){
     }).filter(row=>row.total+row.manualTotal>0).sort((a,b)=>(b.total+b.manualTotal)-(a.total+a.manualTotal));
   }
   function watchDays(){
+    const liveSides=new Set();
+    function noticeTaps(gender,snap){
+      if(snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+      if(!liveSides.has(gender)){liveSides.add(gender);return;}
+      for(const change of snap.docChanges()){
+        if(change.type==="removed")continue;
+        const tapped=change.doc.data().lastTap?.toMillis?.()||0;
+        if(Math.abs(globalNow()-tapped)<30000)announceActivity(change.doc.id,gender,"tap");
+      }
+    }
     watchGroupYear();refreshDashboardGroupProgress();
     stopDays();stopOppositeDays();stopRows();stopProgressOpposite();rows=null;bridge.readers(null);refreshReaderDateControls();
     const now=new Date(globalNow()),today=globalDay(now);
@@ -7642,13 +7748,13 @@ function observeCounters(side){
     if(currentProfile?.role==="owner"){
       const gender=side==="male"?"female":"male";
       stopProgressOpposite=onSnapshot(collection(db,"genderStats",gender,"days",today,"readers"),{includeMetadataChanges:true},snap=>{
-        if(stillCurrent()&&today===globalDay())captureDailyProgress(gender,today,snap);
+        if(stillCurrent()&&today===globalDay()){noticeTaps(gender,snap);captureDailyProgress(gender,today,snap);}
       },err=>{if(stillCurrent()){dailyProgressReads[gender].delete(today);refreshDailyProgress();}console.warn("Opposite daily progress",err?.code);});
     }
     stopRows=onSnapshot(readers,{includeMetadataChanges:true},snap=>{
       if(!stillCurrent()||(snap.metadata.fromCache && snap.empty))return;
       rows=decodeReaderRows(snap);
-      if(today===globalDay())captureDailyProgress(side,today,snap);
+      if(today===globalDay()){noticeTaps(side,snap);captureDailyProgress(side,today,snap);}
       bridge.readers(rows);
     },e=>{if(stillCurrent()){dailyProgressReads[side].delete(today);refreshDailyProgress();bridge.readers(null);}console.warn("Readers",e.code);});
     const week=globalWeekStart(today),month=today.slice(0,7)+"-01",year=today.slice(0,4)+"-01-01";
@@ -7712,11 +7818,19 @@ function startPresence(profile){
  const pulse=async(force=false)=>{
   if(generation!==presenceGeneration||auth.currentUser?.uid!==uid||classicLogoutBlocked()||document.hidden||navigator.onLine===false||presenceBusy||(Date.now()-presenceLast<(force?15000:110000)))return;
   presenceBusy=true;presenceLast=Date.now();
-  try{await setDoc(ref,{uid,device:sessionId(),gender:profile.gender==="female"?"female":"male",seen:serverTimestamp()});if(sharesFamily)await updateFamilyPresence();}
+  try{
+   const payload={uid,device:sessionId(),gender:profile.gender==="female"?"female":"male",seen:serverTimestamp()};
+   try{await setDoc(ref,force?{...payload,opened:true}:payload);}
+   catch(error){
+    if(!force||error.code!=="permission-denied"||generation!==presenceGeneration)throw error;
+    await setDoc(ref,payload);
+   }
+   if(sharesFamily)await updateFamilyPresence();
+  }
   catch(error){console.warn("Foreground presence unavailable",error?.code||error);}
   finally{if(generation===presenceGeneration)presenceBusy=false;}
  };
- const wake=()=>{if(!document.hidden)void pulse(true);};
+ const wake=event=>{if(!document.hidden)void pulse(event.type!=="focus");};
  document.addEventListener("visibilitychange",wake);
  window.addEventListener("focus",wake);window.addEventListener("pageshow",wake);window.addEventListener("online",wake);
  presenceTimer=setInterval(()=>void pulse(),120000);
@@ -7731,22 +7845,42 @@ let loginWatchUid=null,loginWatchStops=[];
 function stopMemberLoginWatch(){
   loginWatchStops.forEach(stop=>stop());loginWatchStops=[];loginWatchUid=null;
   window.duroodMemberLoginStatus=null;
+  clearActivity();
 }
 function watchMemberLogins(uid,isOwner,side){
-  const key=uid+":"+side;
+  const key=uid+":"+side+":"+isOwner;
   if(loginWatchUid===key)return;
   stopMemberLoginWatch();loginWatchUid=key;
   const state={leases:new Map(),history:new Map(),leasesReady:false,presence:new Map(),presenceReady:false};
   const publish=()=>{if(loginWatchUid===key&&auth.currentUser?.uid===uid)bridge.memberLoginStatus(uid,state);};
+  let presenceStarted=false,leasesStarted=false;
   const presenceQuery=isOwner?collection(db,"memberPresence"):query(collection(db,"memberPresence"),where("gender","==",side));
   loginWatchStops.push(onSnapshot(presenceQuery,{includeMetadataChanges:true},snap=>{
     if(snap.metadata.fromCache)return;
     const map=new Map();for(const d of snap.docs){const row=d.data();const seen=row.seen?.toMillis?.()||0;map.set(row.uid,Math.max(map.get(row.uid)||0,seen));}
+    if(loginWatchUid!==key||auth.currentUser?.uid!==uid)return;
+    if(presenceStarted){
+      for(const change of snap.docChanges()){
+        if(change.type==="removed"||change.doc.metadata.hasPendingWrites)continue;
+        const row=change.doc.data(),seen=row.seen?.toMillis?.()||0;
+        const previous=state.presence.get(row.uid)||0;
+        if(seen>previous&&Math.abs(globalNow()-seen)<30000&&(row.opened===true||seen-previous>=180000))
+          announceActivity(row.uid,row.gender,"online");
+      }
+    }
+    presenceStarted=true;
     state.presence=map;state.presenceReady=true;publish();
   },error=>{state.presenceReady=false;publish();console.warn("Presence unavailable",error?.code||error);}));
   const expiry=setInterval(()=>{if(!document.hidden)publish();},15000);loginWatchStops.push(()=>clearInterval(expiry));
   if(!isOwner)return;
   loginWatchStops.push(onSnapshot(collection(db,"activeLogins"),{includeMetadataChanges:true},snap=>{
+    if(loginWatchUid!==key||auth.currentUser?.uid!==uid)return;
+    if(leasesStarted&&!snap.metadata.fromCache)for(const item of snap.docs){
+      const time=Number(item.data().authTime)||0;
+      if(time>Number(state.leases.get(item.id)?.authTime||0)&&Math.abs(globalNow()-time*1000)<45000)
+       announceActivity(item.id,activityPeople.get(item.id)?.side,"login");
+    }
+    if(!snap.metadata.fromCache)leasesStarted=true;
     state.leases=new Map(snap.docs.map(d=>[d.id,d.data()]));
     state.leasesReady=!snap.metadata.fromCache;publish();
   },error=>{state.leasesReady=false;publish();console.warn("Member login status unavailable",error?.code||error);}));

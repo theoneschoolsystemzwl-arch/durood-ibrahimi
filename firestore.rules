@@ -1160,7 +1160,8 @@ service cloud.firestore {
       function validPresence() {
         let d=request.resource.data;
         return currentMember() &&
-          d.keys().hasOnly(['uid','device','gender','seen']) &&
+          d.keys().hasOnly(['uid','device','gender','seen','opened']) &&
+          (!('opened' in d) || d.opened == true) &&
           d.keys().hasAll(['uid','device','gender','seen']) &&
           d.uid == request.auth.uid &&
           d.device is string && d.device.matches('^[a-zA-Z0-9-]{16,128}$') &&
