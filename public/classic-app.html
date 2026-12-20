@@ -3052,7 +3052,7 @@ function normalizeCombinedSide(value){
 }
 function firstGroupGoalDate(day){
  let first=combinedPublishedTargets?.firstGoalDate;
- if(!targetDateValid(first)||first>day)first=null;
+ if(!first||!targetDateValid(first)||first>day)first=null;
  if(Array.isArray(combinedGoalRows?.male)&&Array.isArray(combinedGoalRows?.female)){
   for(const rows of [combinedGoalRows.male,combinedGoalRows.female])for(const member of rows){
    for(const g of member.daily||[]){
@@ -3115,7 +3115,7 @@ function dashboardTargetCards(){
  const daily=combinedSum(m?.dailyGoal,f?.dailyGoal),annual=combinedSum(m?.yearlyGoal,f?.yearlyGoal);
  return '<section class="recitation-banner group-overall-target"><h2>مجموعی ہدف</h2><strong dir="ltr">'+combinedNumber(daily)+'</strong>'+combinedBreakdown(m?.dailyGoal,f?.dailyGoal)+'</section>'+
  '<section class="recitation-banner group-annual-target"><h2>سالانہ ہدف</h2><strong dir="ltr">'+combinedNumber(annual)+'</strong>'+combinedBreakdown(m?.yearlyGoal,f?.yearlyGoal)+'</section>'+
- '<section class="recitation-banner group-days"><h2>'+tr("Total days","کل دن")+'</h2><strong dir="ltr">'+combinedNumber(elapsed.all)+'</strong><small>'+tr("This year","اس سال")+' <bdi>'+combinedNumber(elapsed.year)+'</bdi></small></section>'+
+ '<section class="recitation-banner group-days"><h2>کل دن</h2><strong dir="ltr">'+combinedNumber(elapsed.all)+'</strong><small>اس سال <bdi>'+combinedNumber(elapsed.year)+'</bdi></small></section>'+
  '<section class="recitation-banner group-end-date"><div><h2>اختتامی تاریخ</h2><strong dir="ltr">'+(p?esc(p.end):"—")+'</strong><small>'+(p?'12 ربیع الاول'+(p.confirmed?'':' · تخمینی'):'')+'</small></div><small class="group-countdown" data-group-session-countdown>'+groupSessionCountdown(p)+'</small></section>';
 }
 function targetAuditProgressMarkup(progress){
@@ -5954,7 +5954,7 @@ function dashboard(person) {
   const availableLinks = women ? links.filter(([key]) => !personalTabs.includes(key)) : links;
   const screens = {overview,log:()=>'<section id="wazaif-root" data-log-view class="wazifa-host"></section>',tasbih:wazaifLanding,'wazifa-reader':tasbih,about,namaz:() => namazPage(person),members:treeMembersPage,ranking,groups,tree:() => tree(person),settings:() => settings(person),messages:groupMessagesPage};
   if (owner) Object.assign(screens,{directory,profile:() => profileDetails(getUser(profileId) || person)});
-  return '<div class="shell'+(owner?'':' member-shell')+(section==='wazifa-reader'&&!women?' group-reader-screen':'')+'">' + (owner?'<recovery-notices hidden></recovery-notices>':'') + (women ? womenSectionCard(person)+'<div id="women-activity-slot"><span>'+tr("Member activity","ممبران کی سرگرمی")+'</span></div>' : profileCard(person)) +
+  return '<div class="shell'+(owner?'':' member-shell')+(section==='wazifa-reader'&&!women?' group-reader-screen':'')+'">' + (owner?'<recovery-notices hidden></recovery-notices>':'') + (women ? womenSectionCard(person) : profileCard(person)) +
     '<main class="main" id="main-content">'+(section==="overview"?"":prayerTickerMarkup(person))+'<aside id="prayer-alert" class="prayer-alert ur" role="alert">' +
     (women ? '' : prayerAlertMarkup()) + '</aside>' + (!women||owner?'<dialog id="wz-dashboard-pending" class="wz-dashboard-pending" dir="rtl" data-recovery-only="'+women+'" data-auto="'+(!women&&section==="overview")+'" aria-labelledby="wz-pending-title" hidden></dialog>':"") + (message ? '<div role="status">' + ur(esc(message),'p','notice') + '</div>' : '') +
     (women && personalTabs.includes(section) ? overview() : (screens[section] || overview)()) + appFooter(person) + tr("</main><nav class=\"bottom-nav\" aria-label=\"Main navigation\"><div class=\"nav-inner\">", '</main><nav class="bottom-nav" aria-label="مرکزی نیویگیشن"><div class="nav-inner">') +
@@ -6061,7 +6061,7 @@ function womenSectionCard(person) {
     '<small class="muted direct-invites">' + tr('Members (including founder): ', 'بانی سمیت گروپ کے ارکان: ') +
     '<bdi data-profile-member-count>'+(founder?formatNumber(groupMemberCount(founder)):"—")+'</bdi></small>'+
     '<small class="muted">'+tr("Level ","لیول ")+'<bdi data-profile-member-level>'+(founder?formatNumber(memberLevel(founder)):"—")+'</bdi></small>'+dailyProgressMarkup(founder)+'</div></div>' +
-    '<div class="profile-card-foot">' + pendingBellMarkup() + (founder?'<span class="pill account-id">'+displayId(founder.id)+'</span>':'') + '</div></section></header>';
+    '<div class="profile-card-foot">' + pendingBellMarkup() + (founder?'<span class="pill account-id">'+displayId(founder.id)+'</span>':'') + '</div></section></header><div id="women-activity-slot"><span>'+tr("Member activity","ممبران کی سرگرمی")+'</span></div>';
 }
 
 function changeLanguage(value) {
