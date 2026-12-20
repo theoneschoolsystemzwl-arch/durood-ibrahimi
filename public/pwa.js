@@ -1,4 +1,4 @@
-const RELEASE="iphone-steps-20261220-v93";
+const RELEASE="iphone-safari-20261220-v94";
 const seenKey="durood-update-refresh-v2";
 const IDLE_MS=12000, RETRY_MS=60000, NOTICE_MS=10000;
 let checking=false,updateButton=null,offeredVersion=null,hideTimer=null,lastNotice=0,lastActivity=Date.now();
@@ -153,6 +153,16 @@ function showIphoneGuide(){
    download.setAttribute("aria-expanded",String(visible));
   };
   showSteps(false);
+  const embeddedApple=(/iPhone|iPad|iPod/i.test(navigator.userAgent)||
+    (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1)) &&
+    /GSA\/|FBAN|FBAV|Instagram|Line\/|MicroMessenger/i.test(navigator.userAgent);
+  const hint=document.getElementById("iphone-browser-hint");
+  const list=document.getElementById("iphone-profile-steps");
+  if(hint&&list){
+   hint.hidden=!embeddedApple;
+   list.hidden=embeddedApple;
+   if(embeddedApple)showSteps(true);
+  }
   download.onclick=()=>{
    showSteps(true);
    steps.scrollIntoView({block:"nearest"});

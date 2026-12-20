@@ -12,6 +12,7 @@
         "source": "/Durood-Sharif.mobileconfig",
         "headers": [
           {"key": "Content-Type", "value": "application/x-apple-aspen-config"},
+          {"key": "Content-Disposition", "value": "inline; filename=\"Durood-Sharif.mobileconfig\""},
           {"key": "Cache-Control", "value": "no-store"}
         ]
       },

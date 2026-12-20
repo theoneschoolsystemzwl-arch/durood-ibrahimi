@@ -23,7 +23,7 @@
   <script src="./ui-locale.js?v=five-themes-welcome-20261127-v1"></script>
   <script src="./static-locale.js?v=20261127-v3"></script>
   <script defer src="./pull-refresh.js?v=no-pull-refresh-20261217-v87"></script>
-  <script type="module" src="./pwa.js?v=iphone-steps-20261220-v93"></script>
+  <script type="module" src="./pwa.js?v=iphone-safari-20261220-v94"></script>
   <script type="module" src="./app.js?release=personal-live-total-save-20261217-v88"></script>
 <link rel="stylesheet" href="./emerald.css?v=3">
 <style>.tasbih-emblem{display:grid;justify-items:center;gap:5px;margin:0 auto 10px;text-align:center}.tasbih-emblem img{display:block;width:clamp(86px,24vw,120px);height:auto;border-radius:16px}.tasbih-emblem figcaption{font-family:var(--ur,serif);font-size:1.05rem;line-height:2.15;color:inherit}</style>
@@ -378,6 +378,7 @@ body>.container{margin-top:5px}
 </script>
 <style>
 #iphone-guide{margin:auto;width:min(92vw,380px);max-height:85vh;overflow:auto;box-sizing:border-box;border:2px solid #dfbe69;background:#073d31;color:white;border-radius:18px;padding:18px;font:16px/1.8 system-ui;text-align:right}
+#iphone-steps .safari-help{display:block;border-top:1px solid #ffffff40;margin-top:10px;padding-top:8px}
 #iphone-steps[hidden]{display:none!important}
 #iphone-steps{margin:14px 0 0;padding:12px 0 0;border-top:1px solid #ffffff42;color:#fff;text-align:start;font:500 16px/1.85 system-ui}
 #iphone-steps ol{margin:0;padding-inline-start:1.6em}
@@ -391,11 +392,13 @@ body>.container{margin-top:5px}
  <a class="download-app" data-apk href="https://github.com/theoneschoolsystemzwl-arch/durood-ibrahimi/releases/download/widget-v6/Durood-Sharif-Widget.apk" download>↓ Download Android APK</a>
  <a class="download-app" id="iphone-download" aria-controls="iphone-steps" aria-expanded="false" href="/Durood-Sharif.mobileconfig" autofocus>↓ Download for iPhone · Web Clip</a>
  <div id="iphone-steps" lang="ur" dir="rtl" aria-live="polite" hidden>
-  <ol>
-   <li>آئی فون پر <bdi>Allow</bdi> آئے تو دبائیں۔</li>
-   <li><bdi>Settings</bdi> کھولیں اور <bdi>Profile Downloaded</bdi> دبائیں۔</li>
-   <li>درود شریف کا پروفائل دیکھ کر <bdi>Install</bdi> دبائیں اور اسکرین پر دیے گئے مراحل مکمل کریں۔</li>
+  <div id="iphone-browser-hint" hidden>اگر لنک کسی ایپ میں کھلا ہے تو مینو سے <bdi>Open in Safari</bdi> منتخب کریں، پھر دوبارہ ڈاؤن لوڈ دبائیں۔</div>
+  <ol id="iphone-profile-steps">
+   <li><bdi>Allow</bdi> آئے تو دبائیں۔</li>
+   <li>فوراً <bdi>Settings</bdi> میں <bdi>Profile Downloaded</bdi> کھولیں۔</li>
+   <li>درود شریف کا پروفائل دیکھ کر <bdi>Install</bdi> دبائیں۔</li>
   </ol>
+  <div class="safari-help">بغیر ڈاؤن لوڈ کے آئیکن لگانے کے لیے اسی صفحے پر <bdi>Safari</bdi> میں <bdi>Share → Add to Home Screen → Add</bdi> دبائیں۔</div>
  </div>
 </dialog>
 </body>
