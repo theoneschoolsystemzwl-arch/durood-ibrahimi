@@ -1,4 +1,4 @@
-const RELEASE="two-downloads-20261220-v92";
+const RELEASE="iphone-steps-20261220-v93";
 const seenKey="durood-update-refresh-v2";
 const IDLE_MS=12000, RETRY_MS=60000, NOTICE_MS=10000;
 let checking=false,updateButton=null,offeredVersion=null,hideTimer=null,lastNotice=0,lastActivity=Date.now();
@@ -145,6 +145,20 @@ function oldAndroidInstallation(){
 function showIphoneGuide(){
  const dialog=document.getElementById("iphone-guide");
  if(!dialog)return;
+ const steps=document.getElementById("iphone-steps");
+ const download=document.getElementById("iphone-download");
+ if(steps&&download){
+  const showSteps=visible=>{
+   steps.hidden=!visible;
+   download.setAttribute("aria-expanded",String(visible));
+  };
+  showSteps(false);
+  download.onclick=()=>{
+   showSteps(true);
+   steps.scrollIntoView({block:"nearest"});
+  };
+  dialog.querySelector("[data-apk]").onclick=()=>{showSteps(false);};
+ }
  dialog.onclick=event=>{
   if(event.target!==dialog)return;
   const box=dialog.getBoundingClientRect();
