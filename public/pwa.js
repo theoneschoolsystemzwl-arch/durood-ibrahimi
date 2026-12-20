@@ -1,4 +1,4 @@
-const RELEASE="iphone-download-20261220-v91";
+const RELEASE="two-downloads-20261220-v92";
 const seenKey="durood-update-refresh-v2";
 const IDLE_MS=12000, RETRY_MS=60000, NOTICE_MS=10000;
 let checking=false,updateButton=null,offeredVersion=null,hideTimer=null,lastNotice=0,lastActivity=Date.now();
@@ -144,47 +144,17 @@ function oldAndroidInstallation(){
 }
 function showIphoneGuide(){
  const dialog=document.getElementById("iphone-guide");
- const url=location.origin+"/";
- if(!dialog?.showModal){
-  window.prompt("یہ لنک آئی فون پر Safari میں کھولیں، پھر Share اور Add to Home Screen دبائیں۔",url);
-  return;
- }
- const field=dialog.querySelector("input"),status=dialog.querySelector("[role=status]");
- const android=/Android/i.test(navigator.userAgent);
- const apk=dialog.querySelector("[data-apk]");
- apk.href=APK_URL;
- apk.hidden=!android;
- dialog.querySelector("[data-device]").textContent=android
-  ?"اس فون کے لیے اوپر Android APK دبائیں۔ آئی فون کے لیے لنک شیئر کریں اور وہاں Safari میں کھولیں۔"
-  :"آئی فون پر Safari میں نیچے والا بٹن دبائیں اور ڈاؤن لوڈ کی اجازت دیں۔";
- if(document.documentElement.lang.startsWith("en")){
-  dialog.lang="en";
-  dialog.dir="ltr";
-  dialog.style.textAlign="left";
-  dialog.querySelector("h2").textContent="Durood Sharif for iPhone";
-  const notes=dialog.querySelectorAll("p");
-  notes[0].textContent=android?"Use the APK above for Android. Share this link with your iPhone and open it in Safari.":"In Safari, tap the download button below and allow the profile download.";
-  notes[1].textContent="This unsigned profile adds a web app icon. Open Settings → Profile Downloaded. Check that it contains only one Durood Sharif Web Clip before tapping Install.";
-  notes[2].textContent="Without a profile, choose Share → Add to Home Screen → Add in Safari.";
-  dialog.querySelector("[data-share]").textContent="Share";
-  dialog.querySelector("[data-copy]").textContent="Copy link";
-  dialog.querySelector("[data-close]").textContent="Close";
- }
- field.value=url;
- field.onclick=()=>field.select();
- status.textContent="";
- const share=dialog.querySelector("[data-share]");
- share.hidden=!navigator.share;
- share.onclick=async()=>{
-  try{await navigator.share({title:"درود شریف گلوبل",text:"آئی فون پر Safari میں کھولیں",url});}
-  catch(e){if(e.name!=="AbortError")status.textContent="لنک کاپی کرکے بھیجیں۔";}
+ if(!dialog)return;
+ dialog.onclick=event=>{
+  if(event.target!==dialog)return;
+  const box=dialog.getBoundingClientRect();
+  if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom){
+   if(dialog.close)dialog.close();
+   else dialog.removeAttribute("open");
+  }
  };
- dialog.querySelector("[data-copy]").onclick=async()=>{
-  try{await navigator.clipboard.writeText(url);status.textContent="لنک کاپی ہو گیا۔";}
-  catch{field.focus();field.select();status.textContent="منتخب لنک کو دبا کر رکھیں اور Copy دبائیں۔";}
- };
- dialog.querySelector("[data-close]").onclick=()=>dialog.close();
- dialog.showModal();
+ if(dialog.showModal)dialog.showModal();
+ else dialog.setAttribute("open","");
 }
 function offerNativeWidget(){
  if(!oldAndroidInstallation()){
