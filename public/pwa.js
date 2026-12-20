@@ -1,4 +1,4 @@
-const RELEASE="iphone-share-20261220-v90";
+const RELEASE="iphone-download-20261220-v91";
 const seenKey="durood-update-refresh-v2";
 const IDLE_MS=12000, RETRY_MS=60000, NOTICE_MS=10000;
 let checking=false,updateButton=null,offeredVersion=null,hideTimer=null,lastNotice=0,lastActivity=Date.now();
@@ -110,32 +110,10 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
   const appleMobile=/iPhone|iPad|iPod/i.test(navigator.userAgent)||
     (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
   if(appleMobile){
-   const english=document.documentElement.lang.startsWith("en");
    button.textContent="Install for iPhone";
    button.dir="ltr";
-   button.setAttribute("aria-controls",help.id);
-   button.setAttribute("aria-expanded","false");
-   help.style.cssText="margin:8px auto;max-width:390px;text-align:start;background:#073d31;color:white;border:1px solid #f5d37a;border-radius:12px;padding:10px 14px;font-size:16px;line-height:1.8";
-   help.dir=english?"ltr":"rtl";
-   const steps=english?[
-    "Open this page in Safari and tap Share. You may need to tap … first.",
-    "Choose Add to Home Screen. If missing, check Edit Actions.",
-    "Turn on Open as Web App if shown, then tap Add."
-   ]:[
-    "یہ صفحہ Safari میں کھولیں۔ Share دبائیں۔ ضرورت ہو تو پہلے … دبائیں۔",
-    "Add to Home Screen منتخب کریں۔ یہ نظر نہ آئے تو Edit Actions دیکھیں۔",
-    "اگر Open as Web App نظر آئے تو اسے آن کریں، پھر Add دبائیں۔"
-   ];
-   steps.forEach((step,i)=>{
-    const row=document.createElement("span");
-    row.style.display="block";
-    row.textContent=(i+1)+". "+step;
-    help.append(row);
-   });
-   button.addEventListener("click",()=>{
-    help.hidden=!help.hidden;
-    button.setAttribute("aria-expanded",String(!help.hidden));
-   });
+   button.setAttribute("aria-haspopup","dialog");
+   button.addEventListener("click",showIphoneGuide);
    return;
   }
   button.addEventListener("click",async()=>{
@@ -172,6 +150,26 @@ function showIphoneGuide(){
   return;
  }
  const field=dialog.querySelector("input"),status=dialog.querySelector("[role=status]");
+ const android=/Android/i.test(navigator.userAgent);
+ const apk=dialog.querySelector("[data-apk]");
+ apk.href=APK_URL;
+ apk.hidden=!android;
+ dialog.querySelector("[data-device]").textContent=android
+  ?"اس فون کے لیے اوپر Android APK دبائیں۔ آئی فون کے لیے لنک شیئر کریں اور وہاں Safari میں کھولیں۔"
+  :"آئی فون پر Safari میں نیچے والا بٹن دبائیں اور ڈاؤن لوڈ کی اجازت دیں۔";
+ if(document.documentElement.lang.startsWith("en")){
+  dialog.lang="en";
+  dialog.dir="ltr";
+  dialog.style.textAlign="left";
+  dialog.querySelector("h2").textContent="Durood Sharif for iPhone";
+  const notes=dialog.querySelectorAll("p");
+  notes[0].textContent=android?"Use the APK above for Android. Share this link with your iPhone and open it in Safari.":"In Safari, tap the download button below and allow the profile download.";
+  notes[1].textContent="This unsigned profile adds a web app icon. Open Settings → Profile Downloaded. Check that it contains only one Durood Sharif Web Clip before tapping Install.";
+  notes[2].textContent="Without a profile, choose Share → Add to Home Screen → Add in Safari.";
+  dialog.querySelector("[data-share]").textContent="Share";
+  dialog.querySelector("[data-copy]").textContent="Copy link";
+  dialog.querySelector("[data-close]").textContent="Close";
+ }
  field.value=url;
  field.onclick=()=>field.select();
  status.textContent="";

@@ -23,7 +23,7 @@
   <script src="./ui-locale.js?v=five-themes-welcome-20261127-v1"></script>
   <script src="./static-locale.js?v=20261127-v3"></script>
   <script defer src="./pull-refresh.js?v=no-pull-refresh-20261217-v87"></script>
-  <script type="module" src="./pwa.js?v=iphone-share-20261220-v90"></script>
+  <script type="module" src="./pwa.js?v=iphone-download-20261220-v91"></script>
   <script type="module" src="./app.js?release=personal-live-total-save-20261217-v88"></script>
 <link rel="stylesheet" href="./emerald.css?v=3">
 <style>.tasbih-emblem{display:grid;justify-items:center;gap:5px;margin:0 auto 10px;text-align:center}.tasbih-emblem img{display:block;width:clamp(86px,24vw,120px);height:auto;border-radius:16px}.tasbih-emblem figcaption{font-family:var(--ur,serif);font-size:1.05rem;line-height:2.15;color:inherit}</style>
@@ -385,11 +385,18 @@ body>.container{margin-top:5px}
 #iphone-guide .actions-ios{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 #iphone-guide button{flex:auto;min-height:44px;background:#ffe09a;color:#073d31;border:0;border-radius:8px;font:600 14px system-ui;padding:6px}
 #iphone-guide button[data-close]{background:#e5fff3}
+#iphone-guide .download-app{display:block;text-align:center;text-decoration:none;border-radius:10px;background:#ffdb82;color:#063d2e;font:700 16px/1.5 system-ui;padding:11px;margin:8px 0;direction:ltr}
+#iphone-guide .download-app[hidden]{display:none}
+#iphone-guide a[data-apk]{background:#d8ffec}
+#iphone-guide p{font-size:15px;line-height:1.6}
 </style>
 <dialog id="iphone-guide" dir="rtl" lang="ur" aria-labelledby="iphone-guide-title">
  <h2 id="iphone-guide-title">آئی فون پر درود شریف</h2>
- <p>یہ لنک آئی فون پر بھیجیں اور Safari میں کھولیں۔</p>
- <p>Share دبائیں، پھر <bdi>Add to Home Screen</bdi> منتخب کریں۔ اگر <bdi>Open as Web App</bdi> نظر آئے تو اسے آن کریں اور Add دبائیں۔</p>
+ <a class="download-app" data-apk hidden download>↓ Download Android APK</a>
+ <p data-device>آئی فون پر یہ صفحہ Safari میں کھولیں۔</p>
+ <a class="download-app" href="/Durood-Sharif.mobileconfig">↓ Download for iPhone · Web Clip</a>
+ <p>یہ غیر دستخط شدہ پروفائل صرف ویب ایپ کا آئیکن لگاتا ہے۔ Settings میں <bdi>Profile Downloaded</bdi> کھولیں۔ تصدیق کریں کہ صرف درود شریف کا ایک Web Clip ہے، پھر Install دبائیں۔</p>
+ <p>بغیر پروفائل کے بھی Safari میں Share سے <bdi>Add to Home Screen</bdi> منتخب کر کے Add دبا سکتے ہیں۔</p>
  <input readonly dir="ltr" aria-label="ایپ کا لنک">
  <div role="status"></div>
  <div class="actions-ios"><button type="button" data-share>لنک شیئر کریں</button>
