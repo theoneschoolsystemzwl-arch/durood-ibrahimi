@@ -1,4 +1,4 @@
-const RELEASE="personal-live-total-save-20261217-v88";
+const RELEASE="iphone-install-20261220-v89";
 const seenKey="durood-update-refresh-v2";
 const IDLE_MS=12000, RETRY_MS=60000, NOTICE_MS=10000;
 let checking=false,updateButton=null,offeredVersion=null,hideTimer=null,lastNotice=0,lastActivity=Date.now();
@@ -107,6 +107,36 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
   const help=document.getElementById("pwa-install-help");
   if(!button||!help)return;
   syncInstallButton();
+  const appleMobile=/iPhone|iPad|iPod/i.test(navigator.userAgent)||
+    (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+  if(appleMobile){
+   const english=document.documentElement.lang.startsWith("en");
+   button.textContent=english?"Add to Home Screen": "ہوم اسکرین پر لگائیں";
+   button.setAttribute("aria-controls",help.id);
+   button.setAttribute("aria-expanded","false");
+   help.style.cssText="margin:8px auto;max-width:390px;text-align:start;background:#073d31;color:white;border:1px solid #f5d37a;border-radius:12px;padding:10px 14px;font-size:16px;line-height:1.8";
+   help.dir=english?"ltr":"rtl";
+   const steps=english?[
+    "Open this page in Safari and tap Share. You may need to tap … first.",
+    "Choose Add to Home Screen. If missing, check Edit Actions.",
+    "Turn on Open as Web App if shown, then tap Add."
+   ]:[
+    "یہ صفحہ Safari میں کھولیں۔ Share دبائیں۔ ضرورت ہو تو پہلے … دبائیں۔",
+    "Add to Home Screen منتخب کریں۔ یہ نظر نہ آئے تو Edit Actions دیکھیں۔",
+    "اگر Open as Web App نظر آئے تو اسے آن کریں، پھر Add دبائیں۔"
+   ];
+   steps.forEach((step,i)=>{
+    const row=document.createElement("span");
+    row.style.display="block";
+    row.textContent=(i+1)+". "+step;
+    help.append(row);
+   });
+   button.addEventListener("click",()=>{
+    help.hidden=!help.hidden;
+    button.setAttribute("aria-expanded",String(!help.hidden));
+   });
+   return;
+  }
   button.addEventListener("click",async()=>{
    if(isInstalledPwa()||Number(window.DuroodAndroid?.homeWidgetVersion?.()||0)>=3){syncInstallButton();return;}
    if(/Android/i.test(navigator.userAgent)){
@@ -120,9 +150,7 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
      if(choice?.outcome==="accepted"){help.hidden=true;return;}
     }catch(error){console.debug("Install prompt unavailable",error);}
    }
-   help.textContent=/iPhone|iPad|iPod/i.test(navigator.userAgent)
-    ?"Safari میں Share دبائیں، پھر Add to Home Screen منتخب کریں۔"
-    :"Chrome میں ⋮ دبائیں، پھر Install app یا Add to Home screen منتخب کریں۔ اگر کسی دوسری ایپ میں ہیں تو یہ ویب سائٹ Chrome میں کھولیں۔";
+   help.textContent="Chrome میں ⋮ دبائیں، پھر Install app یا Add to Home screen منتخب کریں۔ اگر کسی دوسری ایپ میں ہیں تو یہ ویب سائٹ Chrome میں کھولیں۔";
    help.hidden=false;
   });
  }
