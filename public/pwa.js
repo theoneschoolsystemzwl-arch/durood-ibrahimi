@@ -1,4 +1,4 @@
-const RELEASE="member-live-20261220-v96";
+const RELEASE="group-activity-20261220-v97";
 const seenKey="durood-update-refresh-v2";
 const IDLE_MS=12000, RETRY_MS=60000, NOTICE_MS=10000;
 let checking=false,updateButton=null,offeredVersion=null,hideTimer=null,lastNotice=0,lastActivity=Date.now();

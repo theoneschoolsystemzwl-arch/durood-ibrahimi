@@ -1859,7 +1859,10 @@ function refreshReceiptBar(){
   book.loaded?(book.rows.length?receiptNoticeRows(book.rows):'<p>'+logText("No saved receipts on this date.","اس تاریخ کی کوئی محفوظ رسید نہیں۔","Tidak ada bukti pada tanggal ini.")+'</p>'):"";
  const panel=book.open?'<div id="wz-receipt-panel"><div class="wz-receipt-controls"><label>'+logText("Ledger date","کھاتے کی تاریخ","Tanggal catatan")+' <input type="date" data-receipt-day value="'+esc(date)+'" max="'+receiptDayLimit()+'"></label><button type="button" data-receipt-refresh>'+logText("Refresh","تازہ کریں","Muat ulang")+'</button></div>'+results+'</div>':'<div id="wz-receipt-panel" hidden></div>';
  const html=button+panel+(book.toast?receiptSuccessMarkup(book.latest):"");
- if(bar.innerHTML!==html)bar.innerHTML=html;
+ if(bar._receiptMarkup!==html){
+  bar._receiptMarkup=html;bar.innerHTML=html;
+  window.duroodPaintActivity?.();
+ }
 }
 async function loadReceiptNotice(){
  const book=receiptNotice,uid=book.uid,day=book.day;
