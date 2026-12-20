@@ -1,4 +1,4 @@
-const RELEASE="iphone-install-20261220-v89";
+const RELEASE="iphone-share-20261220-v90";
 const seenKey="durood-update-refresh-v2";
 const IDLE_MS=12000, RETRY_MS=60000, NOTICE_MS=10000;
 let checking=false,updateButton=null,offeredVersion=null,hideTimer=null,lastNotice=0,lastActivity=Date.now();
@@ -111,7 +111,8 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
     (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
   if(appleMobile){
    const english=document.documentElement.lang.startsWith("en");
-   button.textContent=english?"Add to Home Screen": "ہوم اسکرین پر لگائیں";
+   button.textContent="Install for iPhone";
+   button.dir="ltr";
    button.setAttribute("aria-controls",help.id);
    button.setAttribute("aria-expanded","false");
    help.style.cssText="margin:8px auto;max-width:390px;text-align:start;background:#073d31;color:white;border:1px solid #f5d37a;border-radius:12px;padding:10px 14px;font-size:16px;line-height:1.8";
@@ -163,6 +164,30 @@ const APK_URL="https://github.com/theoneschoolsystemzwl-arch/durood-ibrahimi/rel
 function oldAndroidInstallation(){
  return /Android/i.test(navigator.userAgent)&&Number(window.DuroodAndroid?.homeWidgetVersion?.()||0)<APK_VERSION;
 }
+function showIphoneGuide(){
+ const dialog=document.getElementById("iphone-guide");
+ const url=location.origin+"/";
+ if(!dialog?.showModal){
+  window.prompt("یہ لنک آئی فون پر Safari میں کھولیں، پھر Share اور Add to Home Screen دبائیں۔",url);
+  return;
+ }
+ const field=dialog.querySelector("input"),status=dialog.querySelector("[role=status]");
+ field.value=url;
+ field.onclick=()=>field.select();
+ status.textContent="";
+ const share=dialog.querySelector("[data-share]");
+ share.hidden=!navigator.share;
+ share.onclick=async()=>{
+  try{await navigator.share({title:"درود شریف گلوبل",text:"آئی فون پر Safari میں کھولیں",url});}
+  catch(e){if(e.name!=="AbortError")status.textContent="لنک کاپی کرکے بھیجیں۔";}
+ };
+ dialog.querySelector("[data-copy]").onclick=async()=>{
+  try{await navigator.clipboard.writeText(url);status.textContent="لنک کاپی ہو گیا۔";}
+  catch{field.focus();field.select();status.textContent="منتخب لنک کو دبا کر رکھیں اور Copy دبائیں۔";}
+ };
+ dialog.querySelector("[data-close]").onclick=()=>dialog.close();
+ dialog.showModal();
+}
 function offerNativeWidget(){
  if(!oldAndroidInstallation()){
   document.getElementById("native-widget-migration")?.remove();
@@ -181,10 +206,13 @@ function offerNativeWidget(){
  #native-widget-migration .upgrade-copy strong{display:block;font-size:13px;color:#fff3ca}
  #native-widget-migration .upgrade-copy small{display:block;font-size:10px;color:#d8f4e6}
  #native-widget-migration .upgrade-link{flex:none;max-width:142px;box-sizing:border-box;background:#f4d67e;color:#073b2f;font-weight:800;border-radius:8px;text-decoration:none;padding:8px 10px;text-align:center;font-size:12px;white-space:nowrap}
+ #native-widget-migration .install-actions{display:grid;gap:5px;flex:none}
+ #native-widget-migration .install-actions .upgrade-link{display:grid;place-items:center;min-height:40px;border:0;font-family:system-ui;line-height:1.2;cursor:pointer}
+ #native-widget-migration .install-actions button.upgrade-link{background:#f1fff9;color:#064634}
  @media(max-width:360px){#native-widget-migration{gap:5px;padding:5px 7px}#native-widget-migration img{width:28px;height:28px}#native-widget-migration .upgrade-link{padding:7px;font-size:11px}}
  `;
  if(!document.getElementById(style.id))document.head.append(style);
- const bar=document.createElement("aside");bar.id="native-widget-migration";bar.setAttribute("aria-label","درود شریف APK اپڈیٹ");
+ const bar=document.createElement("aside");bar.id="native-widget-migration";bar.setAttribute("aria-label","درود شریف Android اور iPhone");
  const icon=document.createElement("img");icon.src="/durood-launcher.webp";icon.alt="درود شریف";
  const copy=document.createElement("div");copy.className="upgrade-copy";
  const heading=document.createElement("strong");heading.textContent="درود شریف 6.0 — نئی APK";
@@ -201,7 +229,16 @@ function offerNativeWidget(){
   copy.append(open);
  }
  // A direct, user-initiated navigation also works in the existing native WebView.
- bar.append(icon,copy,link);
+ const actions=document.createElement("div");
+ actions.className="install-actions";
+ const iphone=document.createElement("button");
+ iphone.type="button";
+ iphone.className="upgrade-link";
+ iphone.textContent="Install for iPhone";
+ iphone.setAttribute("aria-haspopup","dialog");
+ iphone.addEventListener("click",showIphoneGuide);
+ actions.append(link,iphone);
+ bar.append(icon,copy,actions);
  document.body.prepend(bar);document.body.classList.add("native-widget-update");
  const measure=()=>document.documentElement.style.setProperty("--native-update-height",Math.ceil(bar.getBoundingClientRect().height)+"px");
  measure();if(typeof ResizeObserver==="function")new ResizeObserver(measure).observe(bar);else window.addEventListener("resize",measure);

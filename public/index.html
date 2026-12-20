@@ -23,7 +23,7 @@
   <script src="./ui-locale.js?v=five-themes-welcome-20261127-v1"></script>
   <script src="./static-locale.js?v=20261127-v3"></script>
   <script defer src="./pull-refresh.js?v=no-pull-refresh-20261217-v87"></script>
-  <script type="module" src="./pwa.js?v=iphone-install-20261220-v89"></script>
+  <script type="module" src="./pwa.js?v=iphone-share-20261220-v90"></script>
   <script type="module" src="./app.js?release=personal-live-total-save-20261217-v88"></script>
 <link rel="stylesheet" href="./emerald.css?v=3">
 <style>.tasbih-emblem{display:grid;justify-items:center;gap:5px;margin:0 auto 10px;text-align:center}.tasbih-emblem img{display:block;width:clamp(86px,24vw,120px);height:auto;border-radius:16px}.tasbih-emblem figcaption{font-family:var(--ur,serif);font-size:1.05rem;line-height:2.15;color:inherit}</style>
@@ -376,5 +376,25 @@ body>.container{margin-top:5px}
     },15000);
   })();
 </script>
+<style>
+#iphone-guide{margin:auto;width:min(92vw,380px);max-height:85vh;overflow:auto;box-sizing:border-box;border:2px solid #dfbe69;background:#073d31;color:white;border-radius:18px;padding:18px;font:16px/1.8 system-ui;text-align:right}
+#iphone-guide::backdrop{background:#001c18bb}
+#iphone-guide h2{color:#ffe29b;font-size:20px;margin:0}
+#iphone-guide p{margin:10px 0;color:white}
+#iphone-guide input{width:100%;box-sizing:border-box;font:16px system-ui;color:#073d31;background:white;border-radius:7px;padding:9px}
+#iphone-guide .actions-ios{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+#iphone-guide button{flex:auto;min-height:44px;background:#ffe09a;color:#073d31;border:0;border-radius:8px;font:600 14px system-ui;padding:6px}
+#iphone-guide button[data-close]{background:#e5fff3}
+</style>
+<dialog id="iphone-guide" dir="rtl" lang="ur" aria-labelledby="iphone-guide-title">
+ <h2 id="iphone-guide-title">آئی فون پر درود شریف</h2>
+ <p>یہ لنک آئی فون پر بھیجیں اور Safari میں کھولیں۔</p>
+ <p>Share دبائیں، پھر <bdi>Add to Home Screen</bdi> منتخب کریں۔ اگر <bdi>Open as Web App</bdi> نظر آئے تو اسے آن کریں اور Add دبائیں۔</p>
+ <input readonly dir="ltr" aria-label="ایپ کا لنک">
+ <div role="status"></div>
+ <div class="actions-ios"><button type="button" data-share>لنک شیئر کریں</button>
+ <button type="button" data-copy>لنک کاپی کریں</button>
+ <button type="button" data-close>بند کریں</button></div>
+</dialog>
 </body>
 </html>
