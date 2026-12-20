@@ -1536,10 +1536,26 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 :root[data-theme] .dashboard-home #group-target-cards .group-end-date>div strong{font:750 clamp(12px,3.6vw,16px)/1.35 system-ui}
 :root[data-theme] .dashboard-home #group-target-cards .group-end-date .group-countdown em{font-size:clamp(10px,2.65vw,12px)}
 :root[data-theme] .dashboard-home #group-target-cards .group-days small{font:650 11px/1.55 system-ui}
-#wz-receipt-bar .wz-receipt-toggle,#women-activity-slot{position:relative}
-#women-activity-slot{height:36px;margin:4px auto;width:min(96%,920px);display:grid;place-items:center;background:#113f34;color:white;border-radius:10px}
-#wz-receipt-bar .wz-receipt-toggle:has(#reader-live-note)>strong,#women-activity-slot:has(#reader-live-note)>span{visibility:hidden}
-#reader-live-note{position:absolute;inset:0 28px;pointer-events:none;height:30px;display:flex;align-items:center;justify-content:center;gap:6px;max-width:440px;box-sizing:border-box;margin:auto;padding:2px 6px;border:1px solid #48ca89;border-radius:16px;color:#effff3;background:#075b37;font:650 12px/1.5 system-ui;white-space:nowrap}
+#reader-live-note{
+ position:fixed;inset:auto 0 auto 0;top:calc(env(safe-area-inset-top,0px) + 9px);z-index:2147483646;
+ display:flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;
+ margin:0 auto;width:max-content;max-width:min(94vw,440px);padding:6px 13px;
+ border:1px solid #71e7af;border-radius:26px;color:#effff3;background:#075b37;
+ box-shadow:0 5px 18px #0005;font:650 13px/1.6 system-ui;white-space:nowrap;
+ pointer-events:none;user-select:none;overflow:hidden
+}
+#reader-live-note::backdrop{background:transparent;pointer-events:none}
+body:has(#strict-prayer-banner) #reader-live-note{top:calc(env(safe-area-inset-top,0px) + 56px)}
+@media(prefers-reduced-motion:no-preference){
+ #reader-live-note{animation:member-pop-in .19s ease-out}
+ @keyframes member-pop-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+}
+.profile-card .profile-online{display:inline-grid;position:relative;place-items:center;box-sizing:border-box;min-width:30px;height:34px;padding:0 4px;flex:none;border-radius:10px;background:#073e32;border:1px solid #46bb82;color:#edfff4}
+.profile-card .profile-online bdi{font:800 13px/1 system-ui;font-variant-numeric:tabular-nums;align-self:end}
+.profile-card .profile-online i{display:block;width:8px;height:8px;border-radius:50%;background:#52ff91;box-shadow:0 0 7px #54ff97;align-self:center}
+.profile-card .profile-online[data-empty] i{background:#97aba4;box-shadow:none}
+.profile-card .profile-online-controls{display:inline-flex;gap:5px;align-items:center;flex:none}
+@media(max-width:420px){.app-head .profile-card .profile-logout-controls{gap:4px}.app-head .profile-card .profile-card-foot{column-gap:4px}}
 #reader-live-note .avatar,#reader-live-note img{display:grid;place-items:center;width:25px;height:25px;min-width:25px;flex:none;object-fit:cover;border-radius:50%;font-size:10px;overflow:hidden}
 #reader-live-note .live-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
 #reader-live-note>span:last-child{color:#adffd0}
@@ -2484,11 +2500,40 @@ function activityAllowed(row){
  if(!viewer||!row.viewer||viewer.uid!==row.viewer||!who||who.side!==row.side||viewer.deleted||viewer.disabled)return false;
  return viewer.isOwner===true||(viewer.gender===(who.side==="female"?"Female":"Male")&&window.duroodCurrentSide===who.side);
 }
+const activityDuration=15000;
+function onlineBadge(){
+ return '<span class="profile-online" data-online-badge data-empty role="status" aria-live="polite"><bdi dir="ltr">—</bdi><i aria-hidden="true"></i></span>';
+}
+function refreshOnlineBadge(){
+ const badge=document.querySelector("[data-online-badge]");
+ if(!badge)return;
+ const state=window.duroodMemberLoginStatus,viewer=currentUser();
+ const ready=!!viewer?.uid&&state?.viewerUid===viewer.uid&&state.presenceReady&&navigator.onLine!==false&&
+   (viewer.isOwner===true||state.side===window.duroodCurrentSide&&!state.ownerView);
+ let count=0;
+ if(ready){
+  const now=window.duroodGlobalClock?.now()??Date.now();
+  for(const [uid,seen] of state.presence){
+   if(seen<=0||now-seen>=180000)continue;
+   if(state.ownerView&&state.leasesReady&&!state.leases.has(uid)&&uid!==viewer.uid)continue;
+   count++;
+  }
+ }
+ const value=ready?String(count):"—";
+ const label=tr("Online members","آن لائن ممبران")+" "+value;
+ const number=badge.querySelector("bdi");
+ if(number.textContent!==value)number.textContent=value;
+ badge.toggleAttribute("data-empty",!ready||count===0);
+ badge.title=label;badge.setAttribute("aria-label",label);
+}
+window.addEventListener("offline",refreshOnlineBadge);
+window.addEventListener("online",refreshOnlineBadge);
+document.addEventListener("visibilitychange",refreshOnlineBadge);
 function paintActivity(){
  const old=document.getElementById("reader-live-note");
  const row=activityCurrent;
- const anchor=document.querySelector("#wz-receipt-bar .wz-receipt-toggle")||document.getElementById("women-activity-slot");
- if(!anchor||!row||Date.now()-row.at>=10000||!activityAllowed(row)||document.hidden){old?.remove();return;}
+ const anchor=document.fullscreenElement||document.body;
+ if(!anchor||!row||Date.now()-row.at>=activityDuration||!activityAllowed(row)||document.hidden){old?.remove();return;}
  const who=activityPeople.get(row.uid);
  const note=old||document.createElement("div");
  note.id="reader-live-note";note.setAttribute("role","status");
@@ -2497,8 +2542,20 @@ function paintActivity(){
  note.innerHTML=avatar({uid:row.uid,name:who.name,photo:liveMemberPhotos.get(row.uid)||""})+
  '<bdi dir="ltr">'+esc(who.label)+'</bdi><bdi class="live-name">'+esc(who.name)+'</bdi><span>'+status+'</span>';
  if(note.parentNode!==anchor)anchor.append(note);
+ if(typeof note.showPopover==="function"){
+  try{
+   note.setAttribute("popover","manual");
+   if(!note.matches(":popover-open"))note.showPopover();
+  }catch{note.removeAttribute("popover");}
+ }
 }
-window.duroodPaintActivity=paintActivity;
+document.addEventListener("fullscreenchange",paintActivity);
+document.addEventListener("toggle",event=>{
+ if(activityCurrent&&event.target.tagName==="DIALOG"&&event.newState==="open"){
+  document.getElementById("reader-live-note")?.remove();
+  paintActivity();
+ }
+},true);
 function announceActivity(uid,side,kind){
  const row={uid,side,kind,viewer:currentUser()?.uid,at:Date.now()};
  if(document.hidden||!activityAllowed(row))return;
@@ -2506,10 +2563,10 @@ function announceActivity(uid,side,kind){
  if(prior){
   const ago=row.at-prior.at;
   if(kind===prior.kind&&ago<(kind==="tap"?60000:1500))return;
-  if(kind==="online"&&prior.kind==="login"&&ago<10000)return;
-  if(kind==="logout"&&prior.kind==="logout"&&ago<10000)return;
-  if(kind==="offline"&&prior.kind==="logout"&&ago<10000)return;
-  if(kind==="tap"&&ago<10000&&["login","online","offline","logout"].includes(prior.kind))return;
+  if(kind==="online"&&prior.kind==="login"&&ago<activityDuration)return;
+  if(kind==="logout"&&prior.kind==="logout"&&ago<activityDuration)return;
+  if(kind==="offline"&&prior.kind==="logout"&&ago<activityDuration)return;
+  if(kind==="tap"&&ago<activityDuration&&["login","online","offline","logout"].includes(prior.kind))return;
  }
  if(kind==="tap"&&activityCurrent&&activityCurrent.kind!=="tap")return;
  activityCooldown.set(uid,row);
@@ -2519,7 +2576,7 @@ function announceActivity(uid,side,kind){
  activityTimer=setTimeout(()=>{
   if(activityCurrent!==row)return;
   activityCurrent=null;activityTimer=0;paintActivity();
- },10000);
+ },activityDuration);
 }
 function setActivityPeople(rows,owner,side){
  const allowed=rows.filter(m=>owner||m.gender===side);
@@ -2878,7 +2935,7 @@ function profileCard(person) {
     '<small class="muted member-community-line">'+tr("Your group","آپ کا گروپ")+' · <bdi dir="ltr">'+esc(joinedGroupName(person.id))+'</bdi></small>':'')+
     '<small class="muted">'+tr("Login ID","لاگ اِن آئی ڈی")+' <bdi>'+esc(person.username)+'</bdi></small>' +
     ur(tr("Member since <bdi>", 'رکنیت کی تاریخ <bdi>') + esc(membershipDateLabel(person)) + '</bdi>','small','join-date') + dailyProgressMarkup(person) + '</div></div>' +
-    tr("<div class=\"profile-card-foot\"><span class=\"profile-logout-controls\"><button class=\"button secondary logout\" data-action=\"logout\">Log out</button>", '<div class="profile-card-foot"><span class="profile-logout-controls"><button class="button secondary logout" data-action="logout">لاگ آؤٹ</button>') + pendingBellMarkup() + '</span>' +
+    tr("<div class=\"profile-card-foot\"><span class=\"profile-logout-controls\"><button class=\"button secondary logout\" data-action=\"logout\">Log out</button>", '<div class="profile-card-foot"><span class="profile-logout-controls"><button class="button secondary logout" data-action="logout">لاگ آؤٹ</button>') + pendingBellMarkup() + onlineBadge() + '</span>' +
     '<span class="royal-rs-label" dir="ltr">My Earning: <bdi data-royal-rs aria-live="polite">—</bdi> RS</span>' + '<span class="pill account-id">' + displayId(person.id) + '<span aria-hidden="true">·</span>' + role +
     '<span aria-hidden="true">·</span>' + tr('Level','لیول') + ' <bdi data-profile-member-level>' + formatNumber(memberLevel(person)) + '</bdi>' +
     '</span></div></section></header>';
@@ -6061,7 +6118,7 @@ function womenSectionCard(person) {
     '<small class="muted direct-invites">' + tr('Members (including founder): ', 'بانی سمیت گروپ کے ارکان: ') +
     '<bdi data-profile-member-count>'+(founder?formatNumber(groupMemberCount(founder)):"—")+'</bdi></small>'+
     '<small class="muted">'+tr("Level ","لیول ")+'<bdi data-profile-member-level>'+(founder?formatNumber(memberLevel(founder)):"—")+'</bdi></small>'+dailyProgressMarkup(founder)+'</div></div>' +
-    '<div class="profile-card-foot">' + pendingBellMarkup() + (founder?'<span class="pill account-id">'+displayId(founder.id)+'</span>':'') + '</div></section></header><div id="women-activity-slot"><span>'+tr("Member activity","ممبران کی سرگرمی")+'</span></div>';
+    '<div class="profile-card-foot"><span class="profile-online-controls">' + pendingBellMarkup() + onlineBadge()+'</span>' + (founder?'<span class="pill account-id">'+displayId(founder.id)+'</span>':'') + '</div></section></header>';
 }
 
 function changeLanguage(value) {
@@ -6198,7 +6255,7 @@ function render({keepScroll = false} = {}) {
   if (person && section === 'log') window.duroodWazaif?.render?.();
   if (person && section === 'tasbih') { window.duroodWazaif?.render?.(); window.duroodStaticLocale?.mount(document.getElementById('wazaif-root')); }
   if (person && section === 'wazifa-reader') {updateReader();scheduleGroupReaderFit(true);}
-  if(person){updateNextPrayerTicker();paintActivity();}
+  if(person){updateNextPrayerTicker();refreshOnlineBadge();paintActivity();}else clearActivity();
   const dock = app.querySelector('.nav-inner');
   if (dock) dock.scrollLeft = navScroll;
   if (!keepScroll) window.scrollTo(0,0);
@@ -6563,6 +6620,7 @@ window.duroodClassicBridge = {
   memberLoginStatus(uid,state){
     if(currentUser()?.uid!==uid)return;
     window.duroodMemberLoginStatus=state;
+    refreshOnlineBadge();
     document.querySelectorAll("[data-login-uid]").forEach(node=>{
       node.innerHTML=memberLoginMarkup(node.dataset.loginUid,node.dataset.loginDisabled==="1");
     });
@@ -7898,13 +7956,14 @@ let loginWatchUid=null,loginWatchStops=[];
 function stopMemberLoginWatch(){
   loginWatchStops.forEach(stop=>stop());loginWatchStops=[];loginWatchUid=null;
   window.duroodMemberLoginStatus=null;
+  refreshOnlineBadge();
   clearActivity();
 }
 function watchMemberLogins(uid,isOwner,side){
   const key=uid+":"+side+":"+isOwner;
   if(loginWatchUid===key)return;
   stopMemberLoginWatch();loginWatchUid=key;
-  const state={leases:new Map(),history:new Map(),leasesReady:false,presence:new Map(),presenceReady:false};
+  const state={viewerUid:uid,side,ownerView:isOwner,leases:new Map(),history:new Map(),leasesReady:false,presence:new Map(),presenceReady:false};
   const publish=()=>{if(loginWatchUid===key&&auth.currentUser?.uid===uid)bridge.memberLoginStatus(uid,state);};
   let presenceStarted=false,leasesStarted=false;
   const presenceQuery=isOwner?collection(db,"memberPresence"):query(collection(db,"memberPresence"),where("gender","==",side));
