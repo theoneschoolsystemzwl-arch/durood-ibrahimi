@@ -3,6 +3,7 @@ const fs=require("node:fs"),vm=require("node:vm");
 const src=fs.readFileSync("public/wazaif.js","utf8");
 const css=fs.readFileSync("public/wazaif-rollover.css","utf8");
 const layoutCss=fs.readFileSync("public/wazaif.css","utf8");
+const shell=fs.readFileSync("public/classic-app.html","utf8");
 const start=src.indexOf("function readingSources(entry"),end=src.indexOf("function displayRecordDate(key)");
 assert(start>0&&end>start,"pure counting and timing helpers must be present");
 const day="2026-11-23";
@@ -60,8 +61,8 @@ assert(layoutCss.includes("text-overflow:ellipsis")&&layoutCss.includes("font-va
 assert(css.includes(".wz-personal-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))"),"reader controls use responsive grid tracks");
 assert(css.includes(".wz-progress-copy>*")&&css.includes(".wz-five-target-copy>*"),"progress formulas and percentages occupy separate safe rows");
 assert(css.includes("grid-template-columns:repeat(3,minmax(0,1fr))")&&css.includes(".wz-feedback-level"),"sound and vibration controls have responsive grid tracks");
-assert(hs.includes("grid-auto-columns: minmax(0,1fr)")&&hs.includes("grid-auto-flow: column"),"bottom navigation tabs are evenly distributed");
-assert(hs.includes("env(safe-area-inset-bottom)"),"bottom navigation respects device safe area");
+assert(shell.includes("grid-auto-columns: minmax(0,1fr)")&&shell.includes("grid-auto-flow: column"),"bottom navigation tabs are evenly distributed");
+assert(shell.includes("env(safe-area-inset-bottom)"),"bottom navigation respects device safe area");
 
 assert(src.includes("setWzText(clock,compactTasbihClock(value));"),"dial has no millisecond suffix or leading hours");
 assert(src.includes('minimumFractionDigits:1,maximumFractionDigits:1'),"Tasbih pace uses one decimal place");
