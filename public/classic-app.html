@@ -1931,7 +1931,7 @@ recovery-notices[hidden]{display:none!important}
 .reader .group-counter-grid>.reader-blue-strip,
 .reader .group-counter-grid>.reader-totals-strip,
 .reader .group-counter-grid>.reader-daily-strip,
-.reader .group-counter-grid>.reader-group-hero{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-width:0;width:100%;direction:rtl}
+.reader .group-counter-grid>.reader-group-hero{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0;width:100%;direction:rtl}
 .reader .group-counter-grid .reader-metric,
 .reader .group-counter-grid .reader-group-hero>div{min-width:0;max-width:100%;overflow:hidden;text-align:center}
 .reader .group-counter-grid .reader-metric small,
@@ -1953,10 +1953,10 @@ recovery-notices[hidden]{display:none!important}
 .reader .reader-utility,.reader .read-status{min-width:0;overflow-wrap:anywhere}
 .reader .reader-history{min-width:0;overflow-x:auto}
 .reader .reader-inner button,.reader .reader-inner input,.reader .reader-inner select{max-width:100%}
-.reader .bottom-nav{padding-inline:max(5px,env(safe-area-inset-left)) max(5px,env(safe-area-inset-right));padding-bottom:max(6px,env(safe-area-inset-bottom))}
-.reader .bottom-nav .nav-inner{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:3px;width:100%;min-width:0;overflow:hidden}
-.reader .bottom-nav .nav{min-width:0;max-width:100%;width:100%;flex:initial;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.reader .bottom-nav .nav span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.bottom-nav{box-sizing:border-box;padding-inline:max(5px,env(safe-area-inset-left)) max(5px,env(safe-area-inset-right));padding-bottom:max(6px,env(safe-area-inset-bottom))}
+.bottom-nav .nav-inner{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;width:100%;min-width:0;max-width:100%;overflow:hidden}
+.bottom-nav .nav{min-width:0;max-width:100%;width:100%;flex:initial;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bottom-nav .nav span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 @media(min-width:361px) and (max-width:430px){
  .reader .group-counter-grid>.reader-top-strip,
  .reader .group-counter-grid>.reader-blue-strip,
