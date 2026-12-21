@@ -1816,14 +1816,15 @@ service cloud.firestore {
       let d=request.resource.data;
       return self(uid) && currentMember() &&
         d.keys().hasOnly(['uid','title','arabic','instructions','purpose','kind',
-          'goal','startDate','endDate','total','day','today','createdAt','updatedAt','wNumber','durationDays','dailyLedger','continueStartDate','continueDailyGoal','continueBaseTotal','continueGoalHistory','continuePeriods','lastReadingDay','lastReadingSource','pausePeriods','extraPhrases','goalSchedule']) &&
+          'goal','startDate','endDate','targetDate','total','day','today','createdAt','updatedAt','wNumber','durationDays','dailyLedger','continueStartDate','continueDailyGoal','continueBaseTotal','continueGoalHistory','continuePeriods','lastReadingDay','lastReadingSource','pausePeriods','extraPhrases','goalSchedule']) &&
         (!('goalSchedule' in d) || (d.goalSchedule is map && d.goalSchedule.size() <= 3660)) &&
         validWzExtraPhrases(d) &&
         d.keys().hasAll(['uid','title','arabic','instructions','purpose','kind',
           'goal','startDate','endDate','total','day','today','createdAt','updatedAt']) &&
         (!('wNumber' in d) || (d.wNumber is int && d.wNumber >= 1 && d.wNumber <= 1000000000)) &&
         d.uid == uid && wzSafeText(d) &&
-        (d.kind == 'daily' || d.kind == 'fixed' || d.kind == 'open') &&
+        (d.kind == 'daily' || d.kind == 'fixed' || d.kind == 'open' || d.kind == 'long') &&
+        (!('targetDate' in d) || (d.kind == 'long' && (d.targetDate == '' || (wzDate(d.targetDate) && d.targetDate >= d.startDate)))) &&
         d.goal is int && d.goal >= 1 && d.goal <= 1000000000 &&
         d.endDate is string &&
         (d.kind == 'fixed' ? (wzDate(d.endDate) && d.endDate >= d.startDate) : d.endDate == '') &&
@@ -1988,7 +1989,7 @@ service cloud.firestore {
     }
     function validWzRegularEdit(d,changed) {
       return changed.hasOnly(['title','arabic','instructions','purpose','kind',
-                              'goal','startDate','endDate','durationDays','updatedAt','extraPhrases','goalSchedule']) &&
+                              'goal','startDate','endDate','targetDate','durationDays','updatedAt','extraPhrases','goalSchedule']) &&
         (!resource.data.keys().hasAny(['continueStartDate','continuePeriods']) ||
           (d.kind == resource.data.kind &&
            d.goal == resource.data.goal &&
