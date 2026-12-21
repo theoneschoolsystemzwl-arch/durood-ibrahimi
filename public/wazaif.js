@@ -1549,7 +1549,7 @@ function readerMarkup(group){
  '<h3>عربی عبارت</h3><div id="wz-active-phrase">'+arabicOrPdf((!group&&sequenceState(w))?sequenceState(w).phrases[sequenceState(w).index].arabic:w.arabic,group?"group":"personal","div",true)+'</div>'+(!group&&sequenceState(w)?'<p id="wz-sequence-status" class="wz-help">'+esc(sequenceLabel(sequenceState(w)))+'</p>':"")+
  '<p class="wz-reading-instruction"><b>پڑھنے کا طریقہ:</b> '+esc(localizeBuiltin(w.instructions||"ہر مرتبہ مکمل وظیفہ پڑھ کر تسبیح کو ایک بار دبائیں۔"))+'</p>'+
  '<p class="wz-reading-purpose"><b>وظیفے کا مقصد:</b> '+esc(localizeBuiltin(w.purpose||"مقصد درج نہیں کیا گیا۔"))+'</p></section>'+
- '<section class="wz-session-card'+(showDates&&!showAyatDates?' wz-fixed-wazifa-dashboard':'')+'" aria-label="تسبیح کاؤنٹر اور روزانہ کا حساب">'+
+ '<section class="wz-session-card'+(showDates&&!showAyatDates?' wz-fixed-wazifa-dashboard':'')+(/استغفار/.test(w.title||'')?' wz-w3-istighfar-dashboard':'')+'" aria-label="تسبیح کاؤنٹر اور روزانہ کا حساب">'+
  (group?'<div class="wz-group-counter-grid" id="wz-group-counter-summary">'+groupCounterSummaryMarkup()+'</div>':showAyatLayout?
  '<div class="wz-reader-summary-row wz-reader-dates">'+
  heroTile("آغاز تاریخ",w.startDate||"—","date")+
