@@ -449,3 +449,34 @@
 .wz-accordion-body{border-top:1px solid #34745d;padding-top:10px;margin-top:4px}
 .wz-accordion-heading:focus-visible{outline:2px solid #a9f1c8;outline-offset:3px;border-radius:10px}
 @media(prefers-reduced-motion:reduce){.wz-accordion-chevron{transition:none}}
+
+
+/* Colourful, polished collapsed Wazifa headings; layout and task logic unchanged. */
+.wz-card.wz-group > .wz-accordion > .wz-accordion-heading{
+ background:linear-gradient(115deg,rgba(8,110,82,.96),rgba(17,72,83,.94) 58%,rgba(116,83,24,.92));
+ border:1px solid rgba(244,205,105,.72);border-radius:14px;padding:9px 12px;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 4px 14px rgba(0,0,0,.12)
+}
+.wz-card.wz-group .wz-accordion-name small{color:#ffe6a0}
+.wz-card.wz-group .wz-accordion-name strong{color:#fff8df}
+.wz-card.wz-personal > .wz-accordion > .wz-accordion-heading{
+ border:1px solid color-mix(in srgb,var(--wz-heading-accent,#48b7a0) 68%,transparent);
+ border-right:4px solid var(--wz-heading-accent,#48b7a0);
+ border-radius:13px;padding:8px 11px;
+ background:linear-gradient(110deg,color-mix(in srgb,var(--wz-heading-accent,#48b7a0) 20%,#102b2b),rgba(13,39,43,.96));
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 3px 12px rgba(0,0,0,.10)
+}
+.wz-card.wz-personal:nth-of-type(1){--wz-heading-accent:#42d6b0}
+.wz-card.wz-personal:nth-of-type(2){--wz-heading-accent:#63b8ff}
+.wz-card.wz-personal:nth-of-type(3){--wz-heading-accent:#c49aff}
+.wz-card.wz-personal:nth-of-type(4){--wz-heading-accent:#ffad70}
+.wz-card.wz-personal:nth-of-type(5){--wz-heading-accent:#f2cf65}
+.wz-card.wz-personal:nth-of-type(6){--wz-heading-accent:#ff8eae}
+.wz-card.wz-personal:nth-of-type(7){--wz-heading-accent:#8bd77e}
+.wz-card.wz-personal .wz-accordion-name small{color:var(--wz-heading-accent,#8fe3c5)}
+.wz-card.wz-personal .wz-accordion-name strong{color:#fff}
+.wz-card.wz-personal .wz-accordion-chevron{border-color:var(--wz-heading-accent,#48b7a0);background:color-mix(in srgb,var(--wz-heading-accent,#48b7a0) 22%,#064b3b)}
+.wz-accordion-heading{transition:filter .16s ease,box-shadow .16s ease}
+.wz-accordion-heading:active{filter:brightness(1.12)}
+.wz-accordion[open] > .wz-accordion-heading{filter:brightness(1.08)}
+@media(prefers-reduced-motion:reduce){.wz-accordion-heading{transition:none}}
