@@ -1541,14 +1541,14 @@ function readerMarkup(group){
  '<p class="wz-reading-purpose"><b>وظیفے کا مقصد:</b> '+esc(localizeBuiltin(w.purpose||"مقصد درج نہیں کیا گیا۔"))+'</p></section>'+
  '<section class="wz-session-card" aria-label="تسبیح کاؤنٹر اور روزانہ کا حساب">'+
  (group?'<div class="wz-group-counter-grid" id="wz-group-counter-summary">'+groupCounterSummaryMarkup()+'</div>':showAyatDates?
- '<div class="wz-reader-summary-row wz-reader-days">'+
- heroTile("کل دن",visible.mode==="daily"?"روزانہ":fmt(days),"date")+
- heroTile("مکمل دن",fmt(s.continuing?s.plan.currentDay:elapsed),"check")+
- heroTile("باقی دن",s.continuing?fmt(s.plan.extraDays):fmt(remaining),"date")+
- '</div><div class="wz-reader-summary-row wz-reader-dates">'+
+ '<div class="wz-reader-summary-row wz-reader-dates">'+
  heroTile("آغاز تاریخ",w.startDate||"—","date")+
  heroTile("اختتامی تاریخ",visible.endDate||"جاری","date")+
  heroTile("متوقع اختتامی تاریخ",estimatedFinish||"—","date")+
+ '</div><div class="wz-reader-summary-row wz-reader-days">'+
+ heroTile("کل دن",visible.mode==="daily"?"روزانہ":fmt(days),"date")+
+ heroTile("مکمل دن",fmt(s.continuing?s.plan.currentDay:elapsed),"check")+
+ heroTile("باقی دن",s.continuing?fmt(s.plan.extraDays):fmt(remaining),"date")+
  '</div>':showDates?'<div class="wz-hero-six">'+
  heroTile("روزانہ ہدف",fmtSigned(s.dailyGoal),"target","wz-mini-goal")+
  heroTile("کل دن",visible.mode==="daily"?"روزانہ":fmt(days),"date")+
