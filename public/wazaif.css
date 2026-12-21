@@ -449,3 +449,17 @@
 .wz-hero-reader .wz-reader-summary-row .wz-hero-tile small{font-size:clamp(.56rem,2.05vw,.75rem);line-height:1.35}
 .wz-hero-reader .wz-reader-summary-row .wz-hero-tile strong{font-size:clamp(.72rem,2.7vw,1rem);line-height:1.15}
 @media(max-width:360px){.wz-hero-reader .wz-hero-topstats{gap:3px}.wz-hero-reader .wz-hero-topstats .wz-hero-stat{padding:3px 1px;min-height:44px}.wz-hero-reader .wz-hero-topstats .wz-hero-stat small{font-size:.53rem}.wz-hero-reader .wz-hero-topstats .wz-hero-stat strong{font-size:.72rem}}
+
+/* Reader summary refinement: compact daily target, then total goal, remaining, and read. */
+.wz-hero-reader .wz-hero-topstats{grid-template-columns:.82fr 1.12fr 1fr 1fr;gap:5px}
+.wz-hero-reader .wz-hero-topstats .wz-hero-stat:first-child{min-width:0}
+.wz-hero-reader .wz-reader-days .wz-hero-tile small,
+.wz-hero-reader .wz-reader-dates .wz-hero-tile small{font-size:clamp(.672rem,2.46vw,.9rem)}
+.wz-hero-reader .wz-reader-days .wz-hero-tile strong,
+.wz-hero-reader .wz-reader-dates .wz-hero-tile strong{font-size:clamp(.864rem,3.24vw,1.2rem)}
+@media(max-width:360px){
+ .wz-hero-reader .wz-reader-days .wz-hero-tile small,
+ .wz-hero-reader .wz-reader-dates .wz-hero-tile small{font-size:.672rem}
+ .wz-hero-reader .wz-reader-days .wz-hero-tile strong,
+ .wz-hero-reader .wz-reader-dates .wz-hero-tile strong{font-size:.864rem}
+}
