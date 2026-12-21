@@ -4,7 +4,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 const html=fs.readFileSync(new URL("../public/classic-app.html",import.meta.url),"utf8");
-const match=html.match(/function groupReaderLiveFigures\\([\\s\\S]*?\\n\\}/);
+const match=html.match(/function groupReaderLiveFigures\([\s\S]*?\n\}/);
 assert.ok(match,"groupReaderLiveFigures must remain present in the reader");
 
 const calculate=vm.runInNewContext("("+match[0]+")");
@@ -39,9 +39,9 @@ test("missing and unsafe values stay unavailable instead of leaking NaN",()=>{
 
 test("each reader keeps its own layout rules; no global mobile override leaks into Wazaif types",()=>{
   assert.doesNotMatch(html,/id="rtl-tasbeeh-dashboard-safety"/);
-  assert.doesNotMatch(html,/\\.reader \\.group-counter-grid\\{display:grid;grid-template-columns:minmax\\(0,1fr\\)/);
-  assert.match(html,/:root\\[data-theme\\] \\.group-reader-compact \\.reader-actions\\{display:grid;grid-template-columns:repeat\\(3,minmax\\(0,1fr\\)\\)/);
-  assert.match(html,/:root\\[data-theme\\] \\.group-reader-compact \\.pace-grid\\{display:grid;grid-template-columns:repeat\\(4,minmax\\(0,1fr\\)\\)/);
-  assert.match(html,/:root\\[data-theme\\] \\.group-reader-compact \\.reader-blue-strip\\{grid-template-columns:repeat\\(2,minmax\\(0,1fr\\)\\)/);
-  assert.doesNotMatch(html,/\\.reader \\.pace-grid>\\*\\{grid-column:auto!important/);
+  assert.ok(!html.includes(".reader .group-counter-grid{display:grid;grid-template-columns:minmax(0,1fr)"));
+  assert.ok(html.includes(":root[data-theme] .group-reader-compact .reader-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))"));
+  assert.ok(html.includes(":root[data-theme] .group-reader-compact .pace-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))"));
+  assert.ok(html.includes(":root[data-theme] .group-reader-compact .reader-blue-strip{grid-template-columns:repeat(2,minmax(0,1fr))"));
+  assert.doesNotMatch(html,/\.reader \.pace-grid>\*\{grid-column:auto!important/);
 });
