@@ -2888,13 +2888,7 @@ function appVersionMarkup(){
  const webVersion=webRelease.match(/v(\d+)$/i)?.[1];
  return '<section class="panel section"><h2>'+tr("App version & updates","ایپ ورژن اور اپڈیٹ")+'</h2><p><strong>'+tr("Web version","ویب ورژن")+': </strong><bdi>'+ (webVersion?'V'+webVersion:'—') +'</bdi></p><p><strong>'+tr("Android APK version","Android APK ورژن")+': </strong><bdi>'+(apk?Number(apk).toFixed(1):tr("Google / web app","گوگل / ویب ایپ"))+'</bdi></p><p class="muted">'+tr("New web versions load automatically when the dashboard is idle. Your active reading is not interrupted.","ڈیش بورڈ خالی ہونے پر نئی ویب اپڈیٹ خود لوڈ ہوگی۔ فعال تسبیح میں رکاوٹ نہیں ہوگی۔")+'</p><button type="button" class="button secondary" data-durood-refresh>↻ '+tr("Check & load latest version","تازہ ترین ورژن چیک اور لوڈ کریں")+'</button></section>';
 }
-function settings(person) {
-  let activeCode = '';
-  for (const [code,invite] of invites) {
-    if (invite.by === person.id && !invite.used && !invite.revoked && code !== starterCode && code !== legacyStarterCode) activeCode = code;
-  }
-  return heading(tr("Profile & Settings", 'پروفائل اور ترتیبات')) + royalEntryMarkup() + appVersionMarkup() + themePicker(person) + widgetProfileMarkup(person) + (person.isOwner?welcomeSettingsMarkup():'') +
-    function ownerQuotaMonitorMarkup() {
+function ownerQuotaMonitorMarkup() {
   const nextReset = () => {
     const parts = new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date());
     const p = Object.fromEntries(parts.map(x=>[x.type,x.value]));
@@ -2925,6 +2919,12 @@ function settings(person) {
     '<p class="muted">'+tr("Live project-wide usage is not exposed to this Spark-only browser app. No estimated or invented counts are shown.","Spark پلان کی اس براؤزر ایپ کو پورے پروجیکٹ کے حقیقی استعمال تک رسائی نہیں۔ اس لیے اندازاً یا فرضی اعداد نہیں دکھائے جاتے۔")+'</p>'+
     '<div class="form-grid"><div><strong>'+tr("Next daily reset","اگلا روزانہ ری سیٹ")+'</strong><div id="quota-reset-value">'+nextReset()+'</div><small class="muted">'+tr("Midnight Pacific Time","پیسیفک وقت کے مطابق رات 12 بجے")+'</small></div><div><strong>'+tr("Last refreshed","آخری تازہ کاری")+'</strong><div id="quota-refresh-value">'+new Date().toLocaleString()+'</div><small class="muted">'+tr("Display refreshes hourly while this page is open.","یہ صفحہ کھلا ہو تو معلومات ہر گھنٹے تازہ ہوتی ہیں۔")+'</small></div></div></section>';
 }
+function settings(person) {
+  let activeCode = '';
+  for (const [code,invite] of invites) {
+    if (invite.by === person.id && !invite.used && !invite.revoked && code !== starterCode && code !== legacyStarterCode) activeCode = code;
+  }
+  return heading(tr("Profile & Settings", 'پروفائل اور ترتیبات')) + royalEntryMarkup() + appVersionMarkup() + themePicker(person) + widgetProfileMarkup(person) + (person.isOwner?welcomeSettingsMarkup():'') +
 (person.id === 1 ? ownerQuotaMonitorMarkup() + tr("<section class=\"panel section\"><div class=\"panel-head\"><h2>Owner settings</h2>", '<section class="panel section"><div class="panel-head"><h2>مالک کی ترتیبات</h2>') +
       tr("<button class=\"button secondary\" data-action=\"nav\" data-value=\"directory\">Manage users</button></div>", '<button class="button secondary" data-action="nav" data-value="directory">صارفین کا انتظام</button></div>') +
       ur(tr("Select a member to suspend, restore or delete their account.", 'ممبر منتخب کر کے اس کا اکاؤنٹ بند، بحال یا حذف کریں۔'),'p','muted') + '</section><div class="section"></div>' : '') +
