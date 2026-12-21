@@ -7045,7 +7045,7 @@ import "./wazaif.js?release=remove-long-wazifa-20261222-v112";
 import {qazaReadSpark,qazaSaveSpark} from "./qaza-firebase.js?v=qaza-audit-1";
 import "./owner-recovery.js?v=recovery-bell-20261129-v4";
 import {auth,db} from "./firebase-client.js";
-import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=group-goal-heading-20261210-v67";
+import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=manual-save-durable-20261222-v90";
 import {loadMemberProfile,claimDeviceSession,watchDeviceSession,signOut,onAuthStateChanged,sessionId} from "./member-auth.js?release=auto-prayer-widget-20261207-v51";
 import {globalDay,globalNow,globalDayEnd,globalWeekStart,syncGlobalClock} from "./global-clock.js";
 import {localReadingDate,readingsSpark,invitationSpark,memberActiveSpark,memberDeleteSpark,classifyLegacyMemberSpark,profileNameSpark,prayerSaveSpark,prayerMonthSpark,prayerHistorySpark,groupMessagesSpark,sendGroupMessageSpark,resetMemberSessionSpark} from "./spark-data.js?release=group-live-backlog-20261214-v75";
@@ -7298,7 +7298,7 @@ const tasbihSync=createDurableTasbihSync({
  getUid:()=>auth.currentUser?.uid,
  send:async op=>{
    const uid=auth.currentUser?.uid;
-   const result=await readingsSpark(op.count,op.day,true,true,op.id);
+   const result=await readingsSpark(op.count,op.day,op.source!=="manual",true,op.id);
    if(uid&&auth.currentUser?.uid===uid)bridge.readerAck(uid,result?.confirmed);
    return result;
  },
@@ -8441,9 +8441,23 @@ ui.addEventListener("submit",event=>{
     const button=form.querySelector('button[type="submit"],button:not([type])');
     if(button?.disabled)return;
     if(button)button.disabled=true;
-    readingsSpark(amount,day,false,true).then(()=>bridge.manual(form,d))
-      .catch(e=>bridge.status("manual-feedback",errorText(e),false))
-      .finally(()=>{if(button?.isConnected)button.disabled=false;});
+    // Queue manual additions in the durable, exactly-once journal; split into <=1000-count receipts.
+    let queued=true,remaining=amount;
+    while(remaining>0){
+      const part=Math.min(1000,remaining);
+      if(!tasbihSync.enqueue({taskId:"_durood_",day,source:"manual",count:part,durationMs:0,intervals:0})){
+        queued=false;break;
+      }
+      remaining-=part;
+    }
+    if(!queued){
+      bridge.status("manual-feedback","فون میں مکمل درخواست محفوظ نہیں ہو سکی؛ دوبارہ کوشش کریں۔",false);
+      if(button?.isConnected)button.disabled=false;
+      return;
+    }
+    bridge.manual(form,d);
+    bridge.status("manual-feedback","فون میں محفوظ ہے؛ Firebase پر محفوظ ہونے تک خودکار دوبارہ کوشش جاری رہے گی۔",true);
+    if(button?.isConnected)button.disabled=false;
   }else if(form.id==="profile-form"){
     event.preventDefault();event.stopImmediatePropagation();
     const name=String(new FormData(form).get("name")||"").trim();
