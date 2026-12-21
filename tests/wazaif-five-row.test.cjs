@@ -337,7 +337,7 @@ assert(reader.includes('id="wz-overall-detail"'),"overall arithmetic is shown");
 assert(reader.includes('id="wz-catchup-detail"'),"daily arithmetic stays in its original row");
 assert(src.includes("const dailyTarget=group?d.goal:targetForDay(w,readingDay())"),
   "daily bar uses the date-specific target, not carried backlog");
-assert(src.includes('dailyRead*100/dailyTarget'),"daily percent uses actual day readings");
+assert(src.includes("safePercent(dailyRead,dailyTarget"),"daily percent uses actual day readings with a finite denominator guard");
 assert(src.includes('set("wz-daily-progress-detail",fmt(dailyRead)+" / "+fmtSigned(dailyTarget))'),
   "daily bar shows both the day's recitations and target");
 assert(reader.includes('class="wz-dial-ring-svg"')&&reader.includes('class="wz-dial-ring-fill"'),
