@@ -279,9 +279,9 @@ assert(css.includes("height:5px;min-height:5px;max-height:5px"),"thin upper trac
 assert(reader.includes('(group?"":fiveTargetLine(w,record))'),"line only in personal reader");
 assert(reader.indexOf('fiveTargetLine(w,record)')<reader.indexOf('fiveFigureMarkup(group,w,record)'),"line immediately above the five boxes");
 // Unified neon counting card and 100-tap ring cycle (UI only).
-assert(reader.includes('class="wz-session-card"')&&reader.includes('</button></section>'),
+assert(reader.includes("class=\"wz-session-card'+")&&reader.includes('</button></section>'),
   "all counter summary lines and round dial share one bordered card");
-assert(reader.indexOf('class="wz-session-card"')<reader.indexOf('class="wz-hero-six"'),
+assert(reader.indexOf("class=\"wz-session-card'+")<reader.indexOf('class="wz-hero-six"'),
   "unified card begins before the six target/date tiles");
 assert(reader.indexOf('</button></section>')<reader.indexOf('class="wz-record-title"'),
   "daily history sits below the unified card");
@@ -379,3 +379,27 @@ assert(fsStart>=0&&fsEnd>fsStart);
 }
 
 console.log("Wazifa history cards, carried goal and triple-tap editing regression checks passed");
+
+
+// W3-W7 daily/fixed readers: keep W2 isolated and make mobile controls usable.
+const w3w7Css=css.slice(css.indexOf("/* W3-W7 type-aware mobile repair (2026-12-22)."));
+assert(src.includes("const isWazifa3to7=!group&&Number.isSafeInteger(w.wNumber)&&w.wNumber>=3&&w.wNumber<=7;"),
+  "only personal W3-W7 readers receive responsive scope");
+assert(src.includes("wz-w3-w7-reader"),"reader type class preserves W3-W7 identity");
+assert(w3w7Css.includes("grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))!important"),
+  "stat cards expand into readable two-column cards on phones");
+assert(w3w7Css.includes("grid-template-columns:repeat(auto-fit,minmax(min(100%,96px),1fr))!important"),
+  "five selected-day values wrap into readable columns");
+assert(w3w7Css.includes("grid-template-columns:repeat(2,minmax(0,1fr))!important"),
+  "date/save and sound/vibration controls use two usable columns");
+assert(w3w7Css.includes(".wz-reader-controls-row>.wz-hero-speed{\n  grid-column:1/-1!important"),
+  "hour/minute/second metrics receive a full-width row");
+assert(w3w7Css.includes(".wz-reader-feedback>.wz-reader-fullscreen{\n  grid-column:1/-1!important"),
+  "fullscreen button is separated from sound and vibration controls");
+assert(w3w7Css.includes(".wz-progress-line>progress{\n  display:block!important;flex:1 1 auto!important"),
+  "progress bars have independent flexible tracks");
+assert(w3w7Css.includes(".wz-ticker-window{\n  width:100%!important;max-width:100%!important"),
+  "Arabic sliding strip stays inside the reader width");
+assert(!w3w7Css.includes(".wz-ayat-fixed-reader"),"W2 styling remains separate");
+assert(w3w7Css.includes(".wz-w3-w7-reader .wz-session-card"),"responsive adjustments cover W3-W7 daily and fixed cards");
+assert(css.includes("wz-ayat-fixed-reader .wz-hero-topstats"),"W2 four-box stats remain separately scoped");
