@@ -431,12 +431,14 @@ console.log("Wazifa regression checks passed (numbering, fixed continuation, dat
  const classic=fs.readFileSync("public/classic-app.html","utf8");
  const begin=classic.indexOf("function presenceOnline("),end=classic.indexOf("function memberLoginMarkup(",begin);
  assert(begin>=0&&end>begin);
- const context=vm.createContext({Date,Number,window:{duroodMemberLoginStatus:{presence:new Map([["a",100000]])}}});
+ const context=vm.createContext({Date,Number,PRESENCE_ONLINE_MS:20*60*1000,window:{duroodMemberLoginStatus:{presence:new Map([["a",100000]])}}});
  vm.runInContext(classic.slice(begin,end),context);
  const online=vm.runInContext("presenceOnline",context);
- // Foreground heartbeat is throttled to 120 seconds to protect Spark quota; expire at 180 seconds.
- assert(classic.includes("presenceTimer=setInterval(()=>void pulse(),120000)"));
- assert.equal(online("a",159999),true);assert.equal(online("a",220000),true);assert.equal(online("a",279999),true);assert.equal(online("a",280000),false);assert.equal(online("b",110000),false);
+ // Foreground heartbeat is throttled to 15 minutes; online presence expires after 20 minutes.
+ assert(classic.includes("presenceTimer=setInterval(()=>void pulse(),PRESENCE_HEARTBEAT_MS)"));
+ assert(classic.includes("const PRESENCE_HEARTBEAT_MS=15*60*1000"));
+ assert(classic.includes("const PRESENCE_ONLINE_MS=20*60*1000"));
+ assert.equal(online("a",1299999),true);assert.equal(online("a",1300000),false);assert.equal(online("b",110000),false);
  assert(classic.includes("document.hidden||navigator.onLine===false"));
  assert(classic.includes("directoryGroupName(person.id)"));
  assert(rules.includes("match /memberPresence/{presenceId}"));
