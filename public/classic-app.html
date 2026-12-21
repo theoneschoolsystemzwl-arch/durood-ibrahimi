@@ -2894,7 +2894,38 @@ function settings(person) {
     if (invite.by === person.id && !invite.used && !invite.revoked && code !== starterCode && code !== legacyStarterCode) activeCode = code;
   }
   return heading(tr("Profile & Settings", 'پروفائل اور ترتیبات')) + royalEntryMarkup() + appVersionMarkup() + themePicker(person) + widgetProfileMarkup(person) + (person.isOwner?welcomeSettingsMarkup():'') +
-    (person.id === 1 ? tr("<section class=\"panel section\"><div class=\"panel-head\"><h2>Owner settings</h2>", '<section class="panel section"><div class="panel-head"><h2>مالک کی ترتیبات</h2>') +
+    function ownerQuotaMonitorMarkup() {
+  const nextReset = () => {
+    const parts = new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date());
+    const p = Object.fromEntries(parts.map(x=>[x.type,x.value]));
+    const nextDay = new Date(Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day)+1));
+    const target = new Date(Date.UTC(nextDay.getUTCFullYear(),nextDay.getUTCMonth(),nextDay.getUTCDate(),8));
+    for (let i=0;i<3;i++) {
+      const hour = Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hour:'2-digit',hourCycle:'h23'}).format(target));
+      if (hour===0) break;
+      target.setUTCHours(target.getUTCHours()+(hour>12?-1:1));
+    }
+    return target.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})+' ('+Intl.DateTimeFormat().resolvedOptions().timeZone+')';
+  };
+  const refresh = () => {
+    const reset=document.getElementById('quota-reset-value');
+    const stamp=document.getElementById('quota-refresh-value');
+    if(reset) reset.textContent=nextReset();
+    if(stamp) stamp.textContent=new Date().toLocaleString();
+  };
+  if (!window.__duroodQuotaMonitorTimer) {
+    window.__duroodQuotaMonitorTimer=setInterval(()=>{if(!document.hidden)refresh();},3600000);
+  }
+  return '<section class="panel section" id="owner-quota-monitor"><div class="panel-head"><h2>'+tr("Firestore free quota monitor","فائر اسٹور مفت کوٹہ مانیٹر")+'</h2><span class="muted">'+tr("Read-only","صرف دیکھنے کے لیے")+'</span></div>'+
+    '<p class="muted">'+tr("Documented Firebase Spark plan daily limits. These are limits, not live usage figures.","Firebase Spark پلان کی شائع شدہ روزانہ حدود۔ یہ حدیں ہیں، اصل استعمال کے اعداد نہیں۔")+'</p>'+
+    '<div class="table-wrap"><table class="data-table"><thead><tr><th>'+tr("Operation","آپریشن")+'</th><th>'+tr("Daily limit","روزانہ حد")+'</th><th>'+tr("Used","استعمال")+'</th><th>'+tr("Remaining","باقی")+'</th></tr></thead><tbody>'+
+    '<tr><td>Reads</td><td>50,000</td><td>'+tr("Unavailable","دستیاب نہیں")+'</td><td>'+tr("Unavailable","دستیاب نہیں")+'</td></tr>'+
+    '<tr><td>Writes</td><td>20,000</td><td>'+tr("Unavailable","دستیاب نہیں")+'</td><td>'+tr("Unavailable","دستیاب نہیں")+'</td></tr>'+
+    '<tr><td>Deletes</td><td>20,000</td><td>'+tr("Unavailable","دستیاب نہیں")+'</td><td>'+tr("Unavailable","دستیاب نہیں")+'</td></tr></tbody></table></div>'+
+    '<p class="muted">'+tr("Live project-wide usage is not exposed to this Spark-only browser app. No estimated or invented counts are shown.","Spark پلان کی اس براؤزر ایپ کو پورے پروجیکٹ کے حقیقی استعمال تک رسائی نہیں۔ اس لیے اندازاً یا فرضی اعداد نہیں دکھائے جاتے۔")+'</p>'+
+    '<div class="form-grid"><div><strong>'+tr("Next daily reset","اگلا روزانہ ری سیٹ")+'</strong><div id="quota-reset-value">'+nextReset()+'</div><small class="muted">'+tr("Midnight Pacific Time","پیسیفک وقت کے مطابق رات 12 بجے")+'</small></div><div><strong>'+tr("Last refreshed","آخری تازہ کاری")+'</strong><div id="quota-refresh-value">'+new Date().toLocaleString()+'</div><small class="muted">'+tr("Display refreshes hourly while this page is open.","یہ صفحہ کھلا ہو تو معلومات ہر گھنٹے تازہ ہوتی ہیں۔")+'</small></div></div></section>';
+}
+(person.id === 1 ? ownerQuotaMonitorMarkup() + tr("<section class=\"panel section\"><div class=\"panel-head\"><h2>Owner settings</h2>", '<section class="panel section"><div class="panel-head"><h2>مالک کی ترتیبات</h2>') +
       tr("<button class=\"button secondary\" data-action=\"nav\" data-value=\"directory\">Manage users</button></div>", '<button class="button secondary" data-action="nav" data-value="directory">صارفین کا انتظام</button></div>') +
       ur(tr("Select a member to suspend, restore or delete their account.", 'ممبر منتخب کر کے اس کا اکاؤنٹ بند، بحال یا حذف کریں۔'),'p','muted') + '</section><div class="section"></div>' : '') +
     '<section class="panel"><div class="profile-title"><span id="photo-view">' + avatar(photoDraft && currentPhotoSelection()?{...person,photo:photoDraft}:person,true) + tr("</span><div><strong>Profile photo</strong>", '</span><div><strong>پروفائل کی تصویر</strong>') +
