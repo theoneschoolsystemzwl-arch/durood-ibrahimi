@@ -1583,8 +1583,9 @@ function readerMarkup(group){
  heroTile("مکمل دن",fmt(s.continuing?s.plan.currentDay:elapsed),"check")+
  heroTile(s.continuing?"اضافی دن":"باقی دن",s.continuing?"+"+fmt(s.plan.extraDays):fmt(remaining),"date")+
  heroTile("آغاز تاریخ",w.startDate,"date")+
- heroTile("اختتامی تاریخ",visible.endDate||"جاری","date", "", "متوقع اختتامی تاریخ", estimatedFinish)+
- '</div>':'<div class="wz-hero-six wz-hero-six-basic'+(s.daily?' wz-hero-six-daily':'')+'">'+
+ heroTile("اختتامی تاریخ",visible.endDate||"جاری","date")+
+ '</div>'+(estimatedFinish?
+ '<div class="wz-estimated-date-card" style="margin:10px 0 0;padding:13px 16px;border:1px solid rgba(212,175,55,.55);border-radius:14px;background:linear-gradient(135deg,rgba(212,175,55,.12),rgba(255,255,255,.035));display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><small style="font-size:.9rem;font-weight:700">متوقع اختتامی تاریخ</small><strong dir="ltr" style="font-size:1.15rem;letter-spacing:.03em;white-space:nowrap">'+esc(estimatedFinish)+'</strong></div>':""):'<div class="wz-hero-six wz-hero-six-basic'+(s.daily?' wz-hero-six-daily':'')+'">'+
  heroTile(group?"میرا روزانہ ہدف":"روزانہ ہدف",fmtSigned(s.dailyGoal),"target","wz-mini-goal")+
  (s.daily?heroTile("پچھلا بقایا",fmt(s.previous),"hourglass","wz-mini-previous"):"")+
  heroTile(group?"میرا آج پڑھا":"آج پڑھا",fmt(group?ownGroupDay(today):s.todayCount),"book","wz-mini-today")+
