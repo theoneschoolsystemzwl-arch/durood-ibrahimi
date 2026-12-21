@@ -6999,6 +6999,12 @@ window.duroodClassicBridge = {
   status(id,msg,ok){setFeedback(id,msg,!!ok);}
 };
 
+// Initialize presence timing constants before the first dashboard render.
+// The render path can call presenceOnline(); declaring these later caused a
+// temporal-dead-zone ReferenceError and could leave the dashboard unrendered.
+const PRESENCE_ONLINE_MS=20*60*1000;
+const PRESENCE_HEARTBEAT_MS=15*60*1000;
+const PRESENCE_FOCUS_MIN_MS=5*60*1000;
 render();
 // No fabricated live recitations: only Firebase-backed totals are shown.
 setInterval(updateClock, 250);
@@ -7917,9 +7923,6 @@ function observeCounters(side){
   watchDays();
   stopCounters=()=>{stopFamilyFlags();clearFamilyReaders();clearFamilyInfo();familyFlags=null;familyReaderRows=[];delete window.duroodSyncFamilyReaders;delete window.duroodSaveFamilyFlag;refreshFamilyRecord();window.removeEventListener("focus",retryPhotos);for(const stop of photoStops.values())stop();photoStops.clear();stopGoalDirectory();stopInviteDirectory();stopProgressOpposite();clearTimeout(groupRefreshTimer);for(const r of goalMembers.values())r.stops.forEach(stop=>stop());goalMembers.clear();stopGroupTitle();stopWelcome();stopCombinedTargets();window.removeEventListener("focus",retryCombinedOnFocus);window.removeEventListener("online",retryCombinedOnFocus);clearTimeout(publishTimer);stopOppositeDays();stopMemberTargets();stopMemberGroup();stopMemberDays();stopGroupStats();stopGroupYear();stopWirdTotals();stopOppositeAuditWirds();targetAuditOppositeWirds=null;for(const stop of ownWirdStops.values())stop();ownWirdStops.clear();delete window.duroodWatchOwnGroupWirds;stopTotal();stopDays();stopRows();stopHistory();historyGeneration++;if(window.duroodWatchReaderDate===watchReaderDate)delete window.duroodWatchReaderDate;stopSharedDays();clearInterval(pulse);clearTimeout(timer);};
 }
-const PRESENCE_ONLINE_MS=20*60*1000;
-const PRESENCE_HEARTBEAT_MS=15*60*1000;
-const PRESENCE_FOCUS_MIN_MS=5*60*1000;
 let presenceUid="",presenceTimer=null,presenceLast=0,presenceBusy=false,presenceGeneration=0;
 function startPresence(profile){
  if(presenceUid===profile.uid)return;
