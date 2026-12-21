@@ -4340,8 +4340,8 @@ window.duroodGroupCounterSummary=(asDurood=true,includeLive=false)=>{
  const priorCandidate=last?.previousDue==null?null:last.previousDue+last.usedForPrevious;
  const priorAtStart=Number.isSafeInteger(priorCandidate)&&priorCandidate>=0?priorCandidate:null;
  const live=asDurood&&includeLive?groupReaderLiveFigures(goal,priorAtStart,ownToday,total,
-   Number.isSafeInteger(readerPendingTotals[today])&&readerPendingTotals[today]>=0?readerPendingTotals[today]:0,
-   Object.values(readerPendingTotals).reduce((n,v)=>Number.isSafeInteger(n+v)&&v>=0?n+v:NaN,0),
+   Number.isSafeInteger(Number(readerPendingTotals[today]))&&Number(readerPendingTotals[today])>=0?Number(readerPendingTotals[today]):0,
+   Object.values(readerPendingTotals).reduce((n,v)=>{const value=Number(v);return Number.isSafeInteger(value)&&value>=0&&Number.isSafeInteger(n+value)?n+value:NaN;},0),
    readerSyncPreview?.uid===person.uid&&readerSyncPreview.day===today?readerSyncPreview:null):null;
  const readTotal=live?live.total:total;
  // This is actual lifetime surplus, informational only; never prepay future days.
@@ -4516,7 +4516,7 @@ function updateReader() {
   const candidateRate = live.count>0 && Number.isFinite(live.ms) && live.ms>0 ? live.ms/live.count : priorPace(person.id);
   const rate = Number.isFinite(candidateRate)&&candidateRate>0?candidateRate:null;
   const summary=refreshGroupCounterBoxes();
-  const taps=Object.values(readerPendingTotals).reduce((n,v)=>Number.isSafeInteger(n+v)&&Number.isSafeInteger(v)&&v>=0?n+v:0,0);
+  const taps=Object.values(readerPendingTotals).reduce((n,v)=>{const value=Number(v);return Number.isSafeInteger(value)&&value>=0&&Number.isSafeInteger(n+value)?n+value:n;},0);
   set('session-count',formatNumber(taps));set('group-unsaved',formatNumber(taps));
   const saveButton=document.querySelector('[data-action="save-durood"]');
   if(saveButton)saveButton.disabled=taps===0||window.duroodGroupSaveBusy===true;
