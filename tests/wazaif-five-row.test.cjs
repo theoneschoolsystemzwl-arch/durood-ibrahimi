@@ -29,6 +29,13 @@ assert.equal(sandbox.compactTasbihClock(65000),"1:05.0");
 assert.equal(sandbox.compactTasbihClock(3661000),"1:01:01.0");
 assert.equal(sandbox.compactTasbihClock(6150),"6.1");
 assert.equal(sandbox.compactTasbihClock(6259),"6.2");
+const safeTargetStart=src.indexOf("function fiveTargetProgress(d){");
+const safeTargetEnd=src.indexOf("function fiveTargetDetail(d)",safeTargetStart);
+assert(safeTargetStart>=0&&safeTargetEnd>safeTargetStart,"safe daily percentage helper exists");
+vm.runInContext(src.slice(safeTargetStart,safeTargetEnd),sandbox);
+assert(Number.isFinite(sandbox.fiveTargetProgress({goal:NaN,read:NaN})),"invalid ledger values never produce NaN percent");
+assert(Number.isFinite(sandbox.fiveTargetProgress({goal:0,read:25})),"zero daily target has a finite fallback percentage");
+
 const record={day,today:3000,dailyLedger:{
  [day]:{count:3000,tasbihCount:2000,manualCount:1000,durationMs:100000,intervals:10}
 }};
