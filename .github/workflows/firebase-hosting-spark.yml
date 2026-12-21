@@ -1,3 +1,4 @@
+# Deployment trigger refresh for restored pre-21-Dec production state.
 name: Auto-update Firebase website on Spark
 on:
   push:
