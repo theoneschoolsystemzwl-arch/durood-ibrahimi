@@ -206,28 +206,47 @@ function fixedPlan(task){
 function fixedPlanMarkup(task,reader=false){
  const p=fixedPlan(task);if(!p)return "";
  const visible=visibleWazifaPeriod(task);
+ const dateEnabled=task.dateCompletionEnabled!==false;
+ const average=p.total/Math.max(1,p.elapsed);
+ const estimate=p.remainingCount===0?0:average>0?Math.ceil(p.remainingCount/average):null;
  const dateTile=(label,date)=>'<div class="wz-stat"><small>'+label+'</small><strong dir="ltr">'+esc(date)+'</strong></div>';
  const statTile=(label,value,id="",due)=>'<div class="wz-stat"'+(due?' data-wz-due="'+due+'"':"")+'><small>'+label+'</small><strong'+(id?' id="'+id+'"':'')+'>'+fmtSigned(value)+'</strong></div>';
  const dailyTile=statTile(p.continuing?"ڈیلی ہدف":"روزانہ مطلوبہ تعداد",p.daily);
  return '<section class="wz-fixed-plan" aria-label="فکس وظیفے کی پیش رفت">'+
  '<div class="wz-plan-tiles">'+
- statTile("اصل دن",p.days)+statTile(p.continuing?"موجودہ دن":"مکمل دن",p.continuing?p.currentDay:p.elapsed)+
+ (dateEnabled?statTile("اصل دن",p.days)+statTile(p.continuing?"موجودہ دن":"مکمل دن",p.continuing?p.currentDay:p.elapsed)+
  (p.continuing?'<div class="wz-stat wz-stat-extra"><small>اضافی دن</small><strong>+'+fmt(p.extraDays)+'</strong></div>':statTile("باقی دن",p.remaining))+
- dateTile("آغاز کی تاریخ",visible.startDate)+(visible.startDate!==task.startDate?dateTile("اصل آغاز کی تاریخ",task.startDate):"")+dateTile("اختتامی تاریخ",visible.endDate||"جاری")+
+ dateTile("آغاز کی تاریخ",visible.startDate)+(visible.startDate!==task.startDate?dateTile("اصل آغاز کی تاریخ",task.startDate):"")+dateTile("اختتامی تاریخ",visible.endDate||"جاری"):"")+
  (fixedCountComplete(task)?'<div class="wz-stat" data-wz-due="done"><small>حالت</small><strong>مکمل</strong></div>':"")+
  statTile("کل پڑھے گئے",p.total,reader?"wz-fixed-total":"")+
  dailyTile+statTile("کل ہدف",p.goal)+
  statTile("مجموعی باقی",p.remainingCount,reader?"wz-fixed-left":"",overallDue(p.remainingCount))+
+ (!dateEnabled?statTile("اندازاً باقی دن",estimate===null?"رفتار بننے پر":fmt(estimate)):"")+
  statTile("آج پڑھا",p.todayTotal,reader?"wz-fixed-today":"")+
  statTile("آج باقی",personalTodayLeft(task)??p.todayLeft,reader?"wz-fixed-today-left":"",dueStatus(personalTodayLeft(task)))+
  '<div class="wz-stat"><small>فیصد تکمیل</small><strong>'+p.progress+'%</strong></div>'+
  '</div><div class="wz-plan-bar-label"><span>تعداد کی پیش رفت</span><strong id="'+(reader?'wz-fixed-percent':'wz-fixed-card-percent')+'">'+p.progress+'%</strong></div>'+
  '<progress class="wz-plan-progress" max="100" value="'+p.progress+'" aria-label="وظیفے کی تعداد کی پیش رفت"></progress>'+
- '<div class="wz-plan-bar-label"><span>'+(p.continuing?'پہلے '+fmt(p.days)+' دن مکمل':'دنوں کی پیش رفت')+'</span><strong>'+
+ (dateEnabled?'<div class="wz-plan-bar-label"><span>'+(p.continuing?'پہلے '+fmt(p.days)+' دن مکمل':'دنوں کی پیش رفت')+'</span><strong>'+
  (p.continuing?fmt(p.days)+' دن مکمل + '+fmt(p.extraDays)+' اضافی':p.elapsed+' / '+p.days)+'</strong></div>'+
- '<progress class="wz-plan-progress wz-days-progress" max="'+p.days+'" value="'+p.elapsed+'" aria-label="مکمل شدہ دن"></progress>'+
+ '<progress class="wz-plan-progress wz-days-progress" max="'+p.days+'" value="'+p.elapsed+'" aria-label="مکمل شدہ دن"></progress>':"")+
  '<p class="wz-plan-foot">'+(p.continuing?'+'+fmt(p.extraDays)+' اضافی دن · روزانہ ہدف '+fmtSigned(p.daily)+' · مجموعی باقی '+fmt(p.remainingCount):
   'باقی '+p.remaining+' دن · باقی تعداد '+fmt(p.remainingCount))+'</p></section>';
+}
+function fixedReaderSummaryMarkup(task,readerState){
+ if(task?.kind!=="fixed")return "";
+ const p=fixedPlan(task);if(!p)return "";
+ const dateEnabled=task.dateCompletionEnabled!==false;
+ const elapsed=Math.max(1,p.elapsed);
+ const average=Math.max(0,Number(readerState.total)||0)/elapsed;
+ const left=Math.max(0,Number(readerState.left)||0);
+ const estimate=left===0?0:average>0?Math.ceil(left/average):null;
+ const tile=(label,value)=>'<div class="wz-stat"><small>'+label+'</small><strong>'+value+'</strong></div>';
+ return '<section class="wz-fixed-plan wz-reader-fixed-summary" aria-label="فکس وظیفے کی باقی پیش رفت"><div class="wz-plan-tiles">'+
+ tile("کل پڑھے گئے",fmt(readerState.total))+tile("مقررہ ہدف",fmt(readerState.totalGoal))+tile("ابھی باقی",fmt(left))+
+ tile("اندازاً باقی دن",estimate===null?"پڑھائی کی رفتار بننے پر":fmt(estimate))+
+ (dateEnabled?tile("اختتامی تاریخ",esc(visibleWazifaPeriod(task).endDate||"جاری")):"")+
+ '</div><p class="wz-plan-foot">'+(estimate===null?"روزانہ پڑھائی محفوظ ہونے کے بعد دنوں کا اندازہ ظاہر ہوگا۔":"موجودہ اوسط "+fmt(Math.round(average))+" مرتبہ روزانہ کے حساب سے اندازہ؛ رفتار بدلنے پر دن بھی بدلیں گے۔")+'</p></section>';
 }
 const defaultGroup=()=>({
  title:"درودِ ابراہیمی",arabic:"اللَّهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ وَعَلَىٰ آلِ مُحَمَّدٍ كَمَا صَلَّيْتَ عَلَىٰ إِبْرَاهِيمَ وَعَلَىٰ آلِ إِبْرَاهِيمَ إِنَّكَ حَمِيدٌ مَجِيدٌ.\nاللَّهُمَّ بَارِكْ عَلَىٰ مُحَمَّدٍ وَعَلَىٰ آلِ مُحَمَّدٍ كَمَا بَارَكْتَ عَلَىٰ إِبْرَاهِيمَ وَعَلَىٰ آلِ إِبْرَاهِيمَ إِنَّكَ حَمِيدٌ مَجِيدٌ.",
@@ -1527,7 +1546,7 @@ function readerMarkup(group){
  const s=heroReadingState(group,w,record);
  const visible=!group?visibleWazifaPeriod(w):null;
  const days=visible?.days||0,elapsed=visible?.elapsed||0,remaining=visible?.remaining||0;
- const showDates=!!s.plan;
+ const showDates=!!s.plan&&w.dateCompletionEnabled!==false;
  const today=group?groupReadingDay():readingDay();
  const history=group?groupHistoryMarkup(w):wazifaHistoryMarkup(record);
  const saveControl='<button type="button" class="wz-button wz-primary wz-reader-save" data-wazifa-action="save-taps" '+(state.tapQueue?'':'disabled')+'>'+
@@ -1561,6 +1580,7 @@ function readerMarkup(group){
  (group?"":heroStat(s.continuing?"مجموعی باقی":"باقی",fmt(s.left),"hourglass","wz-hero-left",overallDue(s.left))+
  heroStat(s.continuing?"کل ہدف":s.daily?"اب تک کا کل ہدف":"مجموعی ہدف",fmt(s.totalGoal),"target","wz-hero-goal"))+
  '</div>')+
+ (group?"":fixedReaderSummaryMarkup(w,s))+
  '<div class="wz-progress-trio'+(group?'':' wz-personal-progress')+'" role="group" aria-label="مجموعی اور روزانہ ہدف">'+
  (group?"":'<div class="wz-hero-progress wz-progress-line">'+
  '<span class="wz-progress-copy"><small>مجموعی ہدف</small><strong id="wz-overall-detail" dir="ltr">'+overallProgressDetail(s.totalGoal,s.progressRead??s.total)+'</strong><b id="wz-hero-progress-label" dir="ltr">'+progress.toFixed(2)+'%</b></span>'+
@@ -2156,13 +2176,20 @@ function syncForm(){
  }else form.elements.annualEndDate.setCustomValidity("");
  const end=form.querySelector("[data-wz-end]");
  const daysField=form.querySelector("[data-wz-days]");
- end.hidden=kind!=="fixed";daysField.hidden=kind!=="fixed";
+ const dateCompletion=form.elements.dateCompletionEnabled;
+ const showFixedDates=kind==="fixed"&&(!dateCompletion||dateCompletion.checked);
+ const datesWrap=form.querySelector(".wz-dates");
+ const startLabel=form.elements.startDate.closest("label");
+ if(startLabel)startLabel.hidden=kind==="fixed"&&!showFixedDates;
+ if(startLabel)form.elements.startDate.required=kind!=="fixed"||showFixedDates;
+ daysField.hidden=kind!=="fixed"||!showFixedDates;
+ end.hidden=kind!=="fixed"||!showFixedDates;
  const duration=Number(form.elements.durationDays.value),start=form.elements.startDate.value;
  const valid=Number.isSafeInteger(duration)&&duration>=1&&duration<=3650&&dayOk(start);
  const stop=kind==="fixed"&&valid?addDays(start,duration-1):"";
  form.elements.endDate.value=stop;
- end.querySelector("input").required=kind==="fixed";
- daysField.querySelector("input").required=kind==="fixed";
+ end.querySelector("input").required=kind==="fixed"&&showFixedDates;
+ daysField.querySelector("input").required=kind==="fixed"&&showFixedDates;
  end.querySelector("input").disabled=kind!=="fixed";
  daysField.querySelector("input").disabled=kind!=="fixed";
  form.querySelectorAll("[data-wz-group]").forEach(el=>el.hidden=kind!=="group");
@@ -3197,6 +3224,7 @@ document.addEventListener("change",event=>{
  if(event.target?.closest("#wazifa-form")){
    const form=event.target.closest("#wazifa-form");
    if(event.target.name==="kind" && event.target.value==="group"&&!owner())return;
+   if(["dateCompletionEnabled","countCompletionEnabled"].includes(event.target.name)){syncForm();return;}
    syncForm();
  }
 },true);
