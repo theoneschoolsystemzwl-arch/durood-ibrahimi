@@ -1919,7 +1919,58 @@ recovery-notices[hidden]{display:none!important}
 :root[data-theme] .group-reader-compact:is(:fullscreen,.is-focused){overflow:auto;min-height:100vh}
 @media(max-height:620px){:root[data-theme] .group-reader-compact .dial:not(.is-floating){width:clamp(112px,36vw,154px)}}
 </style>
-<style id="disable-pull-refresh">html,body{overscroll-behavior-y:none!important}</style>
+<style id="disable-pull-refresh">html,body{overscroll-behavior-y:none!important}
+/* Responsive Wazifa reader metrics: keep long Urdu labels and large counts apart. */
+.reader .reader-grid:not(.group-counter-grid){
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));
+ gap:10px;
+}
+.reader .reader-grid:not(.group-counter-grid)>.reader-metric,
+.reader .group-counter-grid .reader-metric{
+ min-width:0;
+ overflow-wrap:anywhere;
+}
+.reader .reader-grid:not(.group-counter-grid) .reader-metric :is(strong,bdi),
+.reader .group-counter-grid .reader-metric :is(strong,bdi),
+.reader .pace-grid .reader-metric strong{
+ font-variant-numeric:tabular-nums;
+}
+.reader .group-counter-grid>:is(.reader-top-strip,.reader-blue-strip,.reader-totals-strip,.reader-daily-strip){
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));
+ gap:10px;
+ min-width:0;
+}
+.reader .reader-progress{
+ display:grid;
+ grid-template-columns:minmax(0,1fr);
+ gap:7px;
+ min-width:0;
+}
+.reader .reader-goal-percent,
+.reader .reader-goal-note{min-width:0;overflow-wrap:anywhere}
+.reader .reader-goal-percent{text-align:center;font-variant-numeric:tabular-nums}
+.reader .reader-goal-percent strong{display:block;font-size:clamp(1rem,4vw,1.25rem);line-height:1.25}
+.reader .reader-goal-note{display:block;text-align:center;line-height:1.5}
+.reader .reader-progress progress{display:block;width:100%;min-width:0}
+.reader .pace-grid{min-width:0;align-items:stretch}
+.reader .pace-grid>*{min-width:0;flex-shrink:0}
+.reader .pace-grid .group-save-inline{grid-column:4;grid-row:1;min-width:0;flex-shrink:0}
+.reader .reader-utility{min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+.reader .reader-utility>*{min-width:0}
+:root[data-theme] .group-reader-compact .reader-inner .reader-metric{min-width:0;overflow-wrap:anywhere}
+:root[data-theme] .group-reader-compact .reader-top-strip,
+:root[data-theme] .group-reader-compact .reader-blue-strip,
+:root[data-theme] .group-reader-compact .reader-totals-strip,
+:root[data-theme] .group-reader-compact .reader-daily-strip{
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));
+ gap:calc(5 * var(--ru));
+}
+:root[data-theme] .group-reader-compact .reader-save-actions{grid-template-columns:minmax(0,1fr) auto}
+:root[data-theme] .group-reader-compact .reader-save-actions>*{min-width:0;flex-shrink:0}
+
+</style>
 
 </head>
 <body>
@@ -4402,8 +4453,10 @@ function tasbih() {
     '<button class="button" data-action="reader-vibrate" aria-pressed="'+Boolean(prayerPrefs(currentUserId).readerVibrate)+'">'+(prayerPrefs(currentUserId).readerVibrate?tr("Vibration on","وائبریشن چالو"):tr("Vibration off","وائبریشن بند"))+'</button>'+
     '<button class="button" data-action="reader-fullscreen">'+tr("Full screen","پوری اسکرین")+'</button></div>'+
     groupCounterBoxes()+
-    '<div class="reader-progress"><div class="reader-goal-note"><strong id="read-goal-note" dir="ltr"></strong></div>'+
-    '<progress id="read-progress" dir="ltr" aria-label="'+tr("Today and previous due progress","آج اور پچھلے بقایا ہدف کی پیش رفت")+'" max="100" value="0"></progress></div>'+
+    '<div class="reader-progress">'+
+    '<div class="reader-goal-percent"><strong id="read-goal-percent" dir="ltr">0%</strong></div>'+
+    '<progress id="read-progress" dir="ltr" aria-label="'+tr("Today and previous due progress","آج اور پچھلے بقایا ہدف کی پیش رفت")+'" max="100" value="0"></progress>'+
+    '<div class="reader-goal-note"><span id="read-goal-note" dir="ltr"></span></div></div>'+
     '<div class="pace-grid">'+
     '<div class="reader-metric"><small>'+tr("Sec / Durood","سیکنڈ فی درود")+'</small><strong id="pace-sec">—</strong></div>'+
     '<div class="reader-metric"><small>'+tr("Durood / min","درود فی منٹ")+'</small><strong id="pace-minute">—</strong></div>'+
@@ -4478,10 +4531,11 @@ function updateReader() {
   const safeRemaining=Number.isSafeInteger(remaining)&&remaining>=0?remaining:null;
   const safeGoal=Number.isSafeInteger(summary.combinedGoal)&&summary.combinedGoal>=0?summary.combinedGoal:null;
   const safeToday=Number.isSafeInteger(summary.today)&&summary.today>=0?summary.today:null;
+  set('read-goal-percent',Number.isFinite(percent)?safePercent.toFixed(1)+'%':'—');
   set('read-goal-note', !hasMemberDailyGoal()?tr("Set your daily goal","اپنا روزانہ ہدف مقرر کریں"):
      safeRemaining===null||safeGoal===null||safeToday===null?tr("Loading combined target…","کل ہدف لوڈ ہو رہا ہے…"):
-     safeRemaining>0?formatNumber(safeGoal)+" − "+formatNumber(safeToday)+" = "+formatNumber(safeRemaining)+" · "+safePercent+"%":
-     tr("Today and previous due complete · ","آج اور پچھلا بقایا مکمل · ")+safePercent+"%");
+     safeRemaining>0?formatNumber(safeGoal)+" − "+formatNumber(safeToday)+" = "+formatNumber(safeRemaining):
+     tr("Today and previous due complete","آج اور پچھلا بقایا مکمل"));
   const progress = document.getElementById('read-progress');
   progress.max = 100;
   progress.value = safePercent;
