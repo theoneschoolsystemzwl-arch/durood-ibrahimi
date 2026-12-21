@@ -27,19 +27,21 @@ async function allocateSerial(uid,writeItem){
   const counter=seqRef(uid);
   const before=await getDocFromServer(counter);
   let legacyMax=0;
+  const used=new Set();
   if(!before.exists()){
     const items=await getDocsFromServer(query(personalCollection(uid),limit(100)));
     if(items.size>=100)throw Error("وظائف کی حد پوری ہوگئی؛ نمبر محفوظ نہیں ہو سکا۔");
     items.forEach(item=>{
       const n=item.data().wNumber;
-      if(Number.isSafeInteger(n)&&n>legacyMax)legacyMax=n;
+      if(Number.isSafeInteger(n)&&n>0){used.add(n);if(n>legacyMax)legacyMax=n;}
     });
   }
   return runTransaction(db,async tx=>{
     const current=await tx.get(counter);
     sameUid(uid);
     const latest=current.exists()?current.data():null;
-    const serial=Number(latest?.lastNumber||legacyMax||0)+1;
+    let serial=Number(latest?.lastNumber||legacyMax||0)+1;
+    while(used.has(serial))serial++;
     const eventNumber=Number(latest?.next||0)+1;
     if(!Number.isSafeInteger(serial)||serial<1||serial>MAX_SERIAL||
        !Number.isSafeInteger(eventNumber)||eventNumber<1||eventNumber>MAX_SERIAL)
