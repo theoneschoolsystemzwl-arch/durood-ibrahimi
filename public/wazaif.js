@@ -1517,18 +1517,19 @@ function readerMarkup(group){
  const s=heroReadingState(group,w,record);
  const visible=!group?visibleWazifaPeriod(w):null;
  const days=visible?.days||0,elapsed=visible?.elapsed||0,remaining=visible?.remaining||0;
- const showDates=!!s.plan && /(?:آیت|آیۃ)\s*الکرسی|ayat.?ul.?kursi/i.test(w.title||"");
+ const showDates=!!s.plan;
+ const showAyatDates=showDates && /(?:آیت|آیۃ)\s*الکرسی|ayat.?ul.?kursi/i.test(w.title||"");
  const today=group?groupReadingDay():readingDay();
  const history=group?groupHistoryMarkup(w):wazifaHistoryMarkup(record);
  const saveControl='<button type="button" class="wz-button wz-primary wz-reader-save" data-wazifa-action="save-taps" '+(state.tapQueue?'':'disabled')+'>'+
  'محفوظ کریں <b id="wz-unsaved">'+fmt(state.tapQueue)+'</b></button>';
  const progress=s.percent;
  const catchup=group?null:redistributedDailyTarget(w,record,today);
- const estimatedDays=showDates&&s.left>0&&s.dailyGoal>0?Math.ceil(s.left/s.dailyGoal):0;
+ const estimatedDays=showAyatDates&&s.left>0&&s.dailyGoal>0?Math.ceil(s.left/s.dailyGoal):0;
  const estimatedParts=today.split("-").map(Number);
  const estimatedDate=new Date(estimatedParts[0],estimatedParts[1]-1,estimatedParts[2]);
  if(estimatedDays)estimatedDate.setDate(estimatedDate.getDate()+estimatedDays-1);
- const estimatedFinish=showDates?(s.left===0?today:estimatedDays?[estimatedDate.getFullYear(),String(estimatedDate.getMonth()+1).padStart(2,"0"),String(estimatedDate.getDate()).padStart(2,"0")].join("-"):"—"):"";
+ const estimatedFinish=showAyatDates?(s.left===0?today:estimatedDays?[estimatedDate.getFullYear(),String(estimatedDate.getMonth()+1).padStart(2,"0"),String(estimatedDate.getDate()).padStart(2,"0")].join("-"):"—"):"";
  return '<div class="wz-hero-reader" dir="rtl">'+
  '<div class="wz-hero-ornament" aria-hidden="true"></div>'+
  '<div class="wz-hero-content">'+
@@ -1539,7 +1540,7 @@ function readerMarkup(group){
  '<p class="wz-reading-instruction"><b>پڑھنے کا طریقہ:</b> '+esc(localizeBuiltin(w.instructions||"ہر مرتبہ مکمل وظیفہ پڑھ کر تسبیح کو ایک بار دبائیں۔"))+'</p>'+
  '<p class="wz-reading-purpose"><b>وظیفے کا مقصد:</b> '+esc(localizeBuiltin(w.purpose||"مقصد درج نہیں کیا گیا۔"))+'</p></section>'+
  '<section class="wz-session-card" aria-label="تسبیح کاؤنٹر اور روزانہ کا حساب">'+
- (group?'<div class="wz-group-counter-grid" id="wz-group-counter-summary">'+groupCounterSummaryMarkup()+'</div>':showDates?
+ (group?'<div class="wz-group-counter-grid" id="wz-group-counter-summary">'+groupCounterSummaryMarkup()+'</div>':showAyatDates?
  '<div class="wz-reader-summary-row wz-reader-days">'+
  heroTile("کل دن",visible.mode==="daily"?"روزانہ":fmt(days),"date")+
  heroTile("مکمل دن",fmt(s.continuing?s.plan.currentDay:elapsed),"check")+
@@ -1548,6 +1549,13 @@ function readerMarkup(group){
  heroTile("آغاز تاریخ",w.startDate||"—","date")+
  heroTile("اختتامی تاریخ",visible.endDate||"جاری","date")+
  heroTile("متوقع اختتامی تاریخ",estimatedFinish||"—","date")+
+ '</div>':showDates?'<div class="wz-hero-six">'+
+ heroTile("روزانہ ہدف",fmtSigned(s.dailyGoal),"target","wz-mini-goal")+
+ heroTile("کل دن",visible.mode==="daily"?"روزانہ":fmt(days),"date")+
+ heroTile("مکمل دن",fmt(s.continuing?s.plan.currentDay:elapsed),"check")+
+ heroTile(s.continuing?"اضافی دن":"باقی دن",s.continuing:"+"+fmt(s.plan.extraDays):fmt(remaining),"date")+
+ heroTile("آغاز تاریخ",w.startDate,"date")+
+ heroTile("اختتامی تاریخ",visible.endDate||"جاری","date")+
  '</div>':'<div class="wz-hero-six wz-hero-six-basic'+(s.daily?' wz-hero-six-daily':'')+'">'+
  heroTile(group?"میرا روزانہ ہدف":"روزانہ ہدف",fmtSigned(s.dailyGoal),"target","wz-mini-goal")+
  (s.daily?heroTile("پچھلا بقایا",fmt(s.previous),"hourglass","wz-mini-previous"):"")+
