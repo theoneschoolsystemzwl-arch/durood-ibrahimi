@@ -768,18 +768,18 @@ function groupCard(){
  const all=asDurood?(figures?.total??null):(state.groupMember===null?null:Number(stats.total||0));
  const goal=window.duroodMemberGroupTargets?.(today)?.dailyGoal;
  const remaining=enabled&&ready&&goal>0&&todayCount!==null?Math.max(0,goal-todayCount-wzSync.pending("_group_",today)):null;
- return '<article class="wz-card wz-group '+(enabled?'is-live':'is-off')+'">'+
+ return '<article class="wz-card wz-group '+(enabled?'is-live':'is-off')+'"><details class="wz-accordion">'+
+ '<summary class="wz-accordion-heading"><span class="wz-accordion-name"><small>گروپ وظیفہ</small><strong>'+esc(g.title)+'</strong></span>'+
+ '<span class="wz-accordion-meta"><span class="wz-state '+(enabled?'on':'')+'"><i class="wz-led"></i>'+(enabled?'جاری ہے':'بند ہے')+'</span><span class="wz-accordion-chevron" aria-hidden="true">⌄</span></span></summary>'+
+ '<div class="wz-accordion-body">'+
  '<div class="wz-tasbih-top"><button type="button" class="wz-button wz-primary wz-tasbih-cta" data-wazifa-action="read-group" '+(!enabled||!ready?'disabled':'')+' aria-label="'+esc(tasbihTabLabel(g.title))+' کھولیں">'+wazifaLaunchTitle(g.title,"G1",remaining)+'</button></div>'+
- '<header class="wz-card-head"><div><span class="wz-caption">گروپ وظیفہ</span><h2>'+esc(g.title)+'</h2></div>'+
- '<span class="wz-state '+(enabled?'on':'')+'"><i class="wz-led"></i>'+(enabled?'جاری ہے':'بند ہے')+'</span></header>'+
  arabicOrPdf(g.arabic,"group")+
  groupCardPlan(g,today,todayCount,all,remaining)+
  (asDurood&&state.groupMember!==null?'<p class="wz-help">صرف گروپ وظیفے میں درج شمار: '+fmt(Number(stats.total||0))+'</p>':"")+groupSessionInfo(g)+
  '<p class="wz-help" data-no-translate>'+esc(localizeBuiltin(g.instructions))+'</p>'+
- '<div class="wz-actions">'+
- (owner()?'<button type="button" class="wz-button" data-wazifa-action="edit-group">مالک کی گروپ سیٹنگ</button>':'')+'</div>'+
+ '<div class="wz-actions">'+(owner()?'<button type="button" class="wz-button" data-wazifa-action="edit-group">مالک کی گروپ سیٹنگ</button>':'')+'</div>'+
  (!ready?'<p class="wz-help">گروپ کی سیٹنگ Firebase میں محفوظ ہونے کے بعد مشترکہ تسبیح شروع ہوگی۔</p>':'')+
- '</article>';
+ '</div></details></article>';
 }
 function taskStatus(task){
  const now=readingDay();
@@ -848,21 +848,20 @@ function personalCardArabic(task){
 }
 function personalCard(task){
  const stateText=taskStatus(task);
- return '<article class="wz-card wz-personal">'+
+ return '<article class="wz-card wz-personal"><details class="wz-accordion">'+
+ '<summary class="wz-accordion-heading"><span class="wz-accordion-name"><small><bdi dir="ltr" class="wz-serial">'+esc(wazifaSerial(task))+'</bdi> · ذاتی وظیفہ · '+esc((periodOnDay(task)?.mode==="daily"||legacyContinuation(task))?"ڈیلی":({daily:"ڈیلی",fixed:"فکس",open:"اوپن"}[task.kind]||""))+'</small><strong>'+esc(task.title)+'</strong></span>'+
+ '<span class="wz-accordion-meta"><span class="wz-state">'+stateText+'</span><span class="wz-accordion-chevron" aria-hidden="true">⌄</span></span></summary>'+
+ '<div class="wz-accordion-body">'+
  '<div class="wz-tasbih-top"><button type="button" class="wz-button wz-primary wz-tasbih-cta" data-wazifa-action="read-personal" data-wazifa-id="'+esc(task.id)+'" '+(stateText==="شروع نہیں ہوا"?'disabled':'')+' aria-label="'+esc(tasbihTabLabel(task.title))+' کھولیں">'+wazifaLaunchTitle(task.title,wazifaSerial(task),personalTodayLeft(task))+'</button></div>'+
- '<header class="wz-card-head"><div><span class="wz-caption">ذاتی وظیفہ · '+esc((periodOnDay(task)?.mode==="daily"||legacyContinuation(task))?"ڈیلی":({daily:"ڈیلی",fixed:"فکس",open:"اوپن"}[task.kind]||""))+'</span><h3><bdi dir="ltr" class="wz-serial">'+esc(wazifaSerial(task))+'</bdi> · '+esc(task.title)+'</h3></div><span class="wz-state">'+stateText+'</span></header>'+
- personalCardArabic(task)+
- personalCardSummary(task)+
+ personalCardArabic(task)+personalCardSummary(task)+
  '<p class="wz-help" data-no-translate>'+esc(localizeBuiltin(task.instructions))+'</p>'+
-
  '<div class="wz-actions"><button type="button" class="wz-button" data-wazifa-action="edit-personal" data-wazifa-id="'+esc(task.id)+'">سیٹنگ</button>'+
- '<button type="button" class="wz-button" data-wazifa-action="share-personal" data-wazifa-id="'+esc(task.id)+'" '+(!Number.isSafeInteger(task.wNumber)?'disabled':'')+'>دوسرے یوزر کو شیئر کریں</button>'+
- '</div>'+
+ '<button type="button" class="wz-button" data-wazifa-action="share-personal" data-wazifa-id="'+esc(task.id)+'" '+(!Number.isSafeInteger(task.wNumber)?'disabled':'')+'>دوسرے یوزر کو شیئر کریں</button></div>'+
  (state.shareFor===task.id?'<div class="wz-share-form" role="group"><label for="wz-share-target">'+(owner()?'مرد یا خواتین کی ممبر آئی ڈی (مثلاً M-2 یا F-2)':'صرف اپنی سائیڈ کی ممبر آئی ڈی (مثلاً M-2 یا F-2)')+'</label>'+
  '<div class="wz-share-row"><input id="wz-share-target" placeholder="'+(owner()?"M-2 / F-2":state.profile?.gender==="female"?"F-2":"M-2")+'" dir="ltr" autocomplete="off" maxlength="16" aria-label="وصول کنندہ ممبر آئی ڈی">'+
  '<button type="button" class="wz-button wz-primary" data-wazifa-action="send-personal" data-wazifa-id="'+esc(task.id)+'">وظیفہ بھیجیں</button></div>'+
  '<p class="wz-help">مردوں کی شناخت M-1، M-2 اور خواتین کی F-1، F-2 ہے۔ '+(owner()?'مالک دونوں سائیڈز کو شیئر کر سکتا ہے۔':'شیئرنگ صرف اپنی سائیڈ میں ہوگی۔')+'</p></div>':'')+
- '</article>';
+ '</div></details></article>';
 }
 function sharedSetupMarkup(){
  const item=state.inbox.find(x=>x.id===state.sharedFor);
