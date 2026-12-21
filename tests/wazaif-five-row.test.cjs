@@ -2,12 +2,15 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs"),vm=require("node:vm");
 const src=fs.readFileSync("public/wazaif.js","utf8");
 const css=fs.readFileSync("public/wazaif-rollover.css","utf8");
+const layoutCss=fs.readFileSync("public/wazaif.css","utf8");
 const start=src.indexOf("function readingSources(entry"),end=src.indexOf("function displayRecordDate(key)");
 assert(start>0&&end>start,"pure counting and timing helpers must be present");
 const day="2026-11-23";
 const state={draftDay:day,tapQueue:0,clockIntervals:0,tapGapTotalMs:0};
 const sandbox={
  state,wzSync:{pending:()=>0},Number,Math,Object,esc:x=>String(x),
+ safeNumber:(v,fallback=0)=>Number.isFinite(Number(v))?Number(v):fallback,
+ safePercent:(v,d,zero=0)=>{const n=Number.isFinite(Number(v))?Number(v):0,den=Number.isFinite(Number(d))?Number(d):0;return den>0?Math.min(100,Math.max(0,n*100/den)):zero;},
  fmt:x=>Math.max(0,Number(x)||0).toLocaleString("en"),
  fmtSigned:x=>(Number(x)||0).toLocaleString("en"),
  readingDay:()=>day,datedProgress:()=>[],
@@ -48,6 +51,18 @@ const time=sandbox.readingTimes({dailyLedger:{[day]:{count:110,tasbihCount:10,du
 assert.equal(time.tasbih,100000);assert.equal(time.manual,1000000);
 assert.equal(time.total,1100000);assert.equal(sandbox.readingPace({dailyLedger:{[day]:{durationMs:100000,intervals:10}}}),10000);
 assert(css.includes("grid-template-columns:repeat(5,minmax(0,1fr))"));
+assert(src.includes("const safeNumber=")&&src.includes("const safePercent="),"dashboard calculations use finite-number and guarded-percent helpers");
+assert(src.includes("progress:safePercent(total,goal,0)"),"fixed plan percentage never divides by a zero or invalid goal");
+assert(src.includes("const percent=safePercent(progressRead,totalGoal,0)"),"reader total percentage is always finite");
+assert(src.includes("const dailyPercent=safePercent(dailyRead,dailyTarget"),"daily progress percentage is always finite");
+assert(layoutCss.includes("grid-template-columns:repeat(2,minmax(0,1fr))"),"mobile plan cards use two safe RTL columns");
+assert(layoutCss.includes("text-overflow:ellipsis")&&layoutCss.includes("font-variant-numeric:tabular-nums"),"dashboard stat labels and figures cannot overlap");
+assert(css.includes(".wz-personal-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))"),"reader controls use responsive grid tracks");
+assert(css.includes(".wz-progress-copy>*")&&css.includes(".wz-five-target-copy>*"),"progress formulas and percentages occupy separate safe rows");
+assert(css.includes("grid-template-columns:repeat(3,minmax(0,1fr))")&&css.includes(".wz-feedback-level"),"sound and vibration controls have responsive grid tracks");
+assert(hs.includes("grid-auto-columns: minmax(0,1fr)")&&hs.includes("grid-auto-flow: column"),"bottom navigation tabs are evenly distributed");
+assert(hs.includes("env(safe-area-inset-bottom)"),"bottom navigation respects device safe area");
+
 assert(src.includes("setWzText(clock,compactTasbihClock(value));"),"dial has no millisecond suffix or leading hours");
 assert(src.includes('minimumFractionDigits:1,maximumFractionDigits:1'),"Tasbih pace uses one decimal place");
 assert(src.includes("const perMinute=seconds>0?pace(60/seconds)"));
