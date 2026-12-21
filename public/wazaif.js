@@ -1097,8 +1097,8 @@ function heroIcon(name){
 function heroStat(label,value,icon,id,due){
  return '<div class="wz-hero-stat"'+(due?' data-wz-due="'+due+'"':'')+'>'+'<div class="wz-hero-stat-copy"><small>'+esc(label)+'</small><strong'+(id?' id="'+id+'"':'')+'>'+esc(value)+'</strong></div></div>';
 }
-function heroTile(label,value,icon,id){
- return '<div class="wz-hero-tile">'+'<small>'+esc(label)+'</small><strong'+(id?' id="'+id+'"':'')+'>'+esc(value)+'</strong></div>';
+function heroTile(label,value,icon,id,subLabel="",subValue=""){
+ return '<div class="wz-hero-tile">'+'<small>'+esc(label)+'</small><strong'+(id?' id="'+id+'"':'')+'>'+esc(value)+'</strong>'+(subValue?'<small class="wz-estimated-date-label">'+esc(subLabel)+'</small><strong class="wz-estimated-date" dir="ltr">'+esc(subValue)+'</strong>':"")+'</div>';
 }
 function durationText(ms){
  const whole=Math.max(0,Math.floor(Number(ms)||0)),seconds=Math.floor(whole/1000);
@@ -1565,6 +1565,8 @@ function readerMarkup(group){
  'محفوظ کریں <b id="wz-unsaved">'+fmt(state.tapQueue)+'</b></button>';
  const progress=s.percent;
  const catchup=group?null:redistributedDailyTarget(w,record,today);
+ const estimatedDays=!group&&showDates&&s.left>0&&s.dailyGoal>0?Math.ceil(s.left/s.dailyGoal):0;
+ const estimatedFinish=estimatedDays?addDays(today,estimatedDays-1):s.left===0?today:"";
  return '<div class="wz-hero-reader" dir="rtl">'+
  '<div class="wz-hero-ornament" aria-hidden="true"></div>'+
  '<div class="wz-hero-content">'+
@@ -1581,7 +1583,7 @@ function readerMarkup(group){
  heroTile("مکمل دن",fmt(s.continuing?s.plan.currentDay:elapsed),"check")+
  heroTile(s.continuing?"اضافی دن":"باقی دن",s.continuing?"+"+fmt(s.plan.extraDays):fmt(remaining),"date")+
  heroTile("آغاز تاریخ",w.startDate,"date")+
- heroTile("اختتامی تاریخ",visible.endDate||"جاری","date")+
+ heroTile("اختتامی تاریخ",visible.endDate||"جاری","date", "", "متوقع اختتامی تاریخ", estimatedFinish)
  '</div>':'<div class="wz-hero-six wz-hero-six-basic'+(s.daily?' wz-hero-six-daily':'')+'">'+
  heroTile(group?"میرا روزانہ ہدف":"روزانہ ہدف",fmtSigned(s.dailyGoal),"target","wz-mini-goal")+
  (s.daily?heroTile("پچھلا بقایا",fmt(s.previous),"hourglass","wz-mini-previous"):"")+
