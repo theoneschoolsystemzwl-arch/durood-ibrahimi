@@ -254,6 +254,37 @@ export async function readingsSpark(amount,day=null,tasbih=false,groupWazifa=fal
   });
   return result??{recorded:amount};
 }
+
+export async function queueDuroodPendingSpark(op){
+  const uid=requireUser();
+  if(!op||op.taskId!=="_durood_"||! /^[a-f0-9]{32}$/.test(op.id||"")||
+    !/^\d{4}-\d{2}-\d{2}$/.test(op.day||"")||
+    !["tasbih","manual"].includes(op.source)||
+    !Number.isSafeInteger(op.count)||op.count<1||op.count>1000||
+    !Number.isSafeInteger(op.createdAt)||op.createdAt<1)
+    throw Error("درود کی عارضی رسید درست نہیں۔");
+  const payload={uid,day:op.day,amount:op.count,source:op.source,createdAtMs:op.createdAt};
+  await setDoc(doc(db,"duroodPending",uid,"items",op.id),payload);
+  return {queued:true,id:op.id};
+}
+export async function replayDuroodPendingSpark(){
+  const uid=requireUser();
+  const rows=await getDocs(query(collection(db,"duroodPending",uid,"items"),limit(100)));
+  let synced=0;
+  for(const row of rows.docs){
+    if(auth.currentUser?.uid!==uid)break;
+    const d=row.data();
+    if(d.uid!==uid||!/^\d{4}-\d{2}-\d{2}$/.test(d.day||"")||
+      !Number.isSafeInteger(d.amount)||d.amount<1||d.amount>1000||
+      !["tasbih","manual"].includes(d.source))continue;
+    await readingsSpark(d.amount,d.day,d.source==="tasbih",true,row.id);
+    if(auth.currentUser?.uid!==uid)break;
+    await deleteDoc(row.ref);
+    synced++;
+  }
+  return {synced,checked:rows.size};
+}
+
 export async function prayerSaveSpark(date,statuses){
   const uid=requireUser();
   if(typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date)||typeof statuses!=="object"||!statuses){

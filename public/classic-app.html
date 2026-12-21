@@ -7048,7 +7048,7 @@ import {auth,db} from "./firebase-client.js";
 import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=manual-save-durable-20261222-v90";
 import {loadMemberProfile,claimDeviceSession,watchDeviceSession,signOut,onAuthStateChanged,sessionId} from "./member-auth.js?release=auto-prayer-widget-20261207-v51";
 import {globalDay,globalNow,globalDayEnd,globalWeekStart,syncGlobalClock} from "./global-clock.js";
-import {localReadingDate,readingsSpark,invitationSpark,memberActiveSpark,memberDeleteSpark,classifyLegacyMemberSpark,profileNameSpark,prayerSaveSpark,prayerMonthSpark,prayerHistorySpark,groupMessagesSpark,sendGroupMessageSpark,resetMemberSessionSpark} from "./spark-data.js?release=group-live-backlog-20261214-v75";
+import {localReadingDate,readingsSpark,queueDuroodPendingSpark,replayDuroodPendingSpark,invitationSpark,memberActiveSpark,memberDeleteSpark,classifyLegacyMemberSpark,profileNameSpark,prayerSaveSpark,prayerMonthSpark,prayerHistorySpark,groupMessagesSpark,sendGroupMessageSpark,resetMemberSessionSpark} from "./spark-data.js?release=durood-pending-queue-v1";
 import {reauthenticateWithCredential,EmailAuthProvider,updatePassword,updateCurrentUser,signOut as firebaseSignOut} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {rollupSideGroup} from "./group-side-rollup.js";
 import {updateDoc,setDoc,deleteDoc,onSnapshot,writeBatch,serverTimestamp,collection,doc,getDoc,getDocs,getDocFromServer,getDocsFromServer,runTransaction,query,where,limit,orderBy,startAfter} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
@@ -7298,9 +7298,18 @@ const tasbihSync=createDurableTasbihSync({
  getUid:()=>auth.currentUser?.uid,
  send:async op=>{
    const uid=auth.currentUser?.uid;
-   const result=await readingsSpark(op.count,op.day,op.source!=="manual",true,op.id);
-   if(uid&&auth.currentUser?.uid===uid)bridge.readerAck(uid,result?.confirmed);
-   return result;
+   try{
+     const result=await readingsSpark(op.count,op.day,op.source!=="manual",true,op.id);
+     if(uid&&auth.currentUser?.uid===uid)bridge.readerAck(uid,result?.confirmed);
+     return result;
+   }catch(error){
+     const code=String(error?.code||"");
+     if(!/resource-exhausted|quota/i.test(code+" "+String(error?.message||"")))throw error;
+     await queueDuroodPendingSpark(op);
+     if(uid&&auth.currentUser?.uid===uid)
+       bridge.notice("Firebase کی حد عارضی طور پر پوری ہے؛ درود کی گنتی عارضی رسید میں محفوظ ہے۔ اصل مجموعے بحال ہونے پر Sync ہوگی۔");
+     return {queued:true};
+   }
  },
  onChange:status=>{
    const uid=auth.currentUser?.uid;
@@ -8078,6 +8087,10 @@ async function hydrate(){
     window.duroodChatRows=[];
     currentProfile=profile;
     tasbihSync.start(profile.uid);
+    void replayDuroodPendingSpark().then(result=>{
+      if(result?.synced>0&&auth.currentUser?.uid===profile.uid)
+        bridge.notice("عارضی درود رسیدیں اصل مجموعے میں شامل ہوگئیں: "+result.synced);
+    }).catch(error=>console.warn("Pending Durood replay deferred",error?.code||error));
     bridge.enter(profile,[profile],{});
     bridge.recoverPending(tasbihSync.byDay("_durood_"),tasbihSync.status());
     tasbihSync.schedule(0);
@@ -8204,6 +8217,20 @@ async function copyVerifiedParentUser(){
 window.addEventListener("message",event=>{
   if(window.parent===window||event.origin!==location.origin||event.source!==window.parent||event.data?.type!=="durood-parent-auth-ready")return;
   if(window.parent.duroodParentAuthUser?.()?.uid===event.data.uid)void copyVerifiedParentUser();
+});
+window.addEventListener("online",()=>{
+  const uid=auth.currentUser?.uid;
+  if(uid&&currentProfile?.uid===uid)void replayDuroodPendingSpark().then(result=>{
+    if(result?.synced>0&&auth.currentUser?.uid===uid)
+      bridge.notice("عارضی درود رسیدیں اصل مجموعے میں شامل ہوگئیں: "+result.synced);
+  }).catch(error=>console.warn("Pending Durood replay deferred",error?.code||error));
+});
+document.addEventListener("visibilitychange",()=>{
+  const uid=auth.currentUser?.uid;
+  if(!document.hidden&&uid&&currentProfile?.uid===uid)void replayDuroodPendingSpark().then(result=>{
+    if(result?.synced>0&&auth.currentUser?.uid===uid)
+      bridge.notice("عارضی درود رسیدیں اصل مجموعے میں شامل ہوگئیں: "+result.synced);
+  }).catch(error=>console.warn("Pending Durood replay deferred",error?.code||error));
 });
 onAuthStateChanged(auth,async user=>{
   if(classicLogoutBlocked()){
