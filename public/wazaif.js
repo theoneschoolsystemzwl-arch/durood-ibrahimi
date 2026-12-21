@@ -814,11 +814,26 @@ function longPlanMarkup(task){
  const days=left===0?0:average>0?Math.ceil(left/average):null;
  const finish=days===null?"رفتار بننے پر":days===0?"مکمل":addDays(today,days);
  const tile=(label,value)=>'<div class="wz-stat"><small>'+label+'</small><strong>'+value+'</strong></div>';
- return '<section class="wz-fixed-plan wz-long-plan" aria-label="لمبے وظیفے کی پیش رفت"><div class="wz-plan-tiles">'+
+ let datePlan="";
+ const targetDate=dayOk(task.targetDate)&&task.targetDate>=task.startDate?task.targetDate:"";
+ if(targetDate){
+  const totalDays=spanDays(task.startDate,targetDate),passed=Math.max(0,Math.min(totalDays,dayDistance(task.startDate,today)+1));
+  const remainingDays=today<=targetDate?spanDays(today,targetDate):0;
+  const expected=totalDays?goal*passed/totalDays:goal;
+  const balance=total-expected,required=left===0?0:remainingDays?Math.ceil(left/remainingDays):null;
+  const status=balance>=0?"شیڈول سے آگے":"شیڈول سے پیچھے";
+  datePlan='<h4 class="wz-plan-subhead">مقررہ تاریخ کے مطابق منصوبہ</h4><div class="wz-plan-tiles">'+
+   tile("مقررہ تکمیل",targetDate)+tile("کل مدت",fmt(totalDays)+" دن")+
+   tile("باقی دن",fmt(remainingDays))+tile("آج تک متوقع پڑھائی",fmt(Math.ceil(expected)))+
+   tile("شیڈول سے فرق",(balance>=0?"+":"−")+fmt(Math.abs(Math.round(balance)))+" — "+status)+
+   tile("آج سے روزانہ مطلوب",required===null?"تاریخ گزر گئی":fmt(required))+
+   '</div><p class="wz-plan-foot">'+(today>targetDate?"مقررہ تاریخ گزر چکی ہے؛ نئی تاریخ منتخب کریں۔":left===0?"مجموعی ہدف مکمل ہو چکا ہے۔":"آج سے باقی دنوں میں باقی تعداد پوری کرنے کے لیے روزانہ مطلوبہ اوسط۔")+'</p>';
+ }
+ return '<section class="wz-fixed-plan wz-long-plan" aria-label="لمبے وظیفے کی پیش رفت"><h4 class="wz-plan-subhead">موجودہ رفتار کے مطابق خودکار اندازہ</h4><div class="wz-plan-tiles">'+
  tile("کل ہدف",fmt(goal))+tile("اب تک مجموعی پڑھا",fmt(total))+tile("باقی تعداد",fmt(left))+
  tile("گزرے ہوئے دن",fmt(elapsed))+tile("اب تک روزانہ اوسط",fmt(Math.floor(average)))+
  tile("اندازاً باقی دن",days===null?"رفتار بننے پر":fmt(days))+
- tile("متوقع تکمیل",finish)+'</div><p class="wz-plan-foot">حساب آغاز سے گزرے تمام دنوں اور مجموعی محفوظ شدہ گنتی کی اوسط پر ہے؛ رفتار بدلنے پر تاریخ خود بدل جائے گی۔</p></section>';
+ tile("متوقع تکمیل",finish)+'</div>'+datePlan+'<p class="wz-plan-foot">حساب آغاز سے گزرے دنوں اور مجموعی محفوظ شدہ گنتی کی اوسط پر ہے؛ محفوظ گنتی بدلنے سے دونوں اندازے خود اپ ڈیٹ ہوں گے۔</p></section>';
 }
 function personalCardSummary(task){
  if(task.kind==="fixed")return fixedPlanMarkup(task);
@@ -1045,7 +1060,8 @@ function formMarkup(){
  '<div class="wz-dates" data-wz-annual-dates hidden><label>موجودہ اسلامی سال کا آغاز<input name="annualStartDate" type="date" readonly value="'+esc(annual?.start||groupReadingDay())+'"></label>'+
  '<label>12 ربیع الاول — پاکستانی عیسوی تاریخ مقرر کریں<input name="annualEndDate" type="date" value="'+esc(annual?.end||"")+'"></label><p class="wz-help" id="wz-hijri-preview"></p><p class="wz-help">پاکستان میں رویتِ ہلال کے مطابق 12 ربیع الاول کی اصل تاریخ مالک خود محفوظ کرے۔ اسی دن کے اختتام پر سال مکمل، اگلے دن 13 ربیع الاول سے نیا سال شروع ہوگا۔ آئندہ سال کی خودکار تاریخ تخمینی ہے، اسے بھی درست کر سکتے ہیں۔ پرانی گنتی نہیں مٹے گی۔</p></div>'+
  '<div class="wz-dates"><label>آغاز کی تاریخ<input name="startDate" type="date" required '+(continued?'readonly ':'')+'value="'+esc(original.startDate||(g?groupReadingDay():readingDay()))+'"></label>'+
- '<label data-wz-end>اختتامی تاریخ (خودکار)<input name="endDate" type="date" readonly value="'+esc(original.endDate||'')+'"></label></div>'+
+ '<label data-wz-end>اختتامی تاریخ (خودکار)<input name="endDate" type="date" readonly value="'+esc(original.endDate||'')+'"></label>'+
+ '<label data-wz-long-date hidden>اپنی مقررہ تکمیل کی تاریخ (اختیاری)<input name="targetDate" type="date" min="'+esc(original.startDate||readingDay())+'" value="'+esc(original.targetDate||'')+'"><small>خالی چھوڑیں تو موجودہ رفتار کے مطابق تکمیل کی تاریخ دکھائی جائے گی۔</small></label></div>'+
  '<label class="wz-fixed-days" data-wz-days>کتنے دن کا وظیفہ؟<input name="durationDays" type="number" min="1" max="3650" '+(continued?'readonly ':'')+'value="'+esc(original.kind==="fixed"&&spanDays(original.startDate,original.endDate)||41)+'"></label>'+
   dailyConversionHint(original)+
  (state.editId&&!g&&expired?'<div class="wz-continue-prompt"><p>مقررہ مدت مکمل ہوگئی۔ کیا آپ اس وظیفے کو اگلے دن سے جاری رکھنا چاہتے ہیں؟ سابقہ ہدف اور ریکارڈ محفوظ رہیں گے۔</p><button type="button" class="wz-button wz-primary" data-wazifa-action="continue-personal" data-wazifa-id="'+esc(original.id)+'">اگلا ہدف مقرر کریں</button></div>':'')+
@@ -2160,6 +2176,8 @@ function syncForm(){
   const note=form.querySelector("#wz-hijri-preview");
   if(note)note.textContent=valid?"12 ربیع الاول: "+end.value+" • 13 ربیع الاول (نیا سال): "+window.duroodHijri.nextDay(end.value):"12 ربیع الاول کی تخمینی تاریخ کے قریب درست دن منتخب کریں۔";
  }else form.elements.annualEndDate.setCustomValidity("");
+ const longDate=form.querySelector("[data-wz-long-date]");
+ if(longDate){longDate.hidden=kind!=="long";longDate.querySelector("input").disabled=kind!=="long";longDate.querySelector("input").min=form.elements.startDate.value||readingDay();}
  const end=form.querySelector("[data-wz-end]");
  const daysField=form.querySelector("[data-wz-days]");
  const showFixedDates=kind==="fixed";
@@ -2266,8 +2284,10 @@ async function saveForm(form){
  if(phrases.length&&pdfMark(arabic)){setError("متعدد عبارتوں کے لیے پہلی عبارت بھی متن کی صورت میں لکھیں۔");return;}
  const extraGoal=phrases.reduce((n,p)=>n+p.goal,0);
  const goal=Number(data.get("goal"))+extraGoal,dailyGoal=Number(data.get("dailyGoal"))+extraGoal,yearlyGoal=Number(data.get("yearlyGoal")),weeklyGoal=Number(data.get("weeklyGoal")),monthlyGoal=Number(data.get("monthlyGoal"));
- if(!title||!arabic||!dayOk(startDate)||(kind==="fixed"&&(!dayOk(endDate)||endDate<startDate))){
-   setError("عنوان، عبارت اور تاریخ درست درج کریں۔");return;
+ const targetDate=String(data.get("targetDate")||"");
+ if(!title||!arabic||!dayOk(startDate)||(kind==="fixed"&&(!dayOk(endDate)||endDate<startDate))||
+   (kind==="long"&&targetDate&&(!dayOk(targetDate)||targetDate<startDate))){
+   setError("عنوان، عبارت اور تاریخ درست درج کریں؛ مقررہ تکمیل کی تاریخ آغاز کے بعد ہونی چاہیے۔");return;
  }
  const valid=n=>Number.isSafeInteger(n)&&n>=1&&n<=1000000000;
  if((kind==="daily"&&!valid(dailyGoal))||(kind==="fixed"||kind==="open"||kind==="long")&&!valid(goal)){
@@ -2306,6 +2326,7 @@ async function saveForm(form){
    }else{
      const config={...common,kind,goal:kind==="daily"?dailyGoal:goal,
        endDate,durationDays:kind==="fixed"?durationDays:0,
+       ...(kind==="long"?{targetDate:targetDate||""}:{}),
        updatedAt:serverTimestamp()};
      const uid=auth.currentUser.uid;
      const existing=state.editId?state.personal.find(item=>item.id===state.editId):null;
