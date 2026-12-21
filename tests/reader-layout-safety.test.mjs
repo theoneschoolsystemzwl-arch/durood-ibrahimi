@@ -1,0 +1,46 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+
+const html=fs.readFileSync(new URL("../public/classic-app.html",import.meta.url),"utf8");
+const match=html.match(/function groupReaderLiveFigures\([\s\S]*?\n\}/);
+assert.ok(match,"groupReaderLiveFigures must remain present in the reader");
+
+const calculate=vm.runInNewContext("("+match[0]+")");
+
+test("reader calculations preserve exact daily and previous-target arithmetic",()=>{
+  const x=calculate(100,50,25,25,0,0);
+  assert.equal(x.combinedGoal,150);
+  assert.equal(x.remaining,125);
+  assert.equal(x.dailyRemaining,75);
+  assert.equal(x.previousOutstanding,50);
+  assert.equal(x.percent,16.7);
+});
+
+test("zero target and zero reading never produce NaN or Infinity",()=>{
+  const x=calculate(0,0,0,0,0,0);
+  assert.equal(x.remaining,0);
+  assert.equal(x.percent,100);
+  for(const value of Object.values(x))if(typeof value==="number")assert.ok(Number.isFinite(value));
+});
+
+test("missing and unsafe values stay unavailable instead of leaking NaN",()=>{
+  const missing=calculate(100,null,null,null,0,0);
+  assert.equal(missing.combinedGoal,null);
+  assert.equal(missing.remaining,null);
+  assert.equal(missing.percent,null);
+  const overflow=calculate(Number.MAX_SAFE_INTEGER,1,1,1,0,0);
+  assert.equal(overflow.combinedGoal,null);
+  assert.equal(overflow.percent,null);
+  const pendingOverflow=calculate(10,0,10,10,1,Number.MAX_SAFE_INTEGER);
+  assert.equal(pendingOverflow.total,null);
+});
+
+test("RTL mobile layout has independent formula/progress rows and safe navigation tracks",()=>{
+  assert.match(html,/id="rtl-tasbeeh-dashboard-safety"/);
+  assert.match(html,/\.reader \.reader-goal-note\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(html,/\.reader \.reader-progress progress\{display:block;width:100%/);
+  assert.match(html,/\.bottom-nav \.nav-inner\{display:grid;grid-auto-flow:column;grid-auto-columns:minmax\(0,1fr\)/);
+  assert.match(html,/@media\(max-width:360px\)/);
+});
