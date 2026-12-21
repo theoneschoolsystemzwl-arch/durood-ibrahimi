@@ -173,7 +173,9 @@ function visibleWazifaPeriod(task,today=readingDay()){
  return {startDate:start,endDate:end,mode,days,elapsed,remaining:mode==="fixed"?Math.max(0,days-elapsed):0};
 }
 function fixedPlan(task){
- if(task?.kind!=="fixed")return null;
+ // W2 is the legacy Ayat-ul-Kursi fixed plan; render it by permanent serial too,
+ // even if an older record has a legacy kind value.
+ if(task?.kind!=="fixed"&&task?.wNumber!==2&&task?.fixedLayoutVersion!==2)return null;
  const days=spanDays(task.startDate,task.endDate);
  if(!days)return null;
  const today=readingDay();
@@ -835,7 +837,8 @@ function cardPlanBoard({tiles,progress,progressLabel="تعداد کی پیش ر�
 function boardCount(n){return n===null||n===undefined?"—":fmtSigned(n);}
 function boardPercent(read,goal){return read===null||goal===null||!(goal>0)?null:Math.min(100,Math.max(0,Math.floor(read*100/goal)));}
 function personalCardSummary(task){
- if(task.kind==="fixed")return fixedPlanMarkup(task);
+ // Route W2 by its permanent serial before the generic daily/open summaries.
+ if(task.kind==="fixed"||task.wNumber===2||task.fixedLayoutVersion===2)return fixedPlanMarkup(task);
  const today=readingDay(),days=spanDays(task.startDate,today),daily=task.kind==="daily";
  const read=Math.max(0,Number(task.dailyLedger?.[today]?.count??(task.day===today?task.today:0))||0);
  const total=Math.max(0,Number(task.total)||0);
