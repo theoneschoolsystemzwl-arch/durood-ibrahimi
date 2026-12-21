@@ -1,4 +1,5 @@
 name: Firebase Spark rules deployment (no Blaze)
+# Re-trigger Hosting deployment after member-presence heartbeat update.
 on:
   workflow_dispatch:
   push:
