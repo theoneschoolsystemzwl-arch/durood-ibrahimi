@@ -1313,3 +1313,18 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 #wazaif-root .wz-hero-reader .wz-expected-early{background:linear-gradient(135deg,#9a7410,#59420a)!important;border:1px solid #f5d45c!important;color:#fff!important}
 #wazaif-root .wz-hero-reader .wz-expected-early small,
 #wazaif-root .wz-hero-reader .wz-expected-early strong{color:#fff!important}
+
+/* 22 Dec 2026: use the Ayat W2 four-box typography across every fixed Wazifa reader.
+   The four-column row remains fixed on narrow phones; only text and box height grow. */
+#wazaif-root .wz-hero-reader .wz-hero-topstats{
+ grid-template-columns:repeat(4,minmax(0,1fr))!important;
+}
+#wazaif-root .wz-hero-reader .wz-hero-topstats>.wz-hero-stat{
+ height:48px!important;min-height:48px!important;max-height:48px!important;
+}
+#wazaif-root .wz-hero-reader .wz-hero-topstats .wz-hero-stat small{
+ font-size:clamp(.9659rem,4.0404vw,1.573rem)!important;
+}
+#wazaif-root .wz-hero-reader .wz-hero-topstats .wz-hero-stat strong{
+ font-size:clamp(1.3936rem,5.7252vw,2.1346rem)!important;
+}
