@@ -202,6 +202,29 @@ function fixedPlanMarkup(task,reader=false){
  const visible=visibleWazifaPeriod(task);
  const dateTile=(label,date)=>'<div class="wz-stat"><small>'+label+'</small><strong dir="ltr">'+esc(date)+'</strong></div>';
  const statTile=(label,value,id="",due)=>'<div class="wz-stat"'+(due?' data-wz-due="'+due+'"':"")+'><small>'+label+'</small><strong'+(id?' id="'+id+'"':'')+'>'+fmtSigned(value)+'</strong></div>';
+ if(task.wNumber===2||task.fixedLayoutVersion===2){
+  const dailyTarget=p.days>0?Math.ceil(p.goal/p.days):0;
+  const extraDays=p.remainingCount<=0?0:(dailyTarget>0?Math.ceil(p.remainingCount/dailyTarget):0);
+  const estimated=p.remainingCount<=0?readingDay():(visible.endDate&&extraDays?addDays(visible.endDate,extraDays):"");
+  const dateBox=(label,date)=>'<div class="wz-stat"><small>'+label+'</small><strong dir="ltr">'+esc(date||"—")+'</strong></div>';
+  const rows='<div class="wz-plan-row wz-plan-row-three">'+
+   statTile("کل دن",p.days)+statTile("مکمل دن",p.elapsed)+statTile("باقی دن",p.remaining)+
+   '</div><div class="wz-plan-row wz-plan-row-three">'+
+   dateBox("آغاز تاریخ",visible.startDate)+dateBox("اختتام تاریخ",visible.endDate||"جاری")+dateBox("Estimated تاریخ",estimated)+
+   '</div><div class="wz-plan-row wz-plan-row-four">'+
+   statTile("روزانہ ہدف",dailyTarget)+statTile("مجموعی ہدف",p.goal)+
+   statTile("باقی ہدف",p.remainingCount,reader?"wz-fixed-left":"",overallDue(p.remainingCount))+
+   statTile("کل پڑھی گئی",p.total,reader?"wz-fixed-total":"")+
+   '</div>';
+  return '<section class="wz-fixed-plan wz-fixed-v2" aria-label="فکس وظیفے کی پیش رفت">'+rows+
+   '<div class="wz-plan-bar-label"><span>تعداد کی پیش رفت</span><strong id="'+(reader?'wz-fixed-percent':'wz-fixed-card-percent')+'">'+p.progress+'%</strong></div>'+
+   '<progress class="wz-plan-progress" max="100" value="'+p.progress+'" aria-label="وظیفے کی تعداد کی پیش رفت"></progress>'+
+   '<div class="wz-plan-bar-label"><span>دنوں کی پیش رفت</span><strong>'+p.elapsed+' / '+p.days+'</strong></div>'+
+   '<progress class="wz-plan-progress wz-days-progress" max="'+p.days+'" value="'+p.elapsed+'" aria-label="مکمل شدہ دن"></progress>'+
+   '<p class="wz-plan-foot">باقی '+p.remaining+' دن · باقی تعداد '+fmt(p.remainingCount)+'</p></section>';
+ }
+ const dateTile=(label,date)=>'<div class="wz-stat"><small>'+label+'</small><strong dir="ltr">'+esc(date)+'</strong></div>';
+ const statTile=(label,value,id="",due)=>'<div class="wz-stat"'+(due?' data-wz-due="'+due+'"':"")+'><small>'+label+'</small><strong'+(id?' id="'+id+'"':'')+'>'+fmtSigned(value)+'</strong></div>';
  const dailyTile=statTile(p.continuing?"ڈیلی ہدف":"روزانہ مطلوبہ تعداد",p.daily);
  return '<section class="wz-fixed-plan" aria-label="فکس وظیفے کی پیش رفت">'+
  '<div class="wz-plan-tiles">'+
@@ -2291,6 +2314,7 @@ async function saveForm(form){
        endDate,durationDays:kind==="fixed"?durationDays:0,updatedAt:serverTimestamp()};
      const uid=auth.currentUser.uid;
      const existing=state.editId?state.personal.find(item=>item.id===state.editId):null;
+     if(kind==="fixed"&&(!existing||existing.wNumber===2||existing.fixedLayoutVersion===2))config.fixedLayoutVersion=2;
       if(existing&&!hasContinuation(existing)&&kind===existing.kind){
        const parts=[Number(kind==="daily"?data.get("dailyGoal"):data.get("goal")),...phrases.map(p=>p.goal)];
        const oldParts=[firstPhraseGoal(existing),...extraPhrases(existing).map(p=>p.goal)];
