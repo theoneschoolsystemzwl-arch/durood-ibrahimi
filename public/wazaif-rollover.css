@@ -1328,3 +1328,13 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 #wazaif-root .wz-hero-reader .wz-hero-topstats .wz-hero-stat strong{
  font-size:clamp(1.3936rem,5.7252vw,2.1346rem)!important;
 }
+
+
+/* 22 Dec 2026: reduce text in the four daily/total/remaining/read summary boxes by 30%.
+   Keep the four-column layout and box dimensions unchanged. */
+#wazaif-root .wz-hero-reader .wz-hero-topstats .wz-hero-stat small{
+ font-size:clamp(.67613rem,2.82828vw,1.1011rem)!important;
+}
+#wazaif-root .wz-hero-reader .wz-hero-topstats .wz-hero-stat strong{
+ font-size:clamp(.97552rem,4.00764vw,1.49422rem)!important;
+}
