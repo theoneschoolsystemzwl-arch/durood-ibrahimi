@@ -206,14 +206,14 @@ function fixedPlanMarkup(task,reader=false){
  const estimate=p.remainingCount===0?0:oneDayTarget>0?Math.ceil(p.remainingCount/oneDayTarget):null;
  // Keep the original end date unchanged; add the remaining whole days to it.
  const estimatedDate=estimate===0?today:estimate===null?"":addDays(visible.endDate||task.endDate,estimate);
- const dateTile=(label,date)=>'<div class="wz-stat"><small>'+label+'</small><strong dir="ltr">'+esc(date)+'</strong></div>';
+ const dateTile=(label,date,subLabel="",subDate="")=>'<div class="wz-stat"><small>'+label+'</small><strong dir="ltr">'+esc(date)+'</strong>'+(subDate?'<small class="wz-estimated-date-label">'+subLabel+'</small><strong class="wz-estimated-date" dir="ltr">'+esc(subDate)+'</strong>':"")+'</div>';
  const statTile=(label,value,id="",due)=>'<div class="wz-stat"'+(due?' data-wz-due="'+due+'"':"")+'><small>'+label+'</small><strong'+(id?' id="'+id+'"':'')+'>'+fmtSigned(value)+'</strong></div>';
  const dailyTile=statTile(p.continuing?"ڈیلی ہدف":"روزانہ مطلوبہ تعداد",p.continuing?p.daily:oneDayTarget);
  return '<section class="wz-fixed-plan" aria-label="فکس وظیفے کی پیش رفت">'+
  '<div class="wz-plan-tiles">'+
  (dateEnabled?statTile("اصل دن",p.days)+statTile(p.continuing?"موجودہ دن":"مکمل دن",p.continuing?p.currentDay:p.elapsed)+
  (p.continuing?'<div class="wz-stat wz-stat-extra"><small>اضافی دن</small><strong>+'+fmt(p.extraDays)+'</strong></div>':statTile("باقی دن",p.remaining))+
- dateTile("آغاز کی تاریخ",visible.startDate)+(visible.startDate!==task.startDate?dateTile("اصل آغاز کی تاریخ",task.startDate):"")+dateTile("اختتامی تاریخ",visible.endDate||"جاری")+dateTile("متوقع اختتامی تاریخ",estimatedDate||"رفتار بننے پر"):"")+
+ dateTile("آغاز کی تاریخ",visible.startDate)+(visible.startDate!==task.startDate?dateTile("اصل آغاز کی تاریخ",task.startDate):"")+dateTile("اختتامی تاریخ",visible.endDate||"جاری","متوقع اختتامی تاریخ",estimatedDate||"رفتار بننے پر"):"")+
  (fixedCountComplete(task)?'<div class="wz-stat" data-wz-due="done"><small>حالت</small><strong>مکمل</strong></div>':"")+
  statTile("کل پڑھے گئے",p.total,reader?"wz-fixed-total":"")+
  dailyTile+statTile("کل ہدف",p.goal)+
