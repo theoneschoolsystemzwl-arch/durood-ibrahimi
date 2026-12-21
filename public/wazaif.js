@@ -810,37 +810,8 @@ function cardPlanBoard({tiles,progress,progressLabel="تعداد کی پیش ر�
 }
 function boardCount(n){return n===null||n===undefined?"—":fmtSigned(n);}
 function boardPercent(read,goal){return read===null||goal===null||!(goal>0)?null:Math.min(100,Math.max(0,Math.floor(read*100/goal)));}
-function longPlanMarkup(task){
- const today=readingDay(),elapsed=Math.max(1,dayDistance(task.startDate,today)+1);
- const total=Math.max(0,Number(task.total)||0),goal=Math.max(0,Number(task.goal)||0);
- const left=Math.max(0,goal-total),average=total/elapsed;
- const days=left===0?0:average>0?Math.ceil(left/average):null;
- const finish=days===null?"رفتار بننے پر":days===0?"مکمل":addDays(today,days);
- const tile=(label,value)=>'<div class="wz-stat"><small>'+label+'</small><strong>'+value+'</strong></div>';
- let datePlan="";
- const targetDate=dayOk(task.targetDate)&&task.targetDate>=task.startDate?task.targetDate:"";
- if(targetDate){
-  const totalDays=spanDays(task.startDate,targetDate),passed=Math.max(0,Math.min(totalDays,dayDistance(task.startDate,today)+1));
-  const remainingDays=today<=targetDate?spanDays(today,targetDate):0;
-  const expected=totalDays?goal*passed/totalDays:goal;
-  const balance=total-expected,required=left===0?0:remainingDays?Math.ceil(left/remainingDays):null;
-  const status=balance>=0?"شیڈول سے آگے":"شیڈول سے پیچھے";
-  datePlan='<h4 class="wz-plan-subhead">مقررہ تاریخ کے مطابق منصوبہ</h4><div class="wz-plan-tiles">'+
-   tile("مقررہ تکمیل",targetDate)+tile("کل مدت",fmt(totalDays)+" دن")+
-   tile("باقی دن",fmt(remainingDays))+tile("آج تک متوقع پڑھائی",fmt(Math.ceil(expected)))+
-   tile("شیڈول سے فرق",(balance>=0?"+":"−")+fmt(Math.abs(Math.round(balance)))+" — "+status)+
-   tile("آج سے روزانہ مطلوب",required===null?"تاریخ گزر گئی":fmt(required))+
-   '</div><p class="wz-plan-foot">'+(today>targetDate?"مقررہ تاریخ گزر چکی ہے؛ نئی تاریخ منتخب کریں۔":left===0?"مجموعی ہدف مکمل ہو چکا ہے۔":"آج سے باقی دنوں میں باقی تعداد پوری کرنے کے لیے روزانہ مطلوبہ اوسط۔")+'</p>';
- }
- return '<section class="wz-fixed-plan wz-long-plan" aria-label="لمبے وظیفے کی پیش رفت"><h4 class="wz-plan-subhead">موجودہ رفتار کے مطابق خودکار اندازہ</h4><div class="wz-plan-tiles">'+
- tile("کل ہدف",fmt(goal))+tile("اب تک مجموعی پڑھا",fmt(total))+tile("باقی تعداد",fmt(left))+
- tile("گزرے ہوئے دن",fmt(elapsed))+tile("اب تک روزانہ اوسط",fmt(Math.floor(average)))+
- tile("اندازاً باقی دن",days===null?"رفتار بننے پر":fmt(days))+
- tile("متوقع تکمیل",finish)+'</div>'+datePlan+'<p class="wz-plan-foot">حساب آغاز سے گزرے دنوں اور مجموعی محفوظ شدہ گنتی کی اوسط پر ہے؛ محفوظ گنتی بدلنے سے دونوں اندازے خود اپ ڈیٹ ہوں گے۔</p></section>';
-}
 function personalCardSummary(task){
  if(task.kind==="fixed")return fixedPlanMarkup(task);
- if(task.kind==="long")return longPlanMarkup(task);
  const today=readingDay(),days=spanDays(task.startDate,today),daily=task.kind==="daily";
  const read=Math.max(0,Number(task.dailyLedger?.[today]?.count??(task.day===today?task.today:0))||0);
  const total=Math.max(0,Number(task.total)||0);
@@ -1038,7 +1009,8 @@ function formMarkup(){
  const original=g?currentGroup():state.personal.find(w=>w.id===state.editId)||{};
  const continued=hasContinuation(original),legacy=legacyContinuation(original),expired=original.kind==="fixed"&&fixedExpired(original);
  const kind=g?"group":legacy?"daily":original.kind||"daily";
- const kinds=[["daily","ڈیلی وظیفہ","ہر روز پڑھنا ہے"],["fixed","فکس وظیفہ","مقررہ تاریخ تک"],["open","اوپن وظیفہ","اپنی مرضی سے"],["long","لمبا وظیفہ","بڑا مجموعی ہدف؛ مدت خودکار"]];
+ const kinds=[["daily","ڈیلی وظیفہ","ہر روز پڑھنا ہے"],["fixed","فکس وظیفہ","مقررہ تاریخ تک"],["open","اوپن وظیفہ","اپنی مرضی سے"]];
+ if(state.editId&&original.kind==="long")kinds.push(["long","پرانا لمبا وظیفہ","صرف موجودہ ریکارڈ میں ترمیم"]);
  if(owner())kinds.push(["group","گروپ وظیفہ","تمام ممبرز کے لیے"]);
  const title=g?"گروپ وظیفے کی سیٹنگ":state.editId?"ذاتی وظیفے میں ترمیم":"نیا وظیفہ";
  const annual=window.duroodAnnualTargetPeriod?.(original);
@@ -1455,7 +1427,7 @@ function heroReadingState(group,w,record){
   ?Math.ceil(Math.max(0,Number(w.goal)||0)/Math.max(1,spanDays(w.startDate,w.endDate))):null;
  const dailyGoal=group?memberGroupDailyGoal(w,today):daily?targetForDay(w,today):
   fixedBaseDaily!==null?fixedBaseDaily:
-  (w.kind==="open"||w.kind==="long")?activeDailyGoal(w,today):personalEffectiveTarget(w,today)-(dailyFiguresNow.priorQueued||0);
+  w.kind==="open"?activeDailyGoal(w,today):personalEffectiveTarget(w,today)-(dailyFiguresNow.priorQueued||0);
  const totalGoal=continuing?plan.goal:
   group?Number(window.duroodAggregateGroupTargets?.()?.yearlyGoal||0):
   daily?Math.max(0,Number(accrued?.cumulativeGoal||0)):Number(w.goal||0);
@@ -1598,7 +1570,7 @@ function readerMarkup(group){
  heroStat("ٹوٹل باقی",fmt(s.left),"hourglass","wz-hero-left",overallDue(s.left))+
  heroStat("ٹوٹل پڑھا گیا",fmt(s.total),"book","wz-hero-total"))+
  '</div>')+
- (group?"":(w.kind==="long"?longPlanMarkup(w):""))+
+
  '<div class="wz-progress-trio'+(group?'':' wz-personal-progress')+'" role="group" aria-label="مجموعی اور روزانہ ہدف">'+
  (group?"":'<div class="wz-hero-progress wz-progress-line">'+
  '<span class="wz-progress-copy"><small>مجموعی ہدف</small><strong id="wz-overall-detail" dir="ltr">'+overallProgressDetail(s.totalGoal,s.progressRead??s.total)+'</strong><b id="wz-hero-progress-label" dir="ltr">'+progress.toFixed(2)+'%</b></span>'+
