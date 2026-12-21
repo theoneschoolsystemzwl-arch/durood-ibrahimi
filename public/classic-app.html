@@ -2514,7 +2514,7 @@ function refreshOnlineBadge(){
  if(ready){
   const now=window.duroodGlobalClock?.now()??Date.now();
   for(const [uid,seen] of state.presence){
-   if(seen<=0||now-seen>=180000)continue;
+   if(seen<=0||now-seen>=PRESENCE_ONLINE_MS)continue;
    if(state.ownerView&&state.leasesReady&&!state.leases.has(uid)&&uid!==viewer.uid)continue;
    count++;
   }
@@ -2605,7 +2605,7 @@ function directoryWazifa(uid,end){
 function presenceOnline(uid,now=Date.now()){
  const data=window.duroodMemberLoginStatus;
  const seen=Number(data?.presence?.get(uid)||0);
- return seen>0&&now-seen<180000;
+ return seen>0&&now-seen<PRESENCE_ONLINE_MS;
 }
 function memberLoginMarkup(uid,disabled=false) {
   if(!currentUser()?.isOwner)return "";
@@ -3488,7 +3488,7 @@ function readerList(){
    const shared=row.family===true;
    const ownerPresence=currentUser()?.isOwner===true;
    const familySeen=familyPresence.get(row.uid);
-   const online=shared&&!ownerPresence?Number(familySeen)>0&&now-Number(familySeen)<180000:presenceOnline(row.uid,now);
+   const online=shared&&!ownerPresence?Number(familySeen)>0&&now-Number(familySeen)<PRESENCE_ONLINE_MS:presenceOnline(row.uid,now);
    const active=online && row.lastTap>0 && now-row.lastTap<60000;
    const lastReading=Math.max(row.lastTap||0,row.lastManual||0);
    const seconds=Math.max(0,Math.floor((now-lastReading)/1000));
@@ -7917,6 +7917,9 @@ function observeCounters(side){
   watchDays();
   stopCounters=()=>{stopFamilyFlags();clearFamilyReaders();clearFamilyInfo();familyFlags=null;familyReaderRows=[];delete window.duroodSyncFamilyReaders;delete window.duroodSaveFamilyFlag;refreshFamilyRecord();window.removeEventListener("focus",retryPhotos);for(const stop of photoStops.values())stop();photoStops.clear();stopGoalDirectory();stopInviteDirectory();stopProgressOpposite();clearTimeout(groupRefreshTimer);for(const r of goalMembers.values())r.stops.forEach(stop=>stop());goalMembers.clear();stopGroupTitle();stopWelcome();stopCombinedTargets();window.removeEventListener("focus",retryCombinedOnFocus);window.removeEventListener("online",retryCombinedOnFocus);clearTimeout(publishTimer);stopOppositeDays();stopMemberTargets();stopMemberGroup();stopMemberDays();stopGroupStats();stopGroupYear();stopWirdTotals();stopOppositeAuditWirds();targetAuditOppositeWirds=null;for(const stop of ownWirdStops.values())stop();ownWirdStops.clear();delete window.duroodWatchOwnGroupWirds;stopTotal();stopDays();stopRows();stopHistory();historyGeneration++;if(window.duroodWatchReaderDate===watchReaderDate)delete window.duroodWatchReaderDate;stopSharedDays();clearInterval(pulse);clearTimeout(timer);};
 }
+const PRESENCE_ONLINE_MS=20*60*1000;
+const PRESENCE_HEARTBEAT_MS=15*60*1000;
+const PRESENCE_FOCUS_MIN_MS=5*60*1000;
 let presenceUid="",presenceTimer=null,presenceLast=0,presenceBusy=false,presenceGeneration=0;
 function startPresence(profile){
  if(presenceUid===profile.uid)return;
@@ -7933,7 +7936,7 @@ function startPresence(profile){
    if(changed&&!document.hidden)void updateFamilyPresence();
  },()=>{sharesFamily=false;});
  const pulse=async(force=false)=>{
-  if(generation!==presenceGeneration||auth.currentUser?.uid!==uid||classicLogoutBlocked()||document.hidden||navigator.onLine===false||presenceBusy||(Date.now()-presenceLast<(force?15000:110000)))return;
+  if(generation!==presenceGeneration||auth.currentUser?.uid!==uid||classicLogoutBlocked()||document.hidden||navigator.onLine===false||presenceBusy||(Date.now()-presenceLast<(force?PRESENCE_FOCUS_MIN_MS:PRESENCE_HEARTBEAT_MS-60000)))return;
   presenceBusy=true;presenceLast=Date.now();
   try{
    const payload={uid,device:sessionId(),gender:profile.gender==="female"?"female":"male",seen:serverTimestamp()};
@@ -7950,7 +7953,7 @@ function startPresence(profile){
  const wake=event=>{if(!document.hidden)void pulse(event.type!=="focus");};
  document.addEventListener("visibilitychange",wake);
  window.addEventListener("focus",wake);window.addEventListener("pageshow",wake);window.addEventListener("online",wake);
- presenceTimer=setInterval(()=>void pulse(),120000);
+ presenceTimer=setInterval(()=>void pulse(),PRESENCE_HEARTBEAT_MS);
  presenceCleanup=()=>{stopOwnFamily();document.removeEventListener("visibilitychange",wake);window.removeEventListener("focus",wake);window.removeEventListener("pageshow",wake);window.removeEventListener("online",wake);};
  void pulse(true);
 }
@@ -7983,7 +7986,7 @@ function watchMemberLogins(uid,isOwner,side){
     if(loginWatchUid!==key||auth.currentUser?.uid!==uid)return;
     if(presenceStarted){
       for(const [member,last] of state.presence){
-        if(globalNow()-last<180000&&(!map.has(member)||globalNow()-map.get(member)>=180000)){
+        if(globalNow()-last<PRESENCE_ONLINE_MS&&(!map.has(member)||globalNow()-map.get(member)>=PRESENCE_ONLINE_MS)){
           announceActivity(member,activityPeople.get(member)?.side,"logout");
         }
       }
@@ -7991,13 +7994,13 @@ function watchMemberLogins(uid,isOwner,side){
         if(change.type==="removed"||change.doc.metadata.hasPendingWrites)continue;
         const row=change.doc.data(),seen=row.seen?.toMillis?.()||0;
         const previous=state.presence.get(row.uid)||0;
-        if(seen>previous&&Math.abs(globalNow()-seen)<30000&&(row.opened===true||seen-previous>=180000))
+        if(seen>previous&&Math.abs(globalNow()-seen)<30000&&(row.opened===true||seen-previous>=PRESENCE_ONLINE_MS))
           announceActivity(row.uid,row.gender,"online");
       }
     }
     presenceStarted=true;
     state.presence=map;state.presenceReady=true;
-    const nextOnline=new Set([...map].filter(([,seen])=>globalNow()-seen<180000).map(([id])=>id));
+    const nextOnline=new Set([...map].filter(([,seen])=>globalNow()-seen<PRESENCE_ONLINE_MS).map(([id])=>id));
     for(const member of state.onlineNow||[])if(!nextOnline.has(member)&&map.has(member))
       announceActivity(member,activityPeople.get(member)?.side,"offline");
     state.onlineNow=nextOnline;
@@ -8006,7 +8009,7 @@ function watchMemberLogins(uid,isOwner,side){
   const expiry=setInterval(()=>{
     if(document.hidden||loginWatchUid!==key||auth.currentUser?.uid!==uid)return;
     if(state.presenceReady&&navigator.onLine!==false)for(const member of state.onlineNow||[]){
-      if(globalNow()-(state.presence.get(member)||0)>=180000){
+      if(globalNow()-(state.presence.get(member)||0)>=PRESENCE_ONLINE_MS){
         state.onlineNow.delete(member);
         announceActivity(member,activityPeople.get(member)?.side,"offline");
       }
