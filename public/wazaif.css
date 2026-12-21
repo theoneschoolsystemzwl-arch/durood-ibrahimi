@@ -480,3 +480,21 @@
 .wz-accordion-heading:active{filter:brightness(1.12)}
 .wz-accordion[open] > .wz-accordion-heading{filter:brightness(1.08)}
 @media(prefers-reduced-motion:reduce){.wz-accordion-heading{transition:none}}
+
+
+/* Personal Wazifa status lights: finished plan=red, open-ended=yellow, today's goal met=green. */
+.wz-card.wz-personal .wz-target-light{
+ display:block;flex:0 0 12px;width:12px;height:12px;min-width:12px;
+ border-radius:50%;border:1px solid rgba(255,255,255,.72);
+ background:#e85b62;box-shadow:0 0 0 3px rgba(232,91,98,.16),0 0 9px rgba(232,91,98,.42);
+}
+.wz-card.wz-personal .wz-target-light[data-wz-light="open"]{
+ background:#ffd34f;box-shadow:0 0 0 3px rgba(255,211,79,.17),0 0 9px rgba(255,211,79,.42);
+}
+.wz-card.wz-personal .wz-target-light[data-wz-light="today-done"]{
+ background:#42e58a;box-shadow:0 0 0 3px rgba(66,229,138,.18),0 0 10px rgba(66,229,138,.48);
+}
+.wz-card.wz-personal .wz-target-light[data-wz-light="pending"]{
+ background:#e85b62;box-shadow:0 0 0 3px rgba(232,91,98,.16),0 0 9px rgba(232,91,98,.42);
+}
+@media(prefers-reduced-motion:reduce){.wz-card.wz-personal .wz-target-light{transition:none}}
