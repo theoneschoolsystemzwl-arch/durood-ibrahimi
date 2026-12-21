@@ -1530,7 +1530,10 @@ function readerMarkup(group){
  'محفوظ کریں <b id="wz-unsaved">'+fmt(state.tapQueue)+'</b></button>';
  const progress=s.percent;
  const catchup=group?null:redistributedDailyTarget(w,record,today);
- const estimatedDays=showAyatDates&&s.left>0&&s.dailyGoal>0?Math.ceil(s.left/s.dailyGoal):0;
+ // Ayat al-Kursi daily target = fixed total target / planned total days.
+ const ayatDailyTarget=showAyatDates&&days>0?Math.ceil(s.totalGoal/days):s.dailyGoal;
+ // Estimated remaining days = remaining count / fixed daily target.
+ const estimatedDays=showAyatDates&&s.left>0&&ayatDailyTarget>0?Math.ceil(s.left/ayatDailyTarget):0;
  const estimatedParts=today.split("-").map(Number);
  const estimatedDate=new Date(estimatedParts[0],estimatedParts[1]-1,estimatedParts[2]);
  if(estimatedDays)estimatedDate.setDate(estimatedDate.getDate()+estimatedDays-1);
@@ -1567,7 +1570,7 @@ function readerMarkup(group){
  heroTile(group?"میرا آج پڑھا":"آج پڑھا",fmt(group?ownGroupDay(today):s.todayCount),"book","wz-mini-today")+
  heroTile("آج باقی",fmtSigned(group?Math.max(0,s.dailyGoal-ownGroupDay(today)):s.dayLeft),"hourglass","wz-mini-left")+'</div>')+
  (group?"":showAyatDates?'<div class="wz-hero-topstats">'+
- heroStat("آج کا ہدف",fmtSigned(s.dailyGoal),"target","wz-hero-daily-goal")+
+ heroStat("آج کا ہدف",fmtSigned(ayatDailyTarget),"target","wz-hero-daily-goal")+
  heroStat("ٹوٹل ہدف",fmt(s.totalGoal),"target","wz-hero-goal")+
  heroStat("بقایا",fmt(s.left),"hourglass","wz-hero-left",overallDue(s.left))+
  heroStat("ٹوٹل پڑھا گیا",fmt(s.total),"book","wz-hero-total")+
