@@ -1524,7 +1524,7 @@ function readerMarkup(group){
  const days=visible?.days||0,elapsed=visible?.elapsed||0,remaining=visible?.remaining||0;
  const showDates=!!s.plan;
  const showAyatDates=showDates && /(?:آیت|آیۃ|آية|آیة)\s*ال(?:کرسی|كرسي)|ayat.?ul.?kursi/i.test(w.title||"");
- const showAyatLayout=showDates;
+ const showAyatLayout=showAyatDates;
  const today=group?groupReadingDay():readingDay();
  const history=group?groupHistoryMarkup(w):wazifaHistoryMarkup(record);
  const saveControl='<button type="button" class="wz-button wz-primary wz-reader-save" data-wazifa-action="save-taps" '+(state.tapQueue?'':'disabled')+'>'+
