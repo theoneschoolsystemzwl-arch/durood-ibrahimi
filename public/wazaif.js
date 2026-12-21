@@ -51,8 +51,7 @@ function lastPlanEnd(task){
  return legacyContinuation(task)?"":task?.endDate||"";
 }
 function fixedExpired(task,today=readingDay()){
- const end=task?.kind==="fixed"?lastPlanEnd(task):"";
- return !!(end&&dayOk(end)&&today>end);
+ return fixedCountComplete(task,today);
 }
 function activeDailyGoal(task,today=readingDay()){
  if(task?.kind==="fixed"||task?.kind==="daily")return targetForDay(task,today);
@@ -147,10 +146,17 @@ function runningGoal(t,day){
 function fixedCountComplete(t,day=readingDay()){
  if(t?.kind!=="fixed"||day<t.startDate)return false;
  const latest=continuationPeriods(t).at(-1);
- if(legacyContinuation(t)||latest?.mode==="daily"||(latest&&day<latest.startDate))return false;
+ const dateEnabled=t.dateCompletionEnabled!==false;
+ const countEnabled=t.countCompletionEnabled!==false;
  const end=latest?.endDate||t.endDate;
- const goal=latest?runningGoal(t,end):Number(t.goal||0);
- return goal>0&&Number(t.total||0)>=goal;
+ const dateDone=dateEnabled&&dayOk(end)&&day>end;
+ let countDone=false;
+ if(countEnabled&&!legacyContinuation(t)&&latest?.mode!=="daily"&&
+    !(latest&&day<latest.startDate)){
+  const goal=latest?runningGoal(t,end):Number(t.goal||0);
+  countDone=goal>0&&Number(t.total||0)>=goal;
+ }
+ return dateDone||countDone;
 }
 function dailyConversionHint(t){
  if(t?.kind!=="fixed")return "";
@@ -1029,6 +1035,10 @@ function formMarkup(){
  '<div class="wz-dates"><label>آغاز کی تاریخ<input name="startDate" type="date" required '+(continued?'readonly ':'')+'value="'+esc(original.startDate||(g?groupReadingDay():readingDay()))+'"></label>'+
  '<label data-wz-end>اختتامی تاریخ (خودکار)<input name="endDate" type="date" readonly value="'+esc(original.endDate||'')+'"></label></div>'+
  '<label class="wz-fixed-days" data-wz-days>کتنے دن کا وظیفہ؟<input name="durationDays" type="number" min="1" max="3650" '+(continued?'readonly ':'')+'value="'+esc(original.kind==="fixed"&&spanDays(original.startDate,original.endDate)||41)+'"></label>'+
+ '<div class="wz-completion-options" data-wz-completion><p class="wz-label">فکس وظیفہ کب مکمل سمجھا جائے؟</p>'+
+ '<label class="wz-toggle"><input type="checkbox" name="dateCompletionEnabled" '+(original.dateCompletionEnabled!==false?'checked':'')+'> تاریخ پوری ہونے پر مکمل کریں</label>'+
+ '<label class="wz-toggle"><input type="checkbox" name="countCompletionEnabled" '+(original.countCompletionEnabled!==false?'checked':'')+'> مقررہ گنتی پوری ہونے پر مکمل کریں</label>'+
+ '<p class="wz-help">دونوں منتخب ہوں تو تاریخ یا گنتی، جو پہلے پوری ہو، وظیفہ مکمل ہوگا۔ کم از کم ایک منتخب رکھیں۔</p></div>'+
  dailyConversionHint(original)+
  (state.editId&&!g&&expired?'<div class="wz-continue-prompt"><p>مقررہ مدت مکمل ہوگئی۔ کیا آپ اس وظیفے کو اگلے دن سے جاری رکھنا چاہتے ہیں؟ سابقہ ہدف اور ریکارڈ محفوظ رہیں گے۔</p><button type="button" class="wz-button wz-primary" data-wazifa-action="continue-personal" data-wazifa-id="'+esc(original.id)+'">اگلا ہدف مقرر کریں</button></div>':'')+
  (state.editId&&!g&&continuationPeriods(original).length?'<div class="wz-continue-prompt"><p>موجودہ مرحلے کا ہدف، آغاز یا اختتامی تاریخ درست کر سکتے ہیں۔ پہلے کا ریکارڈ محفوظ رہے گا۔</p><button type="button" class="wz-button wz-primary" data-wazifa-action="edit-continuation" data-wazifa-id="'+esc(original.id)+'">موجودہ ہدف اور تاریخ تبدیل کریں</button></div>':'')+
@@ -2122,6 +2132,9 @@ function syncForm(){
  syncArabicCounter(form);
  form.elements.arabic.required=!pdfMark(form.elements.arabic.value);
  const kind=form.elements.kind.value;
+ const completion=form.querySelector("[data-wz-completion]");
+ completion.hidden=kind!=="fixed";
+ for(const input of completion.querySelectorAll("input"))input.disabled=kind!=="fixed";
  form.querySelectorAll('[data-wz-goal]').forEach(el=>{
    const type=el.dataset.wzGoal;
    el.hidden=kind==="group"||!(kind==="daily"?type==="daily":type==="total");
@@ -2231,6 +2244,9 @@ async function saveForm(form){
  if(kind==="group"&&!owner())return;
  const title=String(data.get("title")||"").trim(),arabic=String(data.get("arabic")||"").trim();
  const arabicError=arabicLengthError(arabic);
+ if(kind==="fixed"&&!data.has("dateCompletionEnabled")&&!data.has("countCompletionEnabled")){
+  setError("فکس وظیفے کے لیے تاریخ یا گنتی میں سے کم از کم ایک انتخاب کریں۔");return;
+ }
  if(arabicError){setError(arabicError);return;}
  const startDate=String(data.get("startDate")||"");
  const durationDays=Number(data.get("durationDays"));
@@ -2280,7 +2296,12 @@ async function saveForm(form){
      else await setDoc(ref,{...value,createdAt:serverTimestamp()});
    }else{
      const config={...common,kind,goal:kind==="daily"?dailyGoal:goal,
-       endDate,durationDays:kind==="fixed"?durationDays:0,updatedAt:serverTimestamp()};
+       endDate,durationDays:kind==="fixed"?durationDays:0,
+       ...(kind==="fixed"?{
+        dateCompletionEnabled:data.has("dateCompletionEnabled"),
+        countCompletionEnabled:data.has("countCompletionEnabled")
+       }:{}),
+       updatedAt:serverTimestamp()};
      const uid=auth.currentUser.uid;
      const existing=state.editId?state.personal.find(item=>item.id===state.editId):null;
       if(existing&&!hasContinuation(existing)&&kind===existing.kind){
