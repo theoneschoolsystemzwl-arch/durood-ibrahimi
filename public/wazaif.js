@@ -14,8 +14,10 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const builtinInstructionTexts=new Set(["ہر مرتبہ مکمل درودِ ابراہیمی پڑھنے کے بعد تسبیح کو ایک بار دبائیں۔","درودِ ابراہیمی کی مشترکہ روزانہ تلاوت","ہر مرتبہ مکمل وظیفہ پڑھ کر تسبیح کو ایک بار دبائیں۔","مقصد درج نہیں کیا گیا۔"]);
 function localizeBuiltin(value){return builtinInstructionTexts.has(value)?globalThis.duroodStaticLocale?.textFor(value)||value:value;}
 const wzNumberFormat=new Intl.NumberFormat("en");
-const fmt=n=>wzNumberFormat.format(Math.max(0,Number(n)||0));
-const fmtSigned=n=>wzNumberFormat.format(Number(n)||0);
+const safeNumber=(value,fallback=0)=>{const n=Number(value);return Number.isFinite(n)?n:fallback;};
+const safePercent=(value,total,zero=0)=>{const n=safeNumber(value),d=safeNumber(total);return d>0?Math.min(100,Math.max(0,n*100/d)):zero;};
+const fmt=n=>wzNumberFormat.format(Math.max(0,safeNumber(n)));
+const fmtSigned=n=>wzNumberFormat.format(safeNumber(n));
 const dayOk=s=>typeof s==="string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s+"T12:00:00Z")) && new Date(s+"T12:00:00Z").toISOString().slice(0,10)===s;
 const spanDays=(a,b)=>dayOk(a)&&dayOk(b)&&b>=a?Math.floor((Date.parse(b+"T12:00:00Z")-Date.parse(a+"T12:00:00Z"))/86400000)+1:0;
 const addDays=(start,offset)=>dayOk(start)&&Number.isSafeInteger(offset)?
@@ -175,35 +177,35 @@ function visibleWazifaPeriod(task,today=readingDay()){
 function fixedPlan(task){
  if(task?.kind!=="fixed")return null;
  const days=spanDays(task.startDate,task.endDate);
- if(!days)return null;
+ if(!Number.isSafeInteger(days)||days<=0)return null;
  const today=readingDay();
  const elapsed=Math.max(0,Math.min(days,dayDistance(task.startDate,today)+1));
  const remaining=fixedCountComplete(task,today)?0:days-elapsed;
  const continuing=continuationActive(task,today);
  // Extend the original goal by the current daily goal for each continued day.
  // Never reset or separate the lifetime reading total.
- const fixedGoal=Math.max(0,Number(task.goal)||0);
+ const fixedGoal=Math.max(0,safeNumber(task.goal));
  const firstContinuation=continuationPeriods(task)[0]?.startDate||
     (legacyContinuation(task)?task.continueStartDate:"");
  const continuationDays=firstContinuation&&today>=firstContinuation?spanDays(firstContinuation,today):0;
  const extraDays=continuationDays;
- const daily=personalEffectiveTarget(task,today);
- const goal=hasContinuation(task)?runningGoal(task,today):fixedGoal;
- const total=Math.max(0,Number(task.total)||0);
+ const daily=Math.max(0,safeNumber(personalEffectiveTarget(task,today)));
+ const goal=Math.max(0,safeNumber(hasContinuation(task)?runningGoal(task,today):fixedGoal));
+ const total=Math.max(0,safeNumber(task.total));
  const todayTotal=(continuing||today<=task.endDate)&&task.day===today?
-   Math.max(0,Number(task.today)||0):0;
+   Math.max(0,safeNumber(task.today)):0;
  return {days,elapsed,remaining,currentDay:Math.max(0,dayDistance(task.startDate,today)+1),
   continuing,extraDays,goal,total,todayTotal,daily,
-  remainingCount:Math.max(0,goal-total),todayLeft:daily-todayTotal,
-  progress:goal?Math.min(100,Math.floor(total*100/goal)):0};
+  remainingCount:Math.max(0,safeNumber(goal-total)),todayLeft:safeNumber(daily-todayTotal),
+  progress:safePercent(total,goal,0)};
 }
 function fixedPlanMarkup(task,reader=false){
  const p=fixedPlan(task);if(!p)return "";
  const visible=visibleWazifaPeriod(task);
  const today=readingDay();
  const elapsedForPace=dayOk(task.startDate)&&today>=task.startDate?Math.max(1,dayDistance(task.startDate,today)+1):0;
- const average=elapsedForPace?p.total/elapsedForPace:0;
- const estimate=p.remainingCount===0?0:average>0?Math.ceil(p.remainingCount/average):null;
+ const average=elapsedForPace>0?safeNumber(p.total/elapsedForPace):0;
+ const estimate=p.remainingCount===0?0:average>0&&Number.isFinite(average)?Math.ceil(p.remainingCount/average):null;
  const estimatedDate=estimate===0?today:estimate===null?"":addDays(today,estimate);
  const dateTile=(label,date)=>'<div class="wz-stat"><small>'+label+'</small><strong dir="ltr">'+esc(date)+'</strong></div>';
  const statTile=(label,value,id="",due)=>'<div class="wz-stat"'+(due?' data-wz-due="'+due+'"':"")+'><small>'+label+'</small><strong'+(id?' id="'+id+'"':'')+'>'+fmtSigned(value)+'</strong></div>';
@@ -807,7 +809,7 @@ function cardPlanBoard({tiles,progress,progressLabel="تعداد کی پیش ر�
  (foot?'<p class="wz-plan-foot">'+esc(foot)+'</p>':"")+'</section>';
 }
 function boardCount(n){return n===null||n===undefined?"—":fmtSigned(n);}
-function boardPercent(read,goal){return read===null||goal===null||!(goal>0)?null:Math.min(100,Math.max(0,Math.floor(read*100/goal)));}
+function boardPercent(read,goal){const n=Number(read),d=Number(goal);return read===null||goal===null||!Number.isFinite(n)||!Number.isFinite(d)||d<=0?null:Math.min(100,Math.max(0,Math.floor(n*100/d)));}
 function personalCardSummary(task){
  if(task.kind==="fixed")return fixedPlanMarkup(task);
  const today=readingDay(),days=spanDays(task.startDate,today),daily=task.kind==="daily";
@@ -1169,20 +1171,20 @@ function redistributedDailyTarget(w,record,today=readingDay()){
  const due=Math.max(0,d.pending);
  const extra=days?Math.ceil(due/days):Math.max(0,d.goal-base);
  const target=days?base+extra:Math.max(0,d.goal);
- const percent=target?Math.min(100,d.read*100/target):100;
- return {base,days,due,extra,target,read:d.read,remaining:Math.max(0,target-d.read),percent};
+ const percent=safePercent(d.read,target,100);
+ return {base:safeNumber(base),days:safeNumber(days),due:safeNumber(due),extra:safeNumber(extra),target:safeNumber(target),read:safeNumber(d.read),remaining:Math.max(0,safeNumber(target-d.read)),percent};
 }
 function catchupDetailText(catchup){
- const difference=catchup.target-catchup.read;
+ const difference=safeNumber(catchup?.target)-safeNumber(catchup?.read);
  return fmt(catchup.target)+" − "+fmt(catchup.read)+" = "+(difference<0?"−"+fmt(-difference):fmt(difference));
 }
 function overallProgressDetail(goal,total){
  return fmt(goal)+" − "+fmt(total)+" = "+fmtSigned(goal-total);
 }
 function fiveTargetProgress(d){
- const goal=Math.max(0,Number(d.goal)||0);
- const read=Math.max(0,Number(d.read)||0);
- return goal>0?Math.min(100,100*read/goal):100;
+ const goal=Math.max(0,safeNumber(d?.goal));
+ const read=Math.max(0,safeNumber(d?.read));
+ return safePercent(read,goal,100);
 }
 function fiveTargetDetail(d){
  return fmtSigned(d.goal)+" − "+fmt(d.read)+" = "+fmtSigned(d.goal-d.read);
@@ -1410,21 +1412,21 @@ function heroReadingState(group,w,record){
  const queued=group?0:wzSync.pending(w.id);
  // The personal reader displays confirmed counts plus locally durable taps.
  // Only the original journal is sent to Firebase; the projected total is never written.
- const total=Math.max(0,Number(record.total)||0)+queued;
+ const total=Math.max(0,safeNumber(record.total))+Math.max(0,safeNumber(queued));
  const plan=!group?fixedPlan(w):null;
  const continuing=!group&&continuationActive(w,today);
  const accrued=daily?datedProgress(record).at(-1):null;
  // A daily plan's configured goal is per day, not its lifetime obligation.
  // Use the same dated ledger as the list card; never count undated legacy totals
  // toward dated obligations. Queued readings update the display without resaving.
- const progressRead=daily?Math.max(0,Number(accrued?.cumulativeRead||0)+queued):total;
- const dailyGoal=group?memberGroupDailyGoal(w,today):daily?targetForDay(w,today):
-  w.kind==="open"?activeDailyGoal(w,today):personalEffectiveTarget(w,today)-(dailyFiguresNow.priorQueued||0);
- const totalGoal=continuing?plan.goal:
-  group?Number(window.duroodAggregateGroupTargets?.()?.yearlyGoal||0):
-  daily?Math.max(0,Number(accrued?.cumulativeGoal||0)):Number(w.goal||0);
- const left=Math.max(0,totalGoal-progressRead);
- const percent=totalGoal?Math.min(100,progressRead*100/totalGoal):0;
+ const progressRead=daily?Math.max(0,safeNumber(accrued?.cumulativeRead)+safeNumber(queued)):total;
+ const dailyGoal=safeNumber(group?memberGroupDailyGoal(w,today):daily?targetForDay(w,today):
+  w.kind==="open"?activeDailyGoal(w,today):personalEffectiveTarget(w,today)-safeNumber(dailyFiguresNow.priorQueued));
+ const totalGoal=Math.max(0,safeNumber(continuing?plan?.goal:
+  group?window.duroodAggregateGroupTargets?.()?.yearlyGoal:
+  daily?accrued?.cumulativeGoal:w.goal));
+ const left=Math.max(0,safeNumber(totalGoal-progressRead));
+ const percent=safePercent(progressRead,totalGoal,0);
  const dayLeft=group?Math.max(0,dailyGoal-todayCount):daily?Math.max(0,dailyFiguresNow.pending):
   (personalTodayLeft(w)??Math.max(0,dailyGoal-todayCount));
  return {todayCount,total,progressRead,plan,dailyGoal,totalGoal,left,percent,dayLeft,continuing,daily,
@@ -1668,8 +1670,8 @@ function refreshHeroReader(){
  state.tapQueue=wzSync.pending(taskId);
  const todayCount=s.todayCount,total=s.total,progressRead=s.progressRead??total;
  const dayLeft=s.dayLeft;
-  const left=Math.max(0,s.totalGoal-progressRead);
-  const percent=s.totalGoal?Math.min(100,progressRead*100/s.totalGoal):0;
+  const left=Math.max(0,safeNumber(s.totalGoal-progressRead));
+  const percent=safePercent(progressRead,s.totalGoal,0);
  const set=(id,value)=>setWzText(root.querySelector("#"+id),value);
  const sequence=!group&&extraPhrases(w).length?sequenceState(w):null;
   if(sequence){
@@ -1729,7 +1731,7 @@ function refreshHeroReader(){
  // Carry-over debt/credit remains unchanged in the existing balance calculations.
  const dailyTarget=group?d.goal:targetForDay(w,readingDay());
  const dailyRead=group?d.read:(state.draftDay===readingDay()?d.read:selectedDayFigures(false,w,record,readingDay()).read);
- const dailyPercent=dailyTarget>0?Math.min(100,dailyRead*100/dailyTarget):(!group&&w.kind!=="open"?100:0);
+ const dailyPercent=safePercent(dailyRead,dailyTarget,!group&&w.kind!=="open"?100:0);
  set("wz-daily-progress-label",dailyPercent.toFixed(2)+"%");
  set("wz-daily-progress-detail",fmt(dailyRead)+" / "+fmtSigned(dailyTarget));
  const dayBar=root.querySelector("#wz-daily-progress-bar");if(dayBar&&dayBar.value!==dailyPercent)dayBar.value=dailyPercent;
