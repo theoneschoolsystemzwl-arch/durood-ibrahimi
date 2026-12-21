@@ -148,8 +148,8 @@ function fixedCountComplete(t,day=readingDay()){
  const latest=continuationPeriods(t).at(-1);
  const dateEnabled=t.dateCompletionEnabled!==false;
  const countEnabled=t.countCompletionEnabled!==false;
- const end=latest?.endDate||t.endDate;
- const dateDone=dateEnabled&&dayOk(end)&&day>end;
+ const end=latest?(latest.mode==="fixed"?latest.endDate:""):t.endDate;
+ const dateDone=dateEnabled&&!legacyContinuation(t)&&latest?.mode!=="daily"&&dayOk(end)&&day>end;
  let countDone=false;
  if(countEnabled&&!legacyContinuation(t)&&latest?.mode!=="daily"&&
     !(latest&&day<latest.startDate)){
