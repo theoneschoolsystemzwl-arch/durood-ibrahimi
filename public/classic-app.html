@@ -7574,13 +7574,19 @@ function observeCounters(side){
   async function loadDailyProgressHistory(){
     if(progressLoading||!stillCurrent())return;
     const today=globalDay(),tasks=[];
+    // Quota guard: the dashboard only preloads the most recent 30 days of
+    // reader-level history. Older Firestore records remain untouched and can
+    // still be accessed from date-specific history views; do not fan out a
+    // full member-by-member history scan on every dashboard login.
+    const recentFloor=targetAddDays(today,-30);
     for(const gender of (currentProfile?.role==="owner"?["male","female"]:[side])){
       const earliest=[...dailyProgressDirectory.values()].filter(r=>r.meta.gender===gender&&targetDateValid(r.meta.joined)&&Array.isArray(r.daily)).map(r=>{
         const first=r.daily.filter(g=>targetDateValid(g.date)&&Number.isSafeInteger(g.goal)&&g.goal>0).sort((a,b)=>a.date.localeCompare(b.date))[0];
         return first?(r.meta.joined>first.date?r.meta.joined:first.date):null;
       }).filter(Boolean).sort()[0];
       if(!earliest)continue;
-      for(let day=earliest;day<today;day=targetAddDays(day,1)){
+      const from=earliest>recentFloor?earliest:recentFloor;
+      for(let day=from;day<today;day=targetAddDays(day,1)){
         const key=gender+"|"+day;
         if(!progressFetched[gender].has(day)&&(progressRetry.get(key)||0)<=Date.now())tasks.push({gender,day,key});
       }
