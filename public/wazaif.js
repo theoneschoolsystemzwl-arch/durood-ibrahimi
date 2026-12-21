@@ -1578,20 +1578,20 @@ function readerMarkup(group){
  '<p class="wz-reading-purpose"><b>وظیفے کا مقصد:</b> '+esc(localizeBuiltin(w.purpose||"مقصد درج نہیں کیا گیا۔"))+'</p></section>'+
  '<section class="wz-session-card" aria-label="تسبیح کاؤنٹر اور روزانہ کا حساب">'+
  (group?'<div class="wz-group-counter-grid" id="wz-group-counter-summary">'+groupCounterSummaryMarkup()+'</div>':showDates?'<div class="wz-hero-six">'+
- heroTile("روزانہ ہدف",fmtSigned(s.dailyGoal),"target","wz-mini-goal")+
+ (estimatedFinish?heroTile("متوقع اختتامی تاریخ",estimatedFinish,"date"):heroTile("روزانہ ہدف",fmtSigned(s.dailyGoal),"target","wz-mini-goal"))+
  heroTile("کل دن",visible.mode==="daily"?"روزانہ":fmt(days),"date")+
  heroTile("مکمل دن",fmt(s.continuing?s.plan.currentDay:elapsed),"check")+
  heroTile(s.continuing?"اضافی دن":"باقی دن",s.continuing?"+"+fmt(s.plan.extraDays):fmt(remaining),"date")+
  heroTile("آغاز تاریخ",w.startDate,"date")+
  heroTile("اختتامی تاریخ",visible.endDate||"جاری","date")+
- '</div>'+(estimatedFinish?
- '<div class="wz-estimated-date-card" style="margin:10px 0 0;padding:13px 16px;border:1px solid rgba(212,175,55,.55);border-radius:14px;background:linear-gradient(135deg,rgba(212,175,55,.12),rgba(255,255,255,.035));display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><small style="font-size:.9rem;font-weight:700">متوقع اختتامی تاریخ</small><strong dir="ltr" style="font-size:1.15rem;letter-spacing:.03em;white-space:nowrap">'+esc(estimatedFinish)+'</strong></div>':""):'<div class="wz-hero-six wz-hero-six-basic'+(s.daily?' wz-hero-six-daily':'')+'">'+
+ '</div>':'<div class="wz-hero-six wz-hero-six-basic'+(s.daily?' wz-hero-six-daily':'')+'">'+
  heroTile(group?"میرا روزانہ ہدف":"روزانہ ہدف",fmtSigned(s.dailyGoal),"target","wz-mini-goal")+
  (s.daily?heroTile("پچھلا بقایا",fmt(s.previous),"hourglass","wz-mini-previous"):"")+
  heroTile(group?"میرا آج پڑھا":"آج پڑھا",fmt(group?ownGroupDay(today):s.todayCount),"book","wz-mini-today")+
  heroTile("آج باقی",fmtSigned(group?Math.max(0,s.dailyGoal-ownGroupDay(today)):s.dayLeft),"hourglass","wz-mini-left")+'</div>')+
  (group?"":'<div class="wz-hero-topstats">'+
  heroStat("کل پڑھی گئی تعداد",fmt(s.total),"book","wz-hero-total")+
+ (showDates?heroStat("روزانہ ہدف",fmtSigned(s.dailyGoal),"target","wz-hero-daily-goal"):"")+
  (group?"":heroStat(s.continuing?"مجموعی باقی":"باقی",fmt(s.left),"hourglass","wz-hero-left",overallDue(s.left))+
  heroStat(s.continuing?"کل ہدف":s.daily?"اب تک کا کل ہدف":"مجموعی ہدف",fmt(s.totalGoal),"target","wz-hero-goal"))+
  '</div>')+
