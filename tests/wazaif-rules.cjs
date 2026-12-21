@@ -91,14 +91,6 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
     tx.set(memberSeq,{next:1,lastItemId:privateRef.id,updatedAt:serverTimestamp()});
   }));
   if((await getDoc(privateRef)).data().wNumber!==1)throw Error("W-1 not assigned");
-   // Long Wazifa with optional targetDate must be creatable by the member.
-   const longRef=doc(member,"memberWazaif",memberUid,"items","WzLongPrivateABC123456");
-   const longData={...personal,title:"لمبا وظیفہ",kind:"long",goal:12500000,targetDate:"2027-12-31"};
-   await assertSucceeds(runTransaction(member,async tx=>{
-     tx.set(longRef,{...longData,wNumber:2,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
-     tx.set(memberSeq,{next:2,lastNumber:2,lastItemId:longRef.id,updatedAt:serverTimestamp()});
-   }));
-   if((await getDoc(longRef)).data().kind!=="long")throw Error("Long Wazifa was not saved");
   await assertFails(updateDoc(privateRef,{wNumber:8,updatedAt:serverTimestamp()}));
   console.log("W1_RULE_TEST_STEP_6");await assertSucceeds(getDoc(privateRef));
   console.log("W1_RULE_TEST_STEP_7");await assertSucceeds(getDocs(query(collection(member,"memberWazaif",memberUid,"items"),limit(100))));

@@ -190,8 +190,8 @@ export async function readingsSpark(amount,day=null,tasbih=false,groupWazifa=fal
   if(!tasbih && day!==globalDay())throw Error("آف لائن درود صرف پاکستان کے مطابق آج کی تاریخ میں شامل ہو سکتا ہے۔");
   const uid=requireUser();
   if(!Number.isSafeInteger(amount)||amount<1||amount>10000)throw Error("1 سے 10000 تک مکمل عدد درج کریں۔");
-  if(syncId!==null&&(!/^[a-f0-9]{32}$/.test(syncId)||amount>1000))
-    throw Error("غلط محفوظ سنک شناخت۔");
+  if(syncId!==null&&(!/^[a-f0-9]{32}$/.test(syncId)||!tasbih||amount>1000))
+    throw Error("غلط تسبیح سنک شناخت۔");
   const receiptId=syncId||(!tasbih?crypto.randomUUID().replace(/-/g,""):null);
   const receipt=receiptId?doc(db,"memberWazaif",uid,"syncReceipts",receiptId):null;
   const result=await runTransaction(db,async tx=>{
@@ -227,11 +227,7 @@ export async function readingsSpark(amount,day=null,tasbih=false,groupWazifa=fal
     // accounting in one transaction: no double-count or partial success.
     let receiptTotals={beforeTotal:ownTotal,afterTotal:ownTotal+amount};
     if(groupWazifa){
-      // The group helper returns null when the Owner has not enabled Durood
-      // in group totals. In that case the personal/global Durood save proceeds
-      // normally without loading the group's six accounting documents.
-      const groupTotals=await addGroupCountsToTransaction(tx,uid,amount,day,{durood:true});
-      if(groupTotals)receiptTotals=groupTotals;
+      receiptTotals=await addGroupCountsToTransaction(tx,uid,amount,day,{durood:true});
     }
     tx.set(personal,{memberUid:uid,gender,total:ownTotal+amount,lastEntryAmount:amount,updatedAt:serverTimestamp()});
     // Blind atomic increment: users cannot read the cross-gender legacy aggregate.
@@ -250,41 +246,10 @@ export async function readingsSpark(amount,day=null,tasbih=false,groupWazifa=fal
     tx.set(doc(sideRef,"days",day),{day,total:increment(amount),updatedAt:serverTimestamp()},{merge:true});
     if(receipt)tx.set(receipt,{uid,...receiptTotals,kind:"durood",taskId:"_durood_",day,amount,
       source:tasbih?"tasbih":"manual",delta:amount,createdAt:serverTimestamp()});
-    return syncId?acknowledgement(ownTotal+amount,beforeTasbih+(tasbih?amount:0),beforeManual+(tasbih?0:amount)):{recorded:amount};
+    return syncId?acknowledgement(ownTotal+amount,beforeTasbih+amount,beforeManual):{recorded:amount};
   });
   return result??{recorded:amount};
 }
-
-export async function queueDuroodPendingSpark(op){
-  const uid=requireUser();
-  if(!op||op.taskId!=="_durood_"||! /^[a-f0-9]{32}$/.test(op.id||"")||
-    !/^\d{4}-\d{2}-\d{2}$/.test(op.day||"")||
-    !["tasbih","manual"].includes(op.source)||
-    !Number.isSafeInteger(op.count)||op.count<1||op.count>1000||
-    !Number.isSafeInteger(op.createdAt)||op.createdAt<1)
-    throw Error("درود کی عارضی رسید درست نہیں۔");
-  const payload={uid,day:op.day,amount:op.count,source:op.source,createdAtMs:op.createdAt};
-  await setDoc(doc(db,"duroodPending",uid,"items",op.id),payload);
-  return {queued:true,id:op.id};
-}
-export async function replayDuroodPendingSpark(){
-  const uid=requireUser();
-  const rows=await getDocs(query(collection(db,"duroodPending",uid,"items"),limit(100)));
-  let synced=0;
-  for(const row of rows.docs){
-    if(auth.currentUser?.uid!==uid)break;
-    const d=row.data();
-    if(d.uid!==uid||!/^\d{4}-\d{2}-\d{2}$/.test(d.day||"")||
-      !Number.isSafeInteger(d.amount)||d.amount<1||d.amount>1000||
-      !["tasbih","manual"].includes(d.source))continue;
-    await readingsSpark(d.amount,d.day,d.source==="tasbih",true,row.id);
-    if(auth.currentUser?.uid!==uid)break;
-    await deleteDoc(row.ref);
-    synced++;
-  }
-  return {synced,checked:rows.size};
-}
-
 export async function prayerSaveSpark(date,statuses){
   const uid=requireUser();
   if(typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date)||typeof statuses!=="object"||!statuses){

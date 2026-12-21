@@ -1238,8 +1238,8 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 .reader-list li>strong {float:inline-end;color:var(--deep)}
 </style>
 <link rel="stylesheet" href="./emerald.css?v=3">
-<link rel="stylesheet" href="./wazaif.css?v=reader-four-cards-force-row-20261221-v111">
-<link rel="stylesheet" href="./wazaif-rollover.css?v=wazifa-pdf-recovery-20261217-v83">
+<link rel="stylesheet" href="./wazaif.css?v=pre-first-deploy-ayat-layout-v1">
+<link rel="stylesheet" href="./wazaif-rollover.css?v=pre-first-deploy-ayat-layout-v1">
 <script defer src="./pull-refresh.js?v=no-pull-refresh-20261217-v87"></script>
 <link rel="stylesheet" href="./prayer-calendar-fix.css?v=ledger-no-scroll-20261123-v6">
 
@@ -1926,7 +1926,7 @@ recovery-notices[hidden]{display:none!important}
 <noscript>Enable JavaScript to use this demo.</noscript>
 <script src="./hijri-session.js?v=hijri-first-year-count-20261126-v1"></script>
 <script src="./ui-locale.js?v=five-themes-welcome-20261127-v1"></script>
-<script src="./static-locale.js?v=wazifa-pdf-recovery-20261217-v83"></script>
+<script src="./static-locale.js?v=pre-first-deploy-ayat-layout-v1"></script>
 <script>
 'use strict';
 
@@ -2498,13 +2498,10 @@ function clearActivity(){
 function activityAllowed(row){
  const viewer=currentUser(),who=activityPeople.get(row.uid);
  if(!viewer||!row.viewer||viewer.uid!==row.viewer||!who||who.side!==row.side||viewer.deleted||viewer.disabled)return false;
- // Login/logout/online presence is private to the Owner; reading activity remains community-scoped.
- if(row.kind!=="tap"&&viewer.isOwner!==true)return false;
  return viewer.isOwner===true||(viewer.gender===(who.side==="female"?"Female":"Male")&&window.duroodCurrentSide===who.side);
 }
 const activityDuration=15000;
 function onlineBadge(){
- if(currentUser()?.isOwner!==true)return "";
  return '<span class="profile-online" data-online-badge data-empty role="status" aria-live="polite"><bdi dir="ltr">—</bdi><i aria-hidden="true"></i></span>';
 }
 function refreshOnlineBadge(){
@@ -2517,7 +2514,7 @@ function refreshOnlineBadge(){
  if(ready){
   const now=window.duroodGlobalClock?.now()??Date.now();
   for(const [uid,seen] of state.presence){
-   if(seen<=0||now-seen>=PRESENCE_ONLINE_MS)continue;
+   if(seen<=0||now-seen>=180000)continue;
    if(state.ownerView&&state.leasesReady&&!state.leases.has(uid)&&uid!==viewer.uid)continue;
    count++;
   }
@@ -2608,7 +2605,7 @@ function directoryWazifa(uid,end){
 function presenceOnline(uid,now=Date.now()){
  const data=window.duroodMemberLoginStatus;
  const seen=Number(data?.presence?.get(uid)||0);
- return seen>0&&now-seen<PRESENCE_ONLINE_MS;
+ return seen>0&&now-seen<180000;
 }
 function memberLoginMarkup(uid,disabled=false) {
   if(!currentUser()?.isOwner)return "";
@@ -2897,7 +2894,7 @@ function settings(person) {
     if (invite.by === person.id && !invite.used && !invite.revoked && code !== starterCode && code !== legacyStarterCode) activeCode = code;
   }
   return heading(tr("Profile & Settings", 'پروفائل اور ترتیبات')) + royalEntryMarkup() + appVersionMarkup() + themePicker(person) + widgetProfileMarkup(person) + (person.isOwner?welcomeSettingsMarkup():'') +
-(person.id === 1 ? tr("<section class=\"panel section\"><div class=\"panel-head\"><h2>Owner settings</h2>", '<section class="panel section"><div class="panel-head"><h2>مالک کی ترتیبات</h2>') +
+    (person.id === 1 ? tr("<section class=\"panel section\"><div class=\"panel-head\"><h2>Owner settings</h2>", '<section class="panel section"><div class="panel-head"><h2>مالک کی ترتیبات</h2>') +
       tr("<button class=\"button secondary\" data-action=\"nav\" data-value=\"directory\">Manage users</button></div>", '<button class="button secondary" data-action="nav" data-value="directory">صارفین کا انتظام</button></div>') +
       ur(tr("Select a member to suspend, restore or delete their account.", 'ممبر منتخب کر کے اس کا اکاؤنٹ بند، بحال یا حذف کریں۔'),'p','muted') + '</section><div class="section"></div>' : '') +
     '<section class="panel"><div class="profile-title"><span id="photo-view">' + avatar(photoDraft && currentPhotoSelection()?{...person,photo:photoDraft}:person,true) + tr("</span><div><strong>Profile photo</strong>", '</span><div><strong>پروفائل کی تصویر</strong>') +
@@ -3491,12 +3488,12 @@ function readerList(){
    const shared=row.family===true;
    const ownerPresence=currentUser()?.isOwner===true;
    const familySeen=familyPresence.get(row.uid);
-   const online=shared&&!ownerPresence?Number(familySeen)>0&&now-Number(familySeen)<PRESENCE_ONLINE_MS:presenceOnline(row.uid,now);
+   const online=shared&&!ownerPresence?Number(familySeen)>0&&now-Number(familySeen)<180000:presenceOnline(row.uid,now);
    const active=online && row.lastTap>0 && now-row.lastTap<60000;
    const lastReading=Math.max(row.lastTap||0,row.lastManual||0);
    const seconds=Math.max(0,Math.floor((now-lastReading)/1000));
    const presenceReady=shared&&!ownerPresence?familyPresence.has(row.uid):window.duroodMemberLoginStatus?.presenceReady===true;
-   const status=currentUser()?.isOwner!==true?"":!presenceReady?tr("Status unknown","اسٹیٹس نامعلوم"):active?tr("Online · reading","آن لائن · تسبیح جاری"):online?tr("Online","آن لائن"):tr("Offline","آف لائن");
+   const status=!presenceReady?tr("Status unknown","اسٹیٹس نامعلوم"):active?tr("Online · reading","آن لائن · تسبیح جاری"):online?tr("Online","آن لائن"):tr("Offline","آف لائن");
    // Join the reader UID to the authenticated member directory, never guess an ID or level.
    const person=users.find(member=>member.uid===row.uid);
    const meta=shared?familyDisplayMeta.get(row.uid):null;
@@ -3514,7 +3511,7 @@ function readerList(){
      '<span class="dashboard-reader-avatar">'+picture+'</span>'+
      '<span class="reader-person"><b>'+esc(person?.name||row.name)+'</b>'+
        '<span class="reader-meta"><bdi dir="ltr">'+memberId+'</bdi><span> · '+tr('Level','لیول')+' '+esc(level)+'</span></span>'+
-       '<small>'+(status?status+' · ':'')+
+       '<small>'+status+' · '+
        tr("Last reading","آخری شمار")+' '+(lastReading?(seconds<60?formatNumber(seconds)+tr("s ago"," سیکنڈ پہلے"):timeFormat.format(new Date(lastReading))):"—")+
        '</small><small>'+tr("Tasbih: ","تسبیح: ")+displayNumber(Number(row.total)||0)+' · '+tr("Offline: ","آف لائن: ")+displayNumber(Number(row.manualTotal)||0)+'</small></span><strong class="dashboard-reader-count" title="'+tr('Saved count / daily target','محفوظ شمار / روزانہ ہدف')+'"><bdi dir="ltr" style="white-space:nowrap;font-size:clamp(.72rem,3.2vw,1.05rem)">'+countMarkup+'</bdi></strong>'+dailyProgressMarkup(row,"compact",readerDayLabel())+'</li>';
  }).join('')+'</ol>';
@@ -7002,12 +6999,6 @@ window.duroodClassicBridge = {
   status(id,msg,ok){setFeedback(id,msg,!!ok);}
 };
 
-// Initialize presence timing constants before the first dashboard render.
-// The render path can call presenceOnline(); declaring these later caused a
-// temporal-dead-zone ReferenceError and could leave the dashboard unrendered.
-const PRESENCE_ONLINE_MS=20*60*1000;
-const PRESENCE_HEARTBEAT_MS=15*60*1000;
-const PRESENCE_FOCUS_MIN_MS=5*60*1000;
 render();
 // No fabricated live recitations: only Firebase-backed totals are shown.
 setInterval(updateClock, 250);
@@ -7041,14 +7032,14 @@ document.addEventListener('keydown',event => {
 
 <script type="module">
 import "./profile-contacts.js";
-import "./wazaif.js?release=remove-long-wazifa-20261222-v112";
+import "./wazaif.js?release=pre-first-deploy-ayat-layout-v1";
 import {qazaReadSpark,qazaSaveSpark} from "./qaza-firebase.js?v=qaza-audit-1";
 import "./owner-recovery.js?v=recovery-bell-20261129-v4";
 import {auth,db} from "./firebase-client.js";
-import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=manual-save-durable-20261222-v90";
+import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=group-goal-heading-20261210-v67";
 import {loadMemberProfile,claimDeviceSession,watchDeviceSession,signOut,onAuthStateChanged,sessionId} from "./member-auth.js?release=auto-prayer-widget-20261207-v51";
 import {globalDay,globalNow,globalDayEnd,globalWeekStart,syncGlobalClock} from "./global-clock.js";
-import {localReadingDate,readingsSpark,queueDuroodPendingSpark,replayDuroodPendingSpark,invitationSpark,memberActiveSpark,memberDeleteSpark,classifyLegacyMemberSpark,profileNameSpark,prayerSaveSpark,prayerMonthSpark,prayerHistorySpark,groupMessagesSpark,sendGroupMessageSpark,resetMemberSessionSpark} from "./spark-data.js?release=durood-pending-queue-v1";
+import {localReadingDate,readingsSpark,invitationSpark,memberActiveSpark,memberDeleteSpark,classifyLegacyMemberSpark,profileNameSpark,prayerSaveSpark,prayerMonthSpark,prayerHistorySpark,groupMessagesSpark,sendGroupMessageSpark,resetMemberSessionSpark} from "./spark-data.js?release=group-live-backlog-20261214-v75";
 import {reauthenticateWithCredential,EmailAuthProvider,updatePassword,updateCurrentUser,signOut as firebaseSignOut} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {rollupSideGroup} from "./group-side-rollup.js";
 import {updateDoc,setDoc,deleteDoc,onSnapshot,writeBatch,serverTimestamp,collection,doc,getDoc,getDocs,getDocFromServer,getDocsFromServer,runTransaction,query,where,limit,orderBy,startAfter} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
@@ -7298,18 +7289,9 @@ const tasbihSync=createDurableTasbihSync({
  getUid:()=>auth.currentUser?.uid,
  send:async op=>{
    const uid=auth.currentUser?.uid;
-   try{
-     const result=await readingsSpark(op.count,op.day,op.source!=="manual",true,op.id);
-     if(uid&&auth.currentUser?.uid===uid)bridge.readerAck(uid,result?.confirmed);
-     return result;
-   }catch(error){
-     const code=String(error?.code||"");
-     if(!/resource-exhausted|quota/i.test(code+" "+String(error?.message||"")))throw error;
-     await queueDuroodPendingSpark(op);
-     if(uid&&auth.currentUser?.uid===uid)
-       bridge.notice("Firebase کی حد عارضی طور پر پوری ہے؛ درود کی گنتی عارضی رسید میں محفوظ ہے۔ اصل مجموعے بحال ہونے پر Sync ہوگی۔");
-     return {queued:true};
-   }
+   const result=await readingsSpark(op.count,op.day,true,true,op.id);
+   if(uid&&auth.currentUser?.uid===uid)bridge.readerAck(uid,result?.confirmed);
+   return result;
  },
  onChange:status=>{
    const uid=auth.currentUser?.uid;
@@ -7592,19 +7574,13 @@ function observeCounters(side){
   async function loadDailyProgressHistory(){
     if(progressLoading||!stillCurrent())return;
     const today=globalDay(),tasks=[];
-    // Quota guard: the dashboard only preloads the most recent 30 days of
-    // reader-level history. Older Firestore records remain untouched and can
-    // still be accessed from date-specific history views; do not fan out a
-    // full member-by-member history scan on every dashboard login.
-    const recentFloor=targetAddDays(today,-30);
     for(const gender of (currentProfile?.role==="owner"?["male","female"]:[side])){
       const earliest=[...dailyProgressDirectory.values()].filter(r=>r.meta.gender===gender&&targetDateValid(r.meta.joined)&&Array.isArray(r.daily)).map(r=>{
         const first=r.daily.filter(g=>targetDateValid(g.date)&&Number.isSafeInteger(g.goal)&&g.goal>0).sort((a,b)=>a.date.localeCompare(b.date))[0];
         return first?(r.meta.joined>first.date?r.meta.joined:first.date):null;
       }).filter(Boolean).sort()[0];
       if(!earliest)continue;
-      const from=earliest>recentFloor?earliest:recentFloor;
-      for(let day=from;day<today;day=targetAddDays(day,1)){
+      for(let day=earliest;day<today;day=targetAddDays(day,1)){
         const key=gender+"|"+day;
         if(!progressFetched[gender].has(day)&&(progressRetry.get(key)||0)<=Date.now())tasks.push({gender,day,key});
       }
@@ -7951,7 +7927,7 @@ function startPresence(profile){
    if(changed&&!document.hidden)void updateFamilyPresence();
  },()=>{sharesFamily=false;});
  const pulse=async(force=false)=>{
-  if(generation!==presenceGeneration||auth.currentUser?.uid!==uid||classicLogoutBlocked()||document.hidden||navigator.onLine===false||presenceBusy||(Date.now()-presenceLast<(force?PRESENCE_FOCUS_MIN_MS:PRESENCE_HEARTBEAT_MS-60000)))return;
+  if(generation!==presenceGeneration||auth.currentUser?.uid!==uid||classicLogoutBlocked()||document.hidden||navigator.onLine===false||presenceBusy||(Date.now()-presenceLast<(force?15000:110000)))return;
   presenceBusy=true;presenceLast=Date.now();
   try{
    const payload={uid,device:sessionId(),gender:profile.gender==="female"?"female":"male",seen:serverTimestamp()};
@@ -7968,7 +7944,7 @@ function startPresence(profile){
  const wake=event=>{if(!document.hidden)void pulse(event.type!=="focus");};
  document.addEventListener("visibilitychange",wake);
  window.addEventListener("focus",wake);window.addEventListener("pageshow",wake);window.addEventListener("online",wake);
- presenceTimer=setInterval(()=>void pulse(),PRESENCE_HEARTBEAT_MS);
+ presenceTimer=setInterval(()=>void pulse(),120000);
  presenceCleanup=()=>{stopOwnFamily();document.removeEventListener("visibilitychange",wake);window.removeEventListener("focus",wake);window.removeEventListener("pageshow",wake);window.removeEventListener("online",wake);};
  void pulse(true);
 }
@@ -7989,19 +7965,15 @@ function watchMemberLogins(uid,isOwner,side){
   stopMemberLoginWatch();loginWatchUid=key;
   const state={viewerUid:uid,side,ownerView:isOwner,leases:new Map(),history:new Map(),leasesReady:false,presence:new Map(),presenceReady:false};
   const publish=()=>{if(loginWatchUid===key&&auth.currentUser?.uid===uid)bridge.memberLoginStatus(uid,state);};
-  // Emergency read-quota guard: only the owner dashboard subscribes to the shared
-  // presence collection. Subscribing every member device to all same-side presence
-  // documents multiplies initial reads and every presence update by the member count.
-  if(!isOwner){publish();return;}
   let presenceStarted=false,leasesStarted=false;
-  const presenceQuery=collection(db,"memberPresence");
+  const presenceQuery=isOwner?collection(db,"memberPresence"):query(collection(db,"memberPresence"),where("gender","==",side));
   loginWatchStops.push(onSnapshot(presenceQuery,{includeMetadataChanges:true},snap=>{
     if(snap.metadata.fromCache)return;
     const map=new Map();for(const d of snap.docs){const row=d.data();const seen=row.seen?.toMillis?.()||0;map.set(row.uid,Math.max(map.get(row.uid)||0,seen));}
     if(loginWatchUid!==key||auth.currentUser?.uid!==uid)return;
     if(presenceStarted){
       for(const [member,last] of state.presence){
-        if(globalNow()-last<PRESENCE_ONLINE_MS&&(!map.has(member)||globalNow()-map.get(member)>=PRESENCE_ONLINE_MS)){
+        if(globalNow()-last<180000&&(!map.has(member)||globalNow()-map.get(member)>=180000)){
           announceActivity(member,activityPeople.get(member)?.side,"logout");
         }
       }
@@ -8009,13 +7981,13 @@ function watchMemberLogins(uid,isOwner,side){
         if(change.type==="removed"||change.doc.metadata.hasPendingWrites)continue;
         const row=change.doc.data(),seen=row.seen?.toMillis?.()||0;
         const previous=state.presence.get(row.uid)||0;
-        if(seen>previous&&Math.abs(globalNow()-seen)<30000&&(row.opened===true||seen-previous>=PRESENCE_ONLINE_MS))
+        if(seen>previous&&Math.abs(globalNow()-seen)<30000&&(row.opened===true||seen-previous>=180000))
           announceActivity(row.uid,row.gender,"online");
       }
     }
     presenceStarted=true;
     state.presence=map;state.presenceReady=true;
-    const nextOnline=new Set([...map].filter(([,seen])=>globalNow()-seen<PRESENCE_ONLINE_MS).map(([id])=>id));
+    const nextOnline=new Set([...map].filter(([,seen])=>globalNow()-seen<180000).map(([id])=>id));
     for(const member of state.onlineNow||[])if(!nextOnline.has(member)&&map.has(member))
       announceActivity(member,activityPeople.get(member)?.side,"offline");
     state.onlineNow=nextOnline;
@@ -8024,7 +7996,7 @@ function watchMemberLogins(uid,isOwner,side){
   const expiry=setInterval(()=>{
     if(document.hidden||loginWatchUid!==key||auth.currentUser?.uid!==uid)return;
     if(state.presenceReady&&navigator.onLine!==false)for(const member of state.onlineNow||[]){
-      if(globalNow()-(state.presence.get(member)||0)>=PRESENCE_ONLINE_MS){
+      if(globalNow()-(state.presence.get(member)||0)>=180000){
         state.onlineNow.delete(member);
         announceActivity(member,activityPeople.get(member)?.side,"offline");
       }
@@ -8087,10 +8059,6 @@ async function hydrate(){
     window.duroodChatRows=[];
     currentProfile=profile;
     tasbihSync.start(profile.uid);
-    void replayDuroodPendingSpark().then(result=>{
-      if(result?.synced>0&&auth.currentUser?.uid===profile.uid)
-        bridge.notice("عارضی درود رسیدیں اصل مجموعے میں شامل ہوگئیں: "+result.synced);
-    }).catch(error=>console.warn("Pending Durood replay deferred",error?.code||error));
     bridge.enter(profile,[profile],{});
     bridge.recoverPending(tasbihSync.byDay("_durood_"),tasbihSync.status());
     tasbihSync.schedule(0);
@@ -8217,20 +8185,6 @@ async function copyVerifiedParentUser(){
 window.addEventListener("message",event=>{
   if(window.parent===window||event.origin!==location.origin||event.source!==window.parent||event.data?.type!=="durood-parent-auth-ready")return;
   if(window.parent.duroodParentAuthUser?.()?.uid===event.data.uid)void copyVerifiedParentUser();
-});
-window.addEventListener("online",()=>{
-  const uid=auth.currentUser?.uid;
-  if(uid&&currentProfile?.uid===uid)void replayDuroodPendingSpark().then(result=>{
-    if(result?.synced>0&&auth.currentUser?.uid===uid)
-      bridge.notice("عارضی درود رسیدیں اصل مجموعے میں شامل ہوگئیں: "+result.synced);
-  }).catch(error=>console.warn("Pending Durood replay deferred",error?.code||error));
-});
-document.addEventListener("visibilitychange",()=>{
-  const uid=auth.currentUser?.uid;
-  if(!document.hidden&&uid&&currentProfile?.uid===uid)void replayDuroodPendingSpark().then(result=>{
-    if(result?.synced>0&&auth.currentUser?.uid===uid)
-      bridge.notice("عارضی درود رسیدیں اصل مجموعے میں شامل ہوگئیں: "+result.synced);
-  }).catch(error=>console.warn("Pending Durood replay deferred",error?.code||error));
 });
 onAuthStateChanged(auth,async user=>{
   if(classicLogoutBlocked()){
@@ -8468,16 +8422,9 @@ ui.addEventListener("submit",event=>{
     const button=form.querySelector('button[type="submit"],button:not([type])');
     if(button?.disabled)return;
     if(button)button.disabled=true;
-    // Store the entire manual adjustment as one immutable receipt-backed journal entry.
-    // A single atomic local record prevents partial queuing if device storage is full.
-    if(!tasbihSync.enqueue({taskId:"_durood_",day,source:"manual",count:amount,durationMs:0,intervals:0})){
-      bridge.status("manual-feedback","فون میں درخواست محفوظ نہیں ہو سکی؛ دوبارہ کوشش کریں۔",false);
-      if(button?.isConnected)button.disabled=false;
-      return;
-    }
-    bridge.manual(form,d);
-    bridge.status("manual-feedback","فون میں محفوظ ہے؛ Firebase پر محفوظ ہونے تک خودکار دوبارہ کوشش جاری رہے گی۔",true);
-    if(button?.isConnected)button.disabled=false;
+    readingsSpark(amount,day,false,true).then(()=>bridge.manual(form,d))
+      .catch(e=>bridge.status("manual-feedback",errorText(e),false))
+      .finally(()=>{if(button?.isConnected)button.disabled=false;});
   }else if(form.id==="profile-form"){
     event.preventDefault();event.stopImmediatePropagation();
     const name=String(new FormData(form).get("name")||"").trim();

@@ -20,38 +20,48 @@ function currentUid(){
   if(!uid)throw Error("وظیفہ شیئر کرنے سے پہلے لاگ اِن کریں۔");
   return uid;
 }
-// The sequence document serializes allocations. Once initialized, allocate from
-// its lastNumber instead of scanning the member's entire personal-wazifa list
-// on every save. A one-time bounded scan seeds accounts with legacy W numbers.
+// The sequence document serializes allocations, even when an older W slot is reused.
+// Query the owner's current items from the server, never a cached/UI list.
+const serialRetry="WAZIFA_SERIAL_CHANGED";
 async function allocateSerial(uid,writeItem){
   const counter=seqRef(uid);
-  const before=await getDocFromServer(counter);
-  let legacyMax=0;
-  const used=new Set();
-  if(!before.exists()){
-    const items=await getDocsFromServer(query(personalCollection(uid),limit(100)));
+  for(let attempt=0;attempt<6;attempt++){
+    const [before,items]=await Promise.all([
+      getDocFromServer(counter),
+      getDocsFromServer(query(personalCollection(uid),limit(100)))
+    ]);
     if(items.size>=100)throw Error("وظائف کی حد پوری ہوگئی؛ نمبر محفوظ نہیں ہو سکا۔");
+    const used=new Set();
     items.forEach(item=>{
       const n=item.data().wNumber;
-      if(Number.isSafeInteger(n)&&n>0){used.add(n);if(n>legacyMax)legacyMax=n;}
+      if(Number.isSafeInteger(n)&&n>0)used.add(n);
     });
-  }
-  return runTransaction(db,async tx=>{
-    const current=await tx.get(counter);
-    sameUid(uid);
-    const latest=current.exists()?current.data():null;
-    let serial=Number(latest?.lastNumber||legacyMax||0)+1;
+    let serial=1;
     while(used.has(serial))serial++;
-    const eventNumber=Number(latest?.next||0)+1;
-    if(!Number.isSafeInteger(serial)||serial<1||serial>MAX_SERIAL||
-       !Number.isSafeInteger(eventNumber)||eventNumber<1||eventNumber>MAX_SERIAL)
+    const previous=before.exists()?before.data():null;
+    const eventNumber=Number(previous?.next||0)+1;
+    if(!Number.isSafeInteger(eventNumber)||eventNumber<1||eventNumber>MAX_SERIAL)
       throw Error("وظائف کی سیریل گنتی دستیاب نہیں۔");
-    const result=await writeItem(tx,serial);
-    if(result?.skip)return result.value;
-    tx.set(counter,{next:eventNumber,lastNumber:serial,lastItemId:result.id,
-      updatedAt:serverTimestamp()});
-    return {...result,wNumber:serial};
-  });
+    try{
+      return await runTransaction(db,async tx=>{
+        const current=await tx.get(counter);
+        sameUid(uid);
+        const latest=current.exists()?current.data():null;
+        if(Number(latest?.next||0)!==Number(previous?.next||0)||
+           String(latest?.lastItemId||"")!==String(previous?.lastItemId||""))
+          throw Error(serialRetry);
+        const result=await writeItem(tx,serial);
+        if(result?.skip)return result.value;
+        tx.set(counter,{next:eventNumber,lastNumber:serial,lastItemId:result.id,
+          updatedAt:serverTimestamp()});
+        return {...result,wNumber:serial};
+      });
+    }catch(error){
+      if(error.message===serialRetry&&attempt<5)continue;
+      throw error;
+    }
+  }
+  throw Error("نمبر بدل گیا؛ دوبارہ کوشش کریں۔");
 }
 function sameUid(expected){if(auth.currentUser?.uid!==expected)throw Error("اکاؤنٹ تبدیل ہو گیا، دوبارہ کوشش کریں۔");}
 export function wazifaSerial(task){return Number.isSafeInteger(task?.wNumber)&&task.wNumber>0?"W-"+task.wNumber:"نمبر لگ رہا ہے…";}

@@ -1816,15 +1816,14 @@ service cloud.firestore {
       let d=request.resource.data;
       return self(uid) && currentMember() &&
         d.keys().hasOnly(['uid','title','arabic','instructions','purpose','kind',
-          'goal','startDate','endDate','targetDate','total','day','today','createdAt','updatedAt','wNumber','durationDays','dailyLedger','continueStartDate','continueDailyGoal','continueBaseTotal','continueGoalHistory','continuePeriods','lastReadingDay','lastReadingSource','pausePeriods','extraPhrases','goalSchedule']) &&
+          'goal','startDate','endDate','total','day','today','createdAt','updatedAt','wNumber','durationDays','dailyLedger','continueStartDate','continueDailyGoal','continueBaseTotal','continueGoalHistory','continuePeriods','lastReadingDay','lastReadingSource','pausePeriods','extraPhrases','goalSchedule']) &&
         (!('goalSchedule' in d) || (d.goalSchedule is map && d.goalSchedule.size() <= 3660)) &&
         validWzExtraPhrases(d) &&
         d.keys().hasAll(['uid','title','arabic','instructions','purpose','kind',
           'goal','startDate','endDate','total','day','today','createdAt','updatedAt']) &&
         (!('wNumber' in d) || (d.wNumber is int && d.wNumber >= 1 && d.wNumber <= 1000000000)) &&
         d.uid == uid && wzSafeText(d) &&
-        (d.kind == 'daily' || d.kind == 'fixed' || d.kind == 'open' || d.kind == 'long') &&
-        (!('targetDate' in d) || (d.kind == 'long' && (d.targetDate == '' || (wzDate(d.targetDate) && d.targetDate >= d.startDate)))) &&
+        (d.kind == 'daily' || d.kind == 'fixed' || d.kind == 'open') &&
         d.goal is int && d.goal >= 1 && d.goal <= 1000000000 &&
         d.endDate is string &&
         (d.kind == 'fixed' ? (wzDate(d.endDate) && d.endDate >= d.startDate) : d.endDate == '') &&
@@ -1989,7 +1988,7 @@ service cloud.firestore {
     }
     function validWzRegularEdit(d,changed) {
       return changed.hasOnly(['title','arabic','instructions','purpose','kind',
-                              'goal','startDate','endDate','targetDate','durationDays','updatedAt','extraPhrases','goalSchedule']) &&
+                              'goal','startDate','endDate','durationDays','updatedAt','extraPhrases','goalSchedule']) &&
         (!resource.data.keys().hasAny(['continueStartDate','continuePeriods']) ||
           (d.kind == resource.data.kind &&
            d.goal == resource.data.goal &&
@@ -2223,26 +2222,6 @@ service cloud.firestore {
       // numbered copy in this user's private items.
       allow delete: if self(uid) && currentMember();
     }
-    match /duroodPending/{uid}/items/{receiptId} {
-      function validDuroodPending() {
-        let d=request.resource.data;
-        return receiptId.matches('^[a-f0-9]{32}$') &&
-          d.keys().hasOnly(['uid','day','amount','source','createdAtMs']) &&
-          d.keys().hasAll(['uid','day','amount','source','createdAtMs']) &&
-          d.uid == uid && wzDate(d.day) &&
-          d.amount is int && d.amount >= 1 && d.amount <= 1000 &&
-          d.source in ['tasbih','manual'] &&
-          d.createdAtMs is int && d.createdAtMs > 0;
-      }
-      // No currentMember()/get()/exists(): a read-exhausted user can still queue.
-      allow get: if self(uid);
-      allow list: if self(uid) && request.query.limit != null && request.query.limit <= 100;
-      allow create: if self(uid) && validDuroodPending();
-      allow update: if self(uid) && validDuroodPending() &&
-        request.resource.data == resource.data;
-      allow delete: if self(uid);
-    }
-
     // Exactly-once, self-only sync receipts; never allow updates or deletes.
     // Optional daily balance pairs support confirmed save notifications.
     match /memberWazaif/{uid}/syncReceipts/{receiptId} {

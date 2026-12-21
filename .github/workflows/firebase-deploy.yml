@@ -1,12 +1,10 @@
 name: Firebase Spark rules deployment (no Blaze)
-# Re-trigger Hosting deployment after member-presence heartbeat update.
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
       - 'firestore.rules'
-      - 'public/classic-app.html'
       - '.github/workflows/firebase-deploy.yml'
 concurrency:
   group: firebase-spark-deploy
@@ -37,21 +35,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install Java for focused Firestore Rules tests
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - name: Test Durood write-only pending queue before deployment
-        run: |
-          npm install --no-save --no-audit --no-fund firebase@13.4.0 @firebase/rules-unit-testing@6
-          npm install --global firebase-tools@15.22.1
-          firebase emulators:exec --project demo-durood --only firestore --non-interactive "node tests/durood-pending-queue-rules.cjs"
       - name: Publish Firestore rules through the official Rules API
         run: |
           python -m pip install --quiet google-auth requests
           python scripts/publish-firestore-rules.py
       - name: Publish free Firebase Hosting on manual request
+        if: github.event_name == 'workflow_dispatch'
         run: |
           npm install --global firebase-tools@15
           firebase deploy --project durood-e-ibrahimi-global-c74e0 --only hosting --non-interactive

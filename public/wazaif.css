@@ -190,17 +190,6 @@
 .wz-hero-title span{font:800 1.15rem/1.5 serif;color:#e2c37a;flex:none}
 .wz-hero-six{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:8px -4px 9px}
 .wz-hero-six-basic{grid-template-columns:repeat(3,minmax(0,1fr))}
-.wz-reader-summary-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:8px -4px}
-.wz-reader-summary-row .wz-hero-tile{min-height:68px;padding:7px 4px}
-.wz-reader-days{margin-top:8px}
-.wz-reader-dates{margin-top:6px;margin-bottom:9px}
-.wz-reader-dates .wz-hero-tile{background:linear-gradient(135deg,#07533f,#063b35);border-color:#c7ad62;box-shadow:0 3px 11px #00190f99}
-.wz-hero-topstats{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px -4px 10px}
-.wz-hero-topstats .wz-hero-stat{min-height:67px;padding:7px 3px;gap:2px;border-radius:11px}
-.wz-hero-topstats .wz-hero-stat-copy{gap:2px}
-.wz-hero-topstats .wz-hero-stat small{font-size:clamp(.62rem,2.35vw,.83rem);line-height:1.45;overflow-wrap:anywhere}
-.wz-hero-topstats .wz-hero-stat strong{font-size:clamp(.9rem,3.5vw,1.35rem);line-height:1.25;overflow-wrap:anywhere;word-break:break-word}
-@media(max-width:360px){.wz-hero-topstats{gap:4px}.wz-hero-topstats .wz-hero-stat{padding:6px 2px}.wz-hero-topstats .wz-hero-stat small{font-size:.58rem}.wz-hero-topstats .wz-hero-stat strong{font-size:.82rem}}
 .wz-hero-tile{min-width:0;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
  border:1px solid #0d997e;border-radius:12px;padding:6px 3px 7px;background:linear-gradient(130deg,#08644c,#003d31);
  min-height:82px;box-shadow:0 3px 11px #00190fc9}
@@ -438,36 +427,12 @@
 #wz-edit-dialog .wz-modal-actions{grid-template-columns:minmax(0,1fr)}
 #wz-edit-dialog .wz-modal-actions button[type="submit"]{width:100%}
 
-/* Compact four-across reader summary; keep all four metrics on one row. */
-.wz-hero-reader .wz-hero-topstats{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:6px -4px 8px}
-.wz-hero-reader .wz-hero-topstats .wz-hero-stat{min-width:0;min-height:48px;height:auto;padding:4px 2px;gap:1px;border-radius:9px}
-.wz-hero-reader .wz-hero-topstats .wz-hero-stat-copy{min-width:0;gap:0}
-.wz-hero-reader .wz-hero-topstats .wz-hero-stat small{font-size:clamp(.56rem,2.1vw,.75rem);line-height:1.35;white-space:normal}
-.wz-hero-reader .wz-hero-topstats .wz-hero-stat strong{font-size:clamp(.78rem,3.1vw,1.12rem);line-height:1.15;white-space:nowrap}
-.wz-hero-reader .wz-reader-summary-row{gap:5px;margin-top:5px;margin-bottom:5px}
-.wz-hero-reader .wz-reader-summary-row .wz-hero-tile{min-height:52px;padding:4px 2px;gap:1px}
+/* Ayat-ul-Kursi reader: requested summary boxes and date rows only. */
+.wz-hero-reader .wz-reader-summary-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:5px -4px}
+.wz-hero-reader .wz-reader-summary-row .wz-hero-tile{min-width:0;min-height:52px;padding:4px 2px;gap:1px}
 .wz-hero-reader .wz-reader-summary-row .wz-hero-tile small{font-size:clamp(.56rem,2.05vw,.75rem);line-height:1.35}
 .wz-hero-reader .wz-reader-summary-row .wz-hero-tile strong{font-size:clamp(.72rem,2.7vw,1rem);line-height:1.15}
-@media(max-width:360px){.wz-hero-reader .wz-hero-topstats{gap:3px}.wz-hero-reader .wz-hero-topstats .wz-hero-stat{padding:3px 1px;min-height:44px}.wz-hero-reader .wz-hero-topstats .wz-hero-stat small{font-size:.53rem}.wz-hero-reader .wz-hero-topstats .wz-hero-stat strong{font-size:.72rem}}
-
-/* Reader summary refinement: compact daily target, then total goal, remaining, and read. */
-.wz-hero-reader .wz-hero-topstats{grid-template-columns:.82fr 1.12fr 1fr 1fr;gap:5px}
-.wz-hero-reader .wz-hero-topstats .wz-hero-stat:first-child{min-width:0}
-.wz-hero-reader .wz-reader-days .wz-hero-tile small,
-.wz-hero-reader .wz-reader-dates .wz-hero-tile small{font-size:clamp(.672rem,2.46vw,.9rem)}
-.wz-hero-reader .wz-reader-days .wz-hero-tile strong,
-.wz-hero-reader .wz-reader-dates .wz-hero-tile strong{font-size:clamp(.864rem,3.24vw,1.2rem)}
-@media(max-width:360px){
- .wz-hero-reader .wz-reader-days .wz-hero-tile small,
- .wz-hero-reader .wz-reader-dates .wz-hero-tile small{font-size:.672rem}
- .wz-hero-reader .wz-reader-days .wz-hero-tile strong,
- .wz-hero-reader .wz-reader-dates .wz-hero-tile strong{font-size:.864rem}
-}
-
-/* Force the personal reader's four summary cards into one fixed RTL grid row on mobile. */
-.wz-hero-reader .wz-hero-topstats{display:grid!important;grid-auto-flow:column!important;grid-template-columns:minmax(0,.78fr) minmax(0,1.12fr) minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:minmax(48px,auto)!important;gap:4px!important;}
-.wz-hero-reader .wz-hero-topstats>.wz-hero-stat{min-width:0!important;width:auto!important;max-width:none!important;box-sizing:border-box!important;}
-.wz-hero-reader .wz-hero-topstats>.wz-hero-stat:first-child{grid-column:1!important;}
-.wz-hero-reader .wz-hero-topstats>.wz-hero-stat:nth-child(2){grid-column:2!important;}
-.wz-hero-reader .wz-hero-topstats>.wz-hero-stat:nth-child(3){grid-column:3!important;}
-.wz-hero-reader .wz-hero-topstats>.wz-hero-stat:nth-child(4){grid-column:4!important;}
+.wz-hero-reader .wz-hero-topstats{grid-template-columns:minmax(0,.82fr) minmax(0,1.12fr) minmax(0,1fr) minmax(0,1fr);gap:4px;margin:6px -4px 8px}
+.wz-hero-reader .wz-hero-topstats .wz-hero-stat{min-width:0;min-height:48px;padding:4px 2px;gap:1px}
+.wz-hero-reader .wz-hero-topstats .wz-hero-stat small{font-size:clamp(.53rem,2.05vw,.75rem);line-height:1.3}
+.wz-hero-reader .wz-hero-topstats .wz-hero-stat strong{font-size:clamp(.72rem,2.8vw,1rem);line-height:1.15;white-space:nowrap}

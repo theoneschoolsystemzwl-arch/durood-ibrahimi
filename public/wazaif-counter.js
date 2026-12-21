@@ -18,17 +18,11 @@ export async function addGroupCountsToTransaction(tx,uid,amount,day,{durood=null
   const year=day.slice(0,4);
   const yearRef=doc(db,"wazaifGroupStats","main","years",year);
   const rateRef=doc(db,"royalGroupRates","G1");
-  // Durood is included in group totals only when the Owner explicitly
-  // enables "count as Durood". Read this one setting first; do not fan out
-  // to six more group documents for ordinary personal Durood saves.
-  const config=await tx.get(configRef);
-  if(durood===true && (!config.exists() || config.data().active!==true ||
-      config.data().countAsDurood!==true)) return null;
+  const [config,stats,member,yearStats,daily,groupDay,rateSnap]=await Promise.all([
+    tx.get(configRef),tx.get(statsRef),tx.get(memberRef),tx.get(yearRef),tx.get(dailyRef),tx.get(groupDayRef),tx.get(rateRef)
+  ]);
   if(!config.exists()||config.data().active!==true)throw Error("گروپ وظیفہ فعال نہیں ہے۔");
   if(durood!==null && config.data().countAsDurood!==durood)throw Error("گروپ وظیفے کی قسم بدل گئی ہے۔ صفحہ تازہ کریں۔");
-  const [stats,member,yearStats,daily,groupDay,rateSnap]=await Promise.all([
-    tx.get(statsRef),tx.get(memberRef),tx.get(yearRef),tx.get(dailyRef),tx.get(groupDayRef),tx.get(rateRef)
-  ]);
   const prev=stats.exists()?stats.data():{};
   const own=member.exists()?member.data():{};
   const yr=yearStats.exists()?yearStats.data():{};
