@@ -69,6 +69,7 @@ jobs:
           node tests/prayer-regressions.test.mjs
           node tests/wazaif-five-row.test.cjs
           node tests/tasbih-durable-sync.test.cjs
+          node tests/reader-layout-safety.test.mjs
           bash -n scripts/cloud-shell-setup.sh
           bash -n scripts/spark-hosting.sh
           bash -n scripts/guard-firebase-rules.sh
