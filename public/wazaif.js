@@ -849,7 +849,7 @@ function personalCardArabic(task){
 function personalCard(task){
  const stateText=taskStatus(task);
  return '<article class="wz-card wz-personal"><details class="wz-accordion">'+
- '<summary class="wz-accordion-heading"><span class="wz-accordion-name"><small><bdi dir="ltr" class="wz-serial">'+esc(wazifaSerial(task))+'</bdi> · ذاتی وظیفہ · '+esc((periodOnDay(task)?.mode==="daily"||legacyContinuation(task))?"ڈیلی":({daily:"ڈیلی",fixed:"فکس",open:"اوپن"}[task.kind]||""))+'</small><strong>'+esc(task.title)+'</strong></span>'+
+ '<summary class="wz-accordion-heading"><span class="wz-accordion-name"><small>ذاتی وظیفہ · '+esc((periodOnDay(task)?.mode==="daily"||legacyContinuation(task))?"ڈیلی":({daily:"ڈیلی",fixed:"فکس",open:"اوپن"}[task.kind]||""))+'</small><h3><bdi dir="ltr" class="wz-serial">'+esc(wazifaSerial(task))+'</bdi> · '+esc(task.title)+'</h3></span>'+
  '<span class="wz-accordion-meta"><span class="wz-state">'+stateText+'</span><span class="wz-accordion-chevron" aria-hidden="true">⌄</span></span></summary>'+
  '<div class="wz-accordion-body">'+
  '<div class="wz-tasbih-top"><button type="button" class="wz-button wz-primary wz-tasbih-cta" data-wazifa-action="read-personal" data-wazifa-id="'+esc(task.id)+'" '+(stateText==="شروع نہیں ہوا"?'disabled':'')+' aria-label="'+esc(tasbihTabLabel(task.title))+' کھولیں">'+wazifaLaunchTitle(task.title,wazifaSerial(task),personalTodayLeft(task))+'</button></div>'+
