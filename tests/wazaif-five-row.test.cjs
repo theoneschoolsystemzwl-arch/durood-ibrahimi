@@ -2,12 +2,16 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs"),vm=require("node:vm");
 const src=fs.readFileSync("public/wazaif.js","utf8");
 const css=fs.readFileSync("public/wazaif-rollover.css","utf8");
+const layoutCss=fs.readFileSync("public/wazaif.css","utf8");
+const shell=fs.readFileSync("public/classic-app.html","utf8");
 const start=src.indexOf("function readingSources(entry"),end=src.indexOf("function displayRecordDate(key)");
 assert(start>0&&end>start,"pure counting and timing helpers must be present");
 const day="2026-11-23";
 const state={draftDay:day,tapQueue:0,clockIntervals:0,tapGapTotalMs:0};
 const sandbox={
  state,wzSync:{pending:()=>0},Number,Math,Object,esc:x=>String(x),
+ safeNumber:(v,fallback=0)=>Number.isFinite(Number(v))?Number(v):fallback,
+ safePercent:(v,d,zero=0)=>{const n=Number.isFinite(Number(v))?Number(v):0,den=Number.isFinite(Number(d))?Number(d):0;return den>0?Math.min(100,Math.max(0,n*100/den)):zero;},
  fmt:x=>Math.max(0,Number(x)||0).toLocaleString("en"),
  fmtSigned:x=>(Number(x)||0).toLocaleString("en"),
  readingDay:()=>day,datedProgress:()=>[],
@@ -25,6 +29,13 @@ assert.equal(sandbox.compactTasbihClock(65000),"1:05.0");
 assert.equal(sandbox.compactTasbihClock(3661000),"1:01:01.0");
 assert.equal(sandbox.compactTasbihClock(6150),"6.1");
 assert.equal(sandbox.compactTasbihClock(6259),"6.2");
+const safeTargetStart=src.indexOf("function fiveTargetProgress(d){");
+const safeTargetEnd=src.indexOf("function fiveTargetDetail(d)",safeTargetStart);
+assert(safeTargetStart>=0&&safeTargetEnd>safeTargetStart,"safe daily percentage helper exists");
+vm.runInContext(src.slice(safeTargetStart,safeTargetEnd),sandbox);
+assert(Number.isFinite(sandbox.fiveTargetProgress({goal:NaN,read:NaN})),"invalid ledger values never produce NaN percent");
+assert(Number.isFinite(sandbox.fiveTargetProgress({goal:0,read:25})),"zero daily target has a finite fallback percentage");
+
 const record={day,today:3000,dailyLedger:{
  [day]:{count:3000,tasbihCount:2000,manualCount:1000,durationMs:100000,intervals:10}
 }};
@@ -48,6 +59,18 @@ const time=sandbox.readingTimes({dailyLedger:{[day]:{count:110,tasbihCount:10,du
 assert.equal(time.tasbih,100000);assert.equal(time.manual,1000000);
 assert.equal(time.total,1100000);assert.equal(sandbox.readingPace({dailyLedger:{[day]:{durationMs:100000,intervals:10}}}),10000);
 assert(css.includes("grid-template-columns:repeat(5,minmax(0,1fr))"));
+assert(src.includes("const safeNumber=")&&src.includes("const safePercent="),"dashboard calculations use finite-number and guarded-percent helpers");
+assert(src.includes("progress:safePercent(total,goal,0)"),"fixed plan percentage never divides by a zero or invalid goal");
+assert(src.includes("const percent=safePercent(progressRead,totalGoal,0)"),"reader total percentage is always finite");
+assert(src.includes("const dailyPercent=safePercent(dailyRead,dailyTarget"),"daily progress percentage is always finite");
+assert(layoutCss.includes("grid-template-columns:repeat(2,minmax(0,1fr))"),"mobile plan cards use two safe RTL columns");
+assert(layoutCss.includes("text-overflow:ellipsis")&&layoutCss.includes("font-variant-numeric:tabular-nums"),"dashboard stat labels and figures cannot overlap");
+assert(css.includes(".wz-personal-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))"),"reader controls use responsive grid tracks");
+assert(css.includes(".wz-progress-copy>*")&&css.includes(".wz-five-target-copy>*"),"progress formulas and percentages occupy separate safe rows");
+assert(css.includes("grid-template-columns:repeat(3,minmax(0,1fr))")&&css.includes(".wz-feedback-level"),"sound and vibration controls have responsive grid tracks");
+assert(shell.includes("grid-auto-columns: minmax(0,1fr)")&&shell.includes("grid-auto-flow: column"),"bottom navigation tabs are evenly distributed");
+assert(shell.includes("env(safe-area-inset-bottom)"),"bottom navigation respects device safe area");
+
 assert(src.includes("setWzText(clock,compactTasbihClock(value));"),"dial has no millisecond suffix or leading hours");
 assert(src.includes('minimumFractionDigits:1,maximumFractionDigits:1'),"Tasbih pace uses one decimal place");
 assert(src.includes("const perMinute=seconds>0?pace(60/seconds)"));
@@ -187,7 +210,7 @@ assert(historySource.includes("wz-ledger-label"),"all number captions sit outsid
 assert(!historySource.includes("wz-previous-due"),"previous debt is not displayed separately");
 const pstart=src.indexOf("const dayOk="),pend=src.indexOf("function fixedPlanMarkup(task");
 assert(pstart>=0&&pend>pstart,"W1 date helpers should be available");
-const plans={readingDay:()=>day,fmt:x=>String(x)};vm.createContext(plans);
+const plans={readingDay:()=>day,fmt:x=>String(x),safeNumber:(v,fallback=0)=>Number.isFinite(Number(v))?Number(v):fallback,safePercent:(v,d,zero=0)=>{const n=Number.isFinite(Number(v))?Number(v):0,den=Number.isFinite(Number(d))?Number(d):0;return den>0?Math.min(100,Math.max(0,n*100/den)):zero;}};vm.createContext(plans);
 vm.runInContext(src.slice(pstart,pend),plans);
 // Exercise the actual signed carry-over helper as well as the dated-row fixtures.
 const carriedTask={kind:"daily",goal:4000,startDate:"2026-11-22",dailyLedger:{"2026-11-22":{count:2000}}};
@@ -314,7 +337,7 @@ assert(reader.includes('id="wz-overall-detail"'),"overall arithmetic is shown");
 assert(reader.includes('id="wz-catchup-detail"'),"daily arithmetic stays in its original row");
 assert(src.includes("const dailyTarget=group?d.goal:targetForDay(w,readingDay())"),
   "daily bar uses the date-specific target, not carried backlog");
-assert(src.includes('dailyRead*100/dailyTarget'),"daily percent uses actual day readings");
+assert(src.includes("safePercent(dailyRead,dailyTarget"),"daily percent uses actual day readings with a finite denominator guard");
 assert(src.includes('set("wz-daily-progress-detail",fmt(dailyRead)+" / "+fmtSigned(dailyTarget))'),
   "daily bar shows both the day's recitations and target");
 assert(reader.includes('class="wz-dial-ring-svg"')&&reader.includes('class="wz-dial-ring-fill"'),
