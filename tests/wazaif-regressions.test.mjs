@@ -1190,7 +1190,7 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  const sync={byDay:()=>pendingByDay,pending:(id,day,source)=>source==="manual"?0:day?(pendingByDay[day]||0):Object.values(pendingByDay).reduce((a,b)=>a+b,0)};
  const ctx=vm.createContext({readingDay:()=>today,dayOk:x=>!!x,addDays:(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10),
    pausedOn:()=>false,targetForDay:()=>3049,readingSources:(entry,n)=>({tasbih:entry.tasbihCount||0,manual:n-(entry.tasbihCount||0)}),
-   wzSync:sync,fixedPlan:()=>({goal:125000}),continuationActive:()=>false,hasContinuation:()=>false,personalEffectiveTarget:()=>15005,
+   wzSync:sync,fixedPlan:()=>({goal:125000}),continuationActive:()=>false,hasContinuation:()=>false,spanDays:()=>41,personalEffectiveTarget:()=>15005,
    personalTodayLeft:w=>ctx.selectedDayFigures(false,w,w,today).pending,state:{draftDay:today}});
  const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
  vm.runInContext(section("function datedProgress(record){","function historyEditMarkup(")+section("function selectedDayFigures(","// Read-only catch-up advice")+section("function heroReadingState(","// Reader-only Arabic ticker"),ctx);
