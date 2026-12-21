@@ -1278,38 +1278,38 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 
 
 /* Ayat-ul-Kursi: fixed four-column stats on every phone width. */
-#wazaif-root .wz-hero-reader .wz-hero-topstats{
+#wazaif-root .wz-hero-reader.wz-ayat-fixed-reader .wz-hero-topstats{
  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
  width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;
  gap:3px!important;margin:5px 0 6px!important;direction:rtl!important;
 }
-#wazaif-root .wz-hero-reader .wz-hero-topstats>.wz-hero-stat{
+#wazaif-root .wz-hero-reader.wz-ayat-fixed-reader .wz-hero-topstats>.wz-hero-stat{
  display:flex!important;min-width:0!important;width:auto!important;
  height:38px!important;min-height:38px!important;max-height:38px!important;
  box-sizing:border-box!important;padding:2px 1px!important;gap:0!important;overflow:hidden!important;
 }
-#wazaif-root .wz-hero-reader .wz-hero-topstats .wz-hero-stat-copy{
+#wazaif-root .wz-hero-reader.wz-ayat-fixed-reader .wz-hero-topstats .wz-hero-stat-copy{
  display:flex!important;flex:1 1 auto!important;flex-direction:column!important;
  align-items:center!important;justify-content:center!important;gap:0!important;
  width:100%!important;min-width:0!important;overflow:hidden!important;
 }
-#wazaif-root .wz-hero-reader .wz-hero-topstats .wz-hero-stat small{
+#wazaif-root .wz-hero-reader.wz-ayat-fixed-reader .wz-hero-topstats .wz-hero-stat small{
  display:block!important;max-width:100%!important;white-space:nowrap!important;
  font-size:clamp(.743rem,3.108vw,1.21rem)!important;line-height:1.25!important;
  text-align:center!important;overflow:hidden!important;
 }
-#wazaif-root .wz-hero-reader .wz-hero-topstats .wz-hero-stat strong{
+#wazaif-root .wz-hero-reader.wz-ayat-fixed-reader .wz-hero-topstats .wz-hero-stat strong{
  display:block!important;max-width:100%!important;white-space:nowrap!important;
  font-size:clamp(1.072rem,4.404vw,1.642rem)!important;line-height:1.15!important;
  text-align:center!important;overflow:hidden!important;text-overflow:clip!important;
 }
-#wazaif-root .wz-hero-reader .wz-reader-summary-row .wz-hero-tile{min-width:0!important;overflow:hidden}
-#wazaif-root .wz-hero-reader .wz-expected-late{background:linear-gradient(135deg,#8b1717,#571010)!important;border:1px solid #ff7777!important;color:#fff!important}
-#wazaif-root .wz-hero-reader .wz-expected-late small,
-#wazaif-root .wz-hero-reader .wz-expected-late strong{color:#fff!important}
-#wazaif-root .wz-hero-reader .wz-expected-on-time{background:linear-gradient(135deg,#087b45,#064b31)!important;border:1px solid #65e39b!important;color:#fff!important}
-#wazaif-root .wz-hero-reader .wz-expected-on-time small,
-#wazaif-root .wz-hero-reader .wz-expected-on-time strong{color:#fff!important}
-#wazaif-root .wz-hero-reader .wz-expected-early{background:linear-gradient(135deg,#9a7410,#59420a)!important;border:1px solid #f5d45c!important;color:#fff!important}
-#wazaif-root .wz-hero-reader .wz-expected-early small,
-#wazaif-root .wz-hero-reader .wz-expected-early strong{color:#fff!important}
+#wazaif-root .wz-hero-reader.wz-ayat-fixed-reader .wz-reader-summary-row .wz-hero-tile{min-width:0!important;overflow:hidden}
+#wazaif-root .wz-hero-reader.wz-ayat-fixed-reader .wz-expected-late{background:linear-gradient(135deg,#8b1717,#571010)!important;border:1px solid #ff7777!important;color:#fff!important}
+#wazaif-root .wz-hero-reader.wz-ayat-fixed-reader .wz-expected-late small,
+#wazaif-root .wz-hero-reader.wz-ayat-fixed-reader .wz-expected-late strong{color:#fff!important}
+#wazaif-root .wz-hero-reader.wz-ayat-fixed-reader .wz-expected-on-time{background:linear-gradient(135deg,#087b45,#064b31)!important;border:1px solid #65e39b!important;color:#fff!important}
+#wazaif-root .wz-hero-reader.wz-ayat-fixed-reader .wz-expected-on-time small,
+#wazaif-root .wz-hero-reader.wz-ayat-fixed-reader .wz-expected-on-time strong{color:#fff!important}
+#wazaif-root .wz-hero-reader.wz-ayat-fixed-reader .wz-expected-early{background:linear-gradient(135deg,#9a7410,#59420a)!important;border:1px solid #f5d45c!important;color:#fff!important}
+#wazaif-root .wz-hero-reader.wz-ayat-fixed-reader .wz-expected-early small,
+#wazaif-root .wz-hero-reader.wz-ayat-fixed-reader .wz-expected-early strong{color:#fff!important}
