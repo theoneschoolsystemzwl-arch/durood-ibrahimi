@@ -2498,10 +2498,13 @@ function clearActivity(){
 function activityAllowed(row){
  const viewer=currentUser(),who=activityPeople.get(row.uid);
  if(!viewer||!row.viewer||viewer.uid!==row.viewer||!who||who.side!==row.side||viewer.deleted||viewer.disabled)return false;
+ // Login/logout/online presence is private to the Owner; reading activity remains community-scoped.
+ if(row.kind!=="tap"&&viewer.isOwner!==true)return false;
  return viewer.isOwner===true||(viewer.gender===(who.side==="female"?"Female":"Male")&&window.duroodCurrentSide===who.side);
 }
 const activityDuration=15000;
 function onlineBadge(){
+ if(currentUser()?.isOwner!==true)return "";
  return '<span class="profile-online" data-online-badge data-empty role="status" aria-live="polite"><bdi dir="ltr">—</bdi><i aria-hidden="true"></i></span>';
 }
 function refreshOnlineBadge(){
@@ -3493,7 +3496,7 @@ function readerList(){
    const lastReading=Math.max(row.lastTap||0,row.lastManual||0);
    const seconds=Math.max(0,Math.floor((now-lastReading)/1000));
    const presenceReady=shared&&!ownerPresence?familyPresence.has(row.uid):window.duroodMemberLoginStatus?.presenceReady===true;
-   const status=!presenceReady?tr("Status unknown","اسٹیٹس نامعلوم"):active?tr("Online · reading","آن لائن · تسبیح جاری"):online?tr("Online","آن لائن"):tr("Offline","آف لائن");
+   const status=currentUser()?.isOwner!==true?"":!presenceReady?tr("Status unknown","اسٹیٹس نامعلوم"):active?tr("Online · reading","آن لائن · تسبیح جاری"):online?tr("Online","آن لائن"):tr("Offline","آف لائن");
    // Join the reader UID to the authenticated member directory, never guess an ID or level.
    const person=users.find(member=>member.uid===row.uid);
    const meta=shared?familyDisplayMeta.get(row.uid):null;
@@ -3511,7 +3514,7 @@ function readerList(){
      '<span class="dashboard-reader-avatar">'+picture+'</span>'+
      '<span class="reader-person"><b>'+esc(person?.name||row.name)+'</b>'+
        '<span class="reader-meta"><bdi dir="ltr">'+memberId+'</bdi><span> · '+tr('Level','لیول')+' '+esc(level)+'</span></span>'+
-       '<small>'+status+' · '+
+       '<small>'+(status?status+' · ':'')+
        tr("Last reading","آخری شمار")+' '+(lastReading?(seconds<60?formatNumber(seconds)+tr("s ago"," سیکنڈ پہلے"):timeFormat.format(new Date(lastReading))):"—")+
        '</small><small>'+tr("Tasbih: ","تسبیح: ")+displayNumber(Number(row.total)||0)+' · '+tr("Offline: ","آف لائن: ")+displayNumber(Number(row.manualTotal)||0)+'</small></span><strong class="dashboard-reader-count" title="'+tr('Saved count / daily target','محفوظ شمار / روزانہ ہدف')+'"><bdi dir="ltr" style="white-space:nowrap;font-size:clamp(.72rem,3.2vw,1.05rem)">'+countMarkup+'</bdi></strong>'+dailyProgressMarkup(row,"compact",readerDayLabel())+'</li>';
  }).join('')+'</ol>';
