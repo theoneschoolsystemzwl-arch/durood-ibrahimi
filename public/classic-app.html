@@ -7965,8 +7965,12 @@ function watchMemberLogins(uid,isOwner,side){
   stopMemberLoginWatch();loginWatchUid=key;
   const state={viewerUid:uid,side,ownerView:isOwner,leases:new Map(),history:new Map(),leasesReady:false,presence:new Map(),presenceReady:false};
   const publish=()=>{if(loginWatchUid===key&&auth.currentUser?.uid===uid)bridge.memberLoginStatus(uid,state);};
+  // Emergency read-quota guard: only the owner dashboard subscribes to the shared
+  // presence collection. Subscribing every member device to all same-side presence
+  // documents multiplies initial reads and every presence update by the member count.
+  if(!isOwner){publish();return;}
   let presenceStarted=false,leasesStarted=false;
-  const presenceQuery=isOwner?collection(db,"memberPresence"):query(collection(db,"memberPresence"),where("gender","==",side));
+  const presenceQuery=collection(db,"memberPresence");
   loginWatchStops.push(onSnapshot(presenceQuery,{includeMetadataChanges:true},snap=>{
     if(snap.metadata.fromCache)return;
     const map=new Map();for(const d of snap.docs){const row=d.data();const seen=row.seen?.toMillis?.()||0;map.set(row.uid,Math.max(map.get(row.uid)||0,seen));}
