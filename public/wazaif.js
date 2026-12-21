@@ -208,7 +208,7 @@ function fixedPlanMarkup(task,reader=false){
  const estimatedDate=estimate===0?today:estimate===null?"":addDays(today,Math.max(0,estimate-1));
  const dateTile=(label,date)=>'<div class="wz-stat"><small>'+label+'</small><strong dir="ltr">'+esc(date)+'</strong></div>';
  const statTile=(label,value,id="",due)=>'<div class="wz-stat"'+(due?' data-wz-due="'+due+'"':"")+'><small>'+label+'</small><strong'+(id?' id="'+id+'"':'')+'>'+fmtSigned(value)+'</strong></div>';
- const dailyTile=statTile(p.continuing?"ڈیلی ہدف":"روزانہ مطلوبہ تعداد",p.daily);
+ const dailyTile=statTile(p.continuing?"ڈیلی ہدف":"روزانہ مطلوبہ تعداد",p.continuing?p.daily:oneDayTarget);
  return '<section class="wz-fixed-plan" aria-label="فکس وظیفے کی پیش رفت">'+
  '<div class="wz-plan-tiles">'+
  (dateEnabled?statTile("اصل دن",p.days)+statTile(p.continuing?"موجودہ دن":"مکمل دن",p.continuing?p.currentDay:p.elapsed)+
