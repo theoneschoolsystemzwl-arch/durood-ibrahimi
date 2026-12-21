@@ -1295,12 +1295,12 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 }
 #wazaif-root .wz-hero-reader .wz-hero-topstats .wz-hero-stat small{
  display:block!important;max-width:100%!important;white-space:nowrap!important;
- font-size:clamp(.516rem,2.16vw,.84rem)!important;line-height:1.25!important;
+ font-size:clamp(.619rem,2.59vw,1.008rem)!important;line-height:1.25!important;
  text-align:center!important;overflow:hidden!important;
 }
 #wazaif-root .wz-hero-reader .wz-hero-topstats .wz-hero-stat strong{
  display:block!important;max-width:100%!important;white-space:nowrap!important;
- font-size:clamp(.744rem,3.06vw,1.14rem)!important;line-height:1.15!important;
+ font-size:clamp(.893rem,3.67vw,1.368rem)!important;line-height:1.15!important;
  text-align:center!important;overflow:hidden!important;text-overflow:clip!important;
 }
 #wazaif-root .wz-hero-reader .wz-reader-summary-row .wz-hero-tile{min-width:0!important;overflow:hidden}
