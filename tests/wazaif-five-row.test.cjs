@@ -99,7 +99,7 @@ assert(reader.indexOf("wz-hero-six")<reader.indexOf("wz-hero-topstats"),"lifetim
 assert.equal((reader.match(/heroStat\(/g)||[]).length,11,"Ayat-ul-Kursi keeps four lifetime stats; other Wazaif retain three");
 assert(src.includes("showAyatDates?\' wz-ayat-fixed-reader\':\'\'"),"only Ayat-ul-Kursi gets its dedicated reader class");
 const ayatCss=css.slice(css.indexOf("/* Ayat-ul-Kursi reader:"));
-assert(ayatCss.includes("#wazaif-root .wz-hero-reader.wz-ayat-fixed-reader .wz-hero-topstats"),"four-box layout is scoped to Ayat-ul-Kursi");
+assert(ayatCss.includes("#wazaif-root .wz-hero-reader.wz-ayat-fixed-reader .wz-hero-topstats"),"W2 four-box layout is isolated to its own reader");
 assert(!ayatCss.includes(".wz-hero-reader .wz-hero-topstats"),"other fixed, daily and open readers keep their own layout");
 assert(!reader.includes("wz-time-three")&&!reader.includes("readingTimesMarkup(record)"),"remove total time breakdown cards");
 assert(!reader.includes("تسبیح کی منتخب تاریخ")&&!reader.includes("wz-selected-source"),"remove redundant selected-day labels");
