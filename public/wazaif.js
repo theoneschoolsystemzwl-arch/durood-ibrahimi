@@ -1593,10 +1593,10 @@ function readerMarkup(group){
  heroTile(group?"میرا آج پڑھا":"آج پڑھا",fmt(group?ownGroupDay(today):s.todayCount),"book","wz-mini-today")+
  heroTile("آج باقی",fmtSigned(group?Math.max(0,s.dailyGoal-ownGroupDay(today)):s.dayLeft),"hourglass","wz-mini-left")+'</div>')+
  (group?"":'<div class="wz-hero-topstats">'+
- heroStat("کل پڑھی گئی تعداد",fmt(s.total),"book","wz-hero-total")+
  (showDates?heroStat("روزانہ ہدف",fmtSigned(s.dailyGoal),"target","wz-hero-daily-goal"):"")+
- (group?"":heroStat(s.continuing?"مجموعی باقی":"باقی",fmt(s.left),"hourglass","wz-hero-left",overallDue(s.left))+
- heroStat(s.continuing?"کل ہدف":s.daily?"اب تک کا کل ہدف":"مجموعی ہدف",fmt(s.totalGoal),"target","wz-hero-goal"))+
+ heroStat("ٹوٹل پڑھا گیا",fmt(s.total),"book","wz-hero-total")+
+ (group?"":heroStat("ٹوٹل باقی",fmt(s.left),"hourglass","wz-hero-left",overallDue(s.left))+
+ heroStat("کل ہدف",fmt(s.totalGoal),"target","wz-hero-goal"))+
  '</div>')+
  (group?"":(w.kind==="long"?longPlanMarkup(w):""))+
  '<div class="wz-progress-trio'+(group?'':' wz-personal-progress')+'" role="group" aria-label="مجموعی اور روزانہ ہدف">'+
