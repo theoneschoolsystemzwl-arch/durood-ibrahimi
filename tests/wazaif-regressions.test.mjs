@@ -56,6 +56,8 @@ assert.equal(correctedShared.endDate,"");
 assert.equal(correctedShared.total,0);
 assert(source.includes('const historyCorrection=kind==="daily"&&scope==="start"'));
 assert(source.includes('const dayGoal=daily?targetForDay(task,today):null;'));
+assert(source.includes('/(?:آیت|آیۃ|آية|آیة)\\s*الکرسی|ayat.?ul.?kursi/i.test(w.title||"")'),
+  "Ayat-ul-Kursi reader summary must recognize Arabic, Urdu and transliterated title spellings");
 
 assert.equal(f.targetForDay(paused,"2026-11-21"),0);
 assert.equal(f.targetForDay(paused,"2026-11-23"),0);
