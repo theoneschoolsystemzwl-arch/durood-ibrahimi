@@ -1238,8 +1238,8 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 .reader-list li>strong {float:inline-end;color:var(--deep)}
 </style>
 <link rel="stylesheet" href="./emerald.css?v=3">
-<link rel="stylesheet" href="./wazaif.css?v=ayat-four-box-compact-font20-20261222">
-<link rel="stylesheet" href="./wazaif-rollover.css?v=w3-w7-dashboard-layout-20261222-v9">
+<link rel="stylesheet" href="./wazaif.css?v=wazifa-pdf-recovery-20261217-v83">
+<link rel="stylesheet" href="./wazaif-rollover.css?v=wazifa-pdf-recovery-20261217-v83">
 <script defer src="./pull-refresh.js?v=no-pull-refresh-20261217-v87"></script>
 <link rel="stylesheet" href="./prayer-calendar-fix.css?v=ledger-no-scroll-20261123-v6">
 
@@ -1926,7 +1926,7 @@ recovery-notices[hidden]{display:none!important}
 <noscript>Enable JavaScript to use this demo.</noscript>
 <script src="./hijri-session.js?v=hijri-first-year-count-20261126-v1"></script>
 <script src="./ui-locale.js?v=five-themes-welcome-20261127-v1"></script>
-<script src="./static-locale.js?v=pre-first-deploy-ayat-layout-v1"></script>
+<script src="./static-locale.js?v=wazifa-pdf-recovery-20261217-v83"></script>
 <script>
 'use strict';
 
@@ -7032,7 +7032,7 @@ document.addEventListener('keydown',event => {
 
 <script type="module">
 import "./profile-contacts.js";
-import "./wazaif.js?release=w3-w7-dashboard-layout-20261222-v9";
+import "./wazaif.js?release=group-activity-20261220-v97";
 import {qazaReadSpark,qazaSaveSpark} from "./qaza-firebase.js?v=qaza-audit-1";
 import "./owner-recovery.js?v=recovery-bell-20261129-v4";
 import {auth,db} from "./firebase-client.js";
@@ -7574,13 +7574,19 @@ function observeCounters(side){
   async function loadDailyProgressHistory(){
     if(progressLoading||!stillCurrent())return;
     const today=globalDay(),tasks=[];
+    // Quota guard: the dashboard only preloads the most recent 30 days of
+    // reader-level history. Older Firestore records remain untouched and can
+    // still be accessed from date-specific history views; do not fan out a
+    // full member-by-member history scan on every dashboard login.
+    const recentFloor=targetAddDays(today,-30);
     for(const gender of (currentProfile?.role==="owner"?["male","female"]:[side])){
       const earliest=[...dailyProgressDirectory.values()].filter(r=>r.meta.gender===gender&&targetDateValid(r.meta.joined)&&Array.isArray(r.daily)).map(r=>{
         const first=r.daily.filter(g=>targetDateValid(g.date)&&Number.isSafeInteger(g.goal)&&g.goal>0).sort((a,b)=>a.date.localeCompare(b.date))[0];
         return first?(r.meta.joined>first.date?r.meta.joined:first.date):null;
       }).filter(Boolean).sort()[0];
       if(!earliest)continue;
-      for(let day=earliest;day<today;day=targetAddDays(day,1)){
+      const from=earliest>recentFloor?earliest:recentFloor;
+      for(let day=from;day<today;day=targetAddDays(day,1)){
         const key=gender+"|"+day;
         if(!progressFetched[gender].has(day)&&(progressRetry.get(key)||0)<=Date.now())tasks.push({gender,day,key});
       }
@@ -7965,8 +7971,12 @@ function watchMemberLogins(uid,isOwner,side){
   stopMemberLoginWatch();loginWatchUid=key;
   const state={viewerUid:uid,side,ownerView:isOwner,leases:new Map(),history:new Map(),leasesReady:false,presence:new Map(),presenceReady:false};
   const publish=()=>{if(loginWatchUid===key&&auth.currentUser?.uid===uid)bridge.memberLoginStatus(uid,state);};
+  // Emergency read-quota guard: only the owner dashboard subscribes to the shared
+  // presence collection. Subscribing every member device to all same-side presence
+  // documents multiplies initial reads and every presence update by the member count.
+  if(!isOwner){publish();return;}
   let presenceStarted=false,leasesStarted=false;
-  const presenceQuery=isOwner?collection(db,"memberPresence"):query(collection(db,"memberPresence"),where("gender","==",side));
+  const presenceQuery=collection(db,"memberPresence");
   loginWatchStops.push(onSnapshot(presenceQuery,{includeMetadataChanges:true},snap=>{
     if(snap.metadata.fromCache)return;
     const map=new Map();for(const d of snap.docs){const row=d.data();const seen=row.seen?.toMillis?.()||0;map.set(row.uid,Math.max(map.get(row.uid)||0,seen));}
