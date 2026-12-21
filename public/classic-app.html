@@ -2903,7 +2903,7 @@ function settings(person) {
     for (let i=0;i<3;i++) {
       const hour = Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hour:'2-digit',hourCycle:'h23'}).format(target));
       if (hour===0) break;
-      target.setUTCHours(target.getUTCHours()+(hour>12?-1:1));
+      target.setUTCHours(target.getUTCHours()-hour);
     }
     return target.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})+' ('+Intl.DateTimeFormat().resolvedOptions().timeZone+')';
   };
