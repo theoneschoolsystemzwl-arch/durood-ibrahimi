@@ -1069,7 +1069,7 @@ function formMarkup(){
  '<div class="wz-date-preview" id="wz-date-preview" role="status"></div>'+
  '<label class="wz-toggle" data-wz-group><input type="checkbox" name="active" '+(g&&original.active===false?'':'checked')+'> گروپ وظیفہ فعال رکھیں</label>'+
  '<label class="wz-toggle" data-wz-group><input type="checkbox" name="countAsDurood" '+(!g||original.countAsDurood!==false?'checked':'')+'> یہ درود شریف ہے (مجموعی درود میں بھی شمار کریں)</label>'+
- '<p class="wz-help">گروپ سیٹنگ صرف Owner کو نظر آئے گی؛ ذاتی وظیفہ صرف اپنے اکاؤنٹ میں محفوظ ہوگا۔</p>'+
+ (owner()?'<p class="wz-help">گروپ سیٹنگ صرف Owner کو نظر آئے گی؛ ذاتی وظیفہ صرف اپنے اکاؤنٹ میں محفوظ ہوگا۔</p>':'')+
  (!g&&state.editId?'<button type="button" class="wz-button" data-wazifa-action="save-arabic-only">صرف عربی عبارت محفوظ کریں</button><p class="wz-help">عبارت کی اصلاح سے سابقہ گنتی، ہدف اور تاریخ تبدیل نہیں ہوں گے۔</p>':'')+
  '<button type="submit" class="wz-button wz-primary" '+(state.busy?'disabled':'')+'>محفوظ کریں</button>'+
  (!g&&state.editId&&isDailyPlan(original)&&original.startDate<=readingDay()?'<div class="wz-actions"><button type="button" class="wz-button '+(pausedOn(original,readingDay())?'wz-primary':'')+'" data-wazifa-action="pause-personal" data-wazifa-id="'+esc(state.editId)+'">'+(pausedOn(original,readingDay())?'▶ وظیفہ دوبارہ جاری کریں (Resume)':'⏸ وظیفہ روکیں (Pause)')+'</button></div>':'')+
