@@ -1123,39 +1123,37 @@ function readingTimes(record,live=false){
 function dailyFigures(group,w,record,queued=0){
  const today=group?groupReadingDay():readingDay(),rows=group?[]:datedProgress(record);
  const r=rows.find(row=>row.day===today),entry=record?.dailyLedger?.[today]||{};
- const goal=group?memberGroupDailyGoal(w,today):Number(r?.netGoal??personalEffectiveTarget(w,today));
- const saved=group?ownGroupDay(today):
-  Number(r?.count??(record?.day===today?record.today:0))||0;
- const queuedToday=state.draftDay===today?queued:0;
- const previous=Math.max(0,Number(r?.previousDue||0)),credit=Math.max(0,Number(r?.previousCredit||0));
+ const goal=safeNumber(group?memberGroupDailyGoal(w,today):(r?.netGoal??personalEffectiveTarget(w,today)));
+ const saved=Math.max(0,safeNumber(group?ownGroupDay(today):(r?.count??(record?.day===today?record.today:0))));
+ const queuedToday=state.draftDay===today?Math.max(0,safeNumber(queued)):0;
+ const previous=Math.max(0,safeNumber(r?.previousDue)),credit=Math.max(0,safeNumber(r?.previousCredit));
  const read=saved+queuedToday,sources=readingSources(entry,saved);
- return {goal,previous,tasbih:(group?saved:sources.tasbih)+queuedToday,
-  manual:group?0:sources.manual,read,pending:group?Math.max(0,goal-read):goal-read};
+ const tasbih=safeNumber((group?saved:sources.tasbih)+queuedToday),manual=group?0:safeNumber(sources.manual);
+ return {goal,previous,tasbih,manual,read,pending:safeNumber(group?Math.max(0,goal-read):goal-read)};
 }
 function selectedDayFigures(group,w,record,day=readingDay(),personalId=w?.id||state.readerId){
  const selected=group?groupReadingDay():day;
  const entry=record?.dailyLedger?.[selected]||{};
  const dated=group?null:datedProgress(record).find(item=>item.day===selected);
  const taskId=group?"_group_":personalId;
- const queuedManual=group?0:wzSync.pending(taskId,selected,"manual");
- const queuedTasbih=wzSync.pending(taskId,selected,"tasbih");
- const base=group?ownGroupDay(selected):
-  Math.max(0,Number(dated?.count??entry.count??(record?.day===selected?record.today:0))||0);
+ const queuedManual=group?0:Math.max(0,safeNumber(wzSync.pending(taskId,selected,"manual")));
+ const queuedTasbih=Math.max(0,safeNumber(wzSync.pending(taskId,selected,"tasbih")));
+ const base=Math.max(0,safeNumber(group?ownGroupDay(selected):(dated?.count??entry.count??(record?.day===selected?record.today:0))));
  const source=readingSources(entry,base);
- const dailyGoal=group?memberGroupDailyGoal(w,selected):Number(dated?.goal??targetForDay(w,selected));
+ const dailyGoal=safeNumber(group?memberGroupDailyGoal(w,selected):(dated?.goal??targetForDay(w,selected)));
  // A pending entry on an earlier date must affect the selected day's balance
  // exactly as its confirmed dated ledger entry will after Save.
  const priorQueued=group?0:Object.entries(wzSync.byDay?.(taskId)||{}).reduce(
-  (sum,[date,count])=>date<selected&&date>=record.startDate?sum+Math.max(0,Number(count)||0):sum,0);
- const priorBalance=Math.max(0,Number(dated?.previousCredit)||0)-Math.max(0,Number(dated?.previousDue)||0)+priorQueued;
+  (sum,[date,count])=>date<selected&&date>=record.startDate?sum+Math.max(0,safeNumber(count)):sum,0);
+ const priorBalance=safeNumber(Math.max(0,safeNumber(dated?.previousCredit))-Math.max(0,safeNumber(dated?.previousDue))+priorQueued);
  const previous=Math.max(0,-priorBalance),credit=Math.max(0,priorBalance);
- const goal=group?dailyGoal:dailyGoal+previous-credit;
- const read=base+queuedManual+queuedTasbih;
- const tasbih=(group?base:source.tasbih)+queuedTasbih;
- const manual=(group?0:source.manual)+queuedManual;
+ const goal=safeNumber(group?dailyGoal:dailyGoal+previous-credit);
+ const read=safeNumber(base+queuedManual+queuedTasbih);
+ const tasbih=safeNumber((group?base:safeNumber(source.tasbih))+queuedTasbih);
+ const manual=group?0:safeNumber(safeNumber(source.manual)+queuedManual);
  // Match the existing reminder: today's obligation is settled first, then prior debt.
- const previousRemaining=Math.max(0,previous-Math.max(0,read-Math.max(0,dailyGoal-credit)));
- return {goal,dailyGoal,previousRemaining,priorQueued,tasbih,manual,read,pending:group?Math.max(0,goal-read):goal-read};
+ const previousRemaining=Math.max(0,safeNumber(previous-Math.max(0,read-Math.max(0,dailyGoal-credit))));
+ return {goal,dailyGoal,previousRemaining,priorQueued,tasbih,manual,read,pending:safeNumber(group?Math.max(0,goal-read):goal-read)};
 }
 // Read-only catch-up advice for a personal fixed-duration plan. It never changes
 // the original daily target, carried balance or the saved recitation ledger.
