@@ -202,10 +202,10 @@ function fixedPlanMarkup(task,reader=false){
  const visible=visibleWazifaPeriod(task);
  const dateEnabled=true;
  const today=readingDay();
- const elapsedForPace=dayOk(task.startDate)&&today>=task.startDate?Math.max(1,dayDistance(task.startDate,today)+1):0;
- const average=elapsedForPace?p.total/elapsedForPace:0;
- const estimate=p.remainingCount===0?0:average>0?Math.ceil(p.remainingCount/average):null;
- const estimatedDate=estimate===0?today:estimate===null?"":addDays(today,estimate);
+ const oneDayTarget=p.days>0?Math.ceil(Math.max(0,Number(task.goal)||0)/p.days):0;
+ const estimate=p.remainingCount===0?0:oneDayTarget>0?Math.ceil(p.remainingCount/oneDayTarget):null;
+ // Days needed includes today as the first available reading day.
+ const estimatedDate=estimate===0?today:estimate===null?"":addDays(today,Math.max(0,estimate-1));
  const dateTile=(label,date)=>'<div class="wz-stat"><small>'+label+'</small><strong dir="ltr">'+esc(date)+'</strong></div>';
  const statTile=(label,value,id="",due)=>'<div class="wz-stat"'+(due?' data-wz-due="'+due+'"':"")+'><small>'+label+'</small><strong'+(id?' id="'+id+'"':'')+'>'+fmtSigned(value)+'</strong></div>';
  const dailyTile=statTile(p.continuing?"ڈیلی ہدف":"روزانہ مطلوبہ تعداد",p.daily);
