@@ -45,3 +45,11 @@ test("each reader keeps its own layout rules; no global mobile override leaks in
   assert.ok(html.includes(":root[data-theme] .group-reader-compact .reader-blue-strip{grid-template-columns:repeat(2,minmax(0,1fr))"));
   assert.doesNotMatch(html,/\.reader \.pace-grid>\*\{grid-column:auto!important/);
 });
+
+test("Wazifa reader metrics use responsive minimum widths and separate progress blocks",()=>{
+  assert.ok(html.includes("repeat(auto-fit,minmax(min(100%,140px),1fr))"));
+  assert.ok(html.includes('id="read-goal-percent"'));
+  assert.ok(html.includes('id="read-goal-note"'));
+  assert.ok(html.includes("grid-template-columns:minmax(0,1fr) auto"));
+  assert.ok(html.includes("font-variant-numeric:tabular-nums"));
+});
