@@ -231,7 +231,7 @@ function fixedPlanMarkup(task,reader=false){
  (p.continuing?fmt(p.days)+' دن مکمل + '+fmt(p.extraDays)+' اضافی':p.elapsed+' / '+p.days)+'</strong></div>'+
  '<progress class="wz-plan-progress wz-days-progress" max="'+p.days+'" value="'+p.elapsed+'" aria-label="مکمل شدہ دن"></progress>':"")+
  '<p class="wz-plan-foot">'+(p.continuing?'+'+fmt(p.extraDays)+' اضافی دن · روزانہ ہدف '+fmtSigned(p.daily)+' · مجموعی باقی '+fmt(p.remainingCount):
-  'باقی '+p.remaining+' دن · باقی تعداد '+fmt(p.remainingCount))+'</p></section>';
+  (dateEnabled?'باقی '+p.remaining+' دن · ':'')+'باقی تعداد '+fmt(p.remainingCount)+(dateEnabled?'':' · اندازاً باقی '+(estimate===null?'—':fmt(estimate))+' دن'))+'</p></section>';
 }
 function fixedReaderSummaryMarkup(task,readerState){
  if(task?.kind!=="fixed")return "";
