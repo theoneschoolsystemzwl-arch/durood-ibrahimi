@@ -101,7 +101,7 @@ assert(src.includes("showAyatDates?\' wz-ayat-fixed-reader\':\'\'"),"only Ayat-u
 assert(src.includes('showDates && w.kind==="fixed" &&'),"W2 layout guard: fixed plan only");
 const ayatCss=css.slice(css.indexOf("/* Ayat-ul-Kursi: fixed four-column stats on every phone width. */"));
 assert(ayatCss.includes("#wazaif-root .wz-hero-reader.wz-ayat-fixed-reader .wz-hero-topstats"),"W2 four-box layout is isolated to its own reader");
-assert(!ayatCss.includes(".wz-hero-reader .wz-hero-topstats"),"other fixed, daily and open readers keep their own layout");
+assert(!ayatCss.includes(".wz-hero-reader .wz-hero-topstats"),"daily, open, group and other fixed readers stay outside W2 overrides");
 assert(!reader.includes("wz-time-three")&&!reader.includes("readingTimesMarkup(record)"),"remove total time breakdown cards");
 assert(!reader.includes("تسبیح کی منتخب تاریخ")&&!reader.includes("wz-selected-source"),"remove redundant selected-day labels");
 assert(reader.includes('data-wazifa-action="open-date-picker"')&&reader.includes('data-wazifa-action="save-taps"'));
