@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'firestore.rules'
+      - 'public/classic-app.html'
       - '.github/workflows/firebase-deploy.yml'
 concurrency:
   group: firebase-spark-deploy
@@ -40,7 +41,6 @@ jobs:
           python -m pip install --quiet google-auth requests
           python scripts/publish-firestore-rules.py
       - name: Publish free Firebase Hosting on manual request
-        if: github.event_name == 'workflow_dispatch'
         run: |
           npm install --global firebase-tools@15
           firebase deploy --project durood-e-ibrahimi-global-c74e0 --only hosting --non-interactive
