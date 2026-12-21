@@ -37,10 +37,11 @@ test("missing and unsafe values stay unavailable instead of leaking NaN",()=>{
   assert.equal(pendingOverflow.total,null);
 });
 
-test("RTL mobile layout has independent formula/progress rows and safe navigation tracks",()=>{
-  assert.match(html,/id="rtl-tasbeeh-dashboard-safety"/);
-  assert.match(html,/\.reader \.reader-goal-note\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
-  assert.match(html,/\.reader \.reader-progress progress\{display:block;width:100%/);
-  assert.match(html,/\.bottom-nav \.nav-inner\{display:grid;grid-auto-flow:column;grid-auto-columns:minmax\(0,1fr\)/);
-  assert.match(html,/@media\(max-width:360px\)/);
+test("each reader keeps its own layout rules; no global mobile override leaks into Wazaif types",()=>{
+  assert.doesNotMatch(html,/id="rtl-tasbeeh-dashboard-safety"/);
+  assert.ok(!html.includes(".reader .group-counter-grid{display:grid;grid-template-columns:minmax(0,1fr)"));
+  assert.ok(html.includes(":root[data-theme] .group-reader-compact .reader-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))"));
+  assert.ok(html.includes(":root[data-theme] .group-reader-compact .pace-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))"));
+  assert.ok(html.includes(":root[data-theme] .group-reader-compact .reader-blue-strip{grid-template-columns:repeat(2,minmax(0,1fr))"));
+  assert.doesNotMatch(html,/\.reader \.pace-grid>\*\{grid-column:auto!important/);
 });

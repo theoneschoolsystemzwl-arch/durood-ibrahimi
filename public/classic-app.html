@@ -1921,59 +1921,6 @@ recovery-notices[hidden]{display:none!important}
 </style>
 <style id="disable-pull-refresh">html,body{overscroll-behavior-y:none!important}</style>
 
-<style id="rtl-tasbeeh-dashboard-safety">
-/* Mobile RTL safety: layout-only rules; no reading or persistence behavior changes. */
-.reader,.reader .reader-inner,.reader .group-counter-grid,.reader .reader-progress,
-.reader .pace-grid,.reader .reader-actions,.reader .durood-copy,
-.reader .reader-utility,.reader .reader-history{box-sizing:border-box;min-width:0;max-width:100%}
-.reader .group-counter-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;direction:rtl}
-.reader .group-counter-grid>.reader-top-strip,
-.reader .group-counter-grid>.reader-blue-strip,
-.reader .group-counter-grid>.reader-totals-strip,
-.reader .group-counter-grid>.reader-daily-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-width:0;width:100%;direction:rtl}
-.reader .group-counter-grid>.reader-group-hero{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0;width:100%;direction:rtl}
-.reader .group-counter-grid .reader-metric,
-.reader .group-counter-grid .reader-group-hero>div{min-width:0;max-width:100%;overflow:hidden;text-align:center}
-.reader .group-counter-grid .reader-metric small,
-.reader .group-counter-grid .reader-metric strong,
-.reader .group-counter-grid .reader-group-hero small,
-.reader .group-counter-grid .reader-group-hero strong{display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
-.reader .reader-progress{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-block:10px}
-.reader .reader-goal-note{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0;direction:ltr;text-align:center;overflow-wrap:anywhere}
-.reader .reader-goal-note strong{display:block;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;line-height:1.6}
-.reader .reader-progress progress{display:block;width:100%;min-width:0;max-width:100%;height:8px}
-.reader .reader-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;direction:rtl}
-.reader .reader-actions .button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;padding-inline:5px}
-.reader .pace-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;direction:rtl}
-.reader .pace-grid>*{grid-column:auto!important;grid-row:auto!important;min-width:0;max-width:100%}
-.reader .pace-grid .reader-metric small,.reader .pace-grid .reader-metric strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
-.reader .group-save-inline{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
-.reader .dial{max-width:100%;min-width:0;touch-action:manipulation}
-.reader .durood-copy{overflow-wrap:anywhere;word-break:normal}
-.reader .reader-utility,.reader .read-status{min-width:0;overflow-wrap:anywhere}
-.reader .reader-history{min-width:0;overflow-x:auto}
-.reader .reader-inner button,.reader .reader-inner input,.reader .reader-inner select{max-width:100%}
-.bottom-nav{box-sizing:border-box;padding-inline:max(5px,env(safe-area-inset-left)) max(5px,env(safe-area-inset-right));padding-bottom:max(6px,env(safe-area-inset-bottom))}
-.bottom-nav .nav-inner{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;width:100%;min-width:0;max-width:100%;overflow:hidden}
-.bottom-nav .nav{min-width:0;max-width:100%;width:100%;flex:initial;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bottom-nav .nav span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
-@media(min-width:361px) and (max-width:430px){
- .reader .group-counter-grid>.reader-top-strip,
- .reader .group-counter-grid>.reader-blue-strip,
- .reader .group-counter-grid>.reader-totals-strip,
- .reader .group-counter-grid>.reader-daily-strip{gap:5px}
- .reader .reader-metric{padding:6px 4px}
-}
-@media(max-width:360px){
- .reader .group-counter-grid>.reader-top-strip,
- .reader .group-counter-grid>.reader-blue-strip,
- .reader .group-counter-grid>.reader-totals-strip,
- .reader .group-counter-grid>.reader-daily-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
- .reader .reader-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
- .reader .pace-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
- .reader .pace-grid .group-save-inline{grid-column:1/-1!important}
-}
-</style>
 </head>
 <body>
 <div id="app"></div>
