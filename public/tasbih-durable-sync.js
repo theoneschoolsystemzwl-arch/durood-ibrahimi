@@ -31,7 +31,7 @@ export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},auto
  function valid(op){
   return op&&typeof op.taskId==="string"&&op.taskId.length>0&&op.taskId.length<=50&&
    /^\d{4}-\d{2}-\d{2}$/.test(op.day)&&["tasbih","manual"].includes(op.source)&&
-   Number.isSafeInteger(op.count)&&op.count>=1&&op.count<=1000&&
+   Number.isSafeInteger(op.count)&&op.count>=1&&op.count<=10000&&
    Number.isSafeInteger(op.durationMs)&&op.durationMs>=0&&op.durationMs<=86400000&&
    Number.isSafeInteger(op.intervals)&&op.intervals>=0&&op.intervals<=op.count;
  }
