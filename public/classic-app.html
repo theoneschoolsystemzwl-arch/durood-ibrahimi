@@ -1920,6 +1920,60 @@ recovery-notices[hidden]{display:none!important}
 @media(max-height:620px){:root[data-theme] .group-reader-compact .dial:not(.is-floating){width:clamp(112px,36vw,154px)}}
 </style>
 <style id="disable-pull-refresh">html,body{overscroll-behavior-y:none!important}</style>
+
+<style id="rtl-tasbeeh-dashboard-safety">
+/* Mobile RTL safety: layout-only rules; no reading or persistence behavior changes. */
+.reader,.reader .reader-inner,.reader .group-counter-grid,.reader .reader-progress,
+.reader .pace-grid,.reader .reader-actions,.reader .durood-copy,
+.reader .reader-utility,.reader .reader-history{box-sizing:border-box;min-width:0;max-width:100%}
+.reader .group-counter-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;direction:rtl}
+.reader .group-counter-grid>.reader-top-strip,
+.reader .group-counter-grid>.reader-blue-strip,
+.reader .group-counter-grid>.reader-totals-strip,
+.reader .group-counter-grid>.reader-daily-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-width:0;width:100%;direction:rtl}
+.reader .group-counter-grid>.reader-group-hero{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0;width:100%;direction:rtl}
+.reader .group-counter-grid .reader-metric,
+.reader .group-counter-grid .reader-group-hero>div{min-width:0;max-width:100%;overflow:hidden;text-align:center}
+.reader .group-counter-grid .reader-metric small,
+.reader .group-counter-grid .reader-metric strong,
+.reader .group-counter-grid .reader-group-hero small,
+.reader .group-counter-grid .reader-group-hero strong{display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+.reader .reader-progress{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-block:10px}
+.reader .reader-goal-note{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0;direction:ltr;text-align:center;overflow-wrap:anywhere}
+.reader .reader-goal-note strong{display:block;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;line-height:1.6}
+.reader .reader-progress progress{display:block;width:100%;min-width:0;max-width:100%;height:8px}
+.reader .reader-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;direction:rtl}
+.reader .reader-actions .button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;padding-inline:5px}
+.reader .pace-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;direction:rtl}
+.reader .pace-grid>*{grid-column:auto!important;grid-row:auto!important;min-width:0;max-width:100%}
+.reader .pace-grid .reader-metric small,.reader .pace-grid .reader-metric strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+.reader .group-save-inline{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.reader .dial{max-width:100%;min-width:0;touch-action:manipulation}
+.reader .durood-copy{overflow-wrap:anywhere;word-break:normal}
+.reader .reader-utility,.reader .read-status{min-width:0;overflow-wrap:anywhere}
+.reader .reader-history{min-width:0;overflow-x:auto}
+.reader .reader-inner button,.reader .reader-inner input,.reader .reader-inner select{max-width:100%}
+.bottom-nav{box-sizing:border-box;padding-inline:max(5px,env(safe-area-inset-left)) max(5px,env(safe-area-inset-right));padding-bottom:max(6px,env(safe-area-inset-bottom))}
+.bottom-nav .nav-inner{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;width:100%;min-width:0;max-width:100%;overflow:hidden}
+.bottom-nav .nav{min-width:0;max-width:100%;width:100%;flex:initial;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bottom-nav .nav span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:361px) and (max-width:430px){
+ .reader .group-counter-grid>.reader-top-strip,
+ .reader .group-counter-grid>.reader-blue-strip,
+ .reader .group-counter-grid>.reader-totals-strip,
+ .reader .group-counter-grid>.reader-daily-strip{gap:5px}
+ .reader .reader-metric{padding:6px 4px}
+}
+@media(max-width:360px){
+ .reader .group-counter-grid>.reader-top-strip,
+ .reader .group-counter-grid>.reader-blue-strip,
+ .reader .group-counter-grid>.reader-totals-strip,
+ .reader .group-counter-grid>.reader-daily-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .reader .reader-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .reader .pace-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .reader .pace-grid .group-save-inline{grid-column:1/-1!important}
+}
+</style>
 </head>
 <body>
 <div id="app"></div>
@@ -4243,15 +4297,18 @@ function readerConfirmedTotal(){
 }
 function groupReaderLiveFigures(goal,prior,savedToday,savedTotal,pendingToday,pendingTotal,held=null){
   const valid=n=>Number.isSafeInteger(n)&&n>=0;
-  const amount=(saved,pending,hold)=>held?
-    (valid(hold)?Math.max(valid(saved)?saved:0,hold):valid(saved)?saved:null):
-    valid(saved)?saved+(valid(pending)?pending:0):null;
+  const safeAdd=(a,b)=>valid(a)&&valid(b)&&Number.isSafeInteger(a+b)?a+b:null;
+  const amount=(saved,pending,hold)=>{
+    if(held)return valid(hold)?Math.max(valid(saved)?saved:0,hold):valid(saved)?saved:null;
+    return valid(saved)?safeAdd(saved,valid(pending)?pending:0):null;
+  };
   const today=amount(savedToday,pendingToday,held?.today),total=amount(savedTotal,pendingTotal,held?.total);
-  const combinedGoal=valid(goal)&&valid(prior)?goal+prior:null;
+  const combinedGoal=safeAdd(goal,prior);
   const remaining=combinedGoal!==null&&today!==null?Math.max(0,combinedGoal-today):null;
   const dailyRemaining=valid(goal)&&today!==null?Math.max(0,goal-today):null;
-  const previousOutstanding=remaining!==null&&dailyRemaining!==null?remaining-dailyRemaining:null;
-  const percent=combinedGoal!==null&&today!==null?(combinedGoal===0?100:Math.min(100,Math.round(today*1000/combinedGoal)/10)):null;
+  const previousOutstanding=remaining!==null&&dailyRemaining!==null&&Number.isSafeInteger(remaining-dailyRemaining)?remaining-dailyRemaining:null;
+  const ratio=combinedGoal!==null&&combinedGoal>0&&today!==null?today/combinedGoal:null;
+  const percent=combinedGoal===0&&today!==null?100:ratio!==null&&Number.isFinite(ratio)?Math.min(100,Math.max(0,Math.round(ratio*1000)/10)):null;
   return {today,total,combinedGoal,remaining,dailyRemaining,previousOutstanding,percent};
 }
 // Only the visible Durood reader opts in to journal previews. All other
@@ -4266,25 +4323,29 @@ window.duroodGroupCounterSummary=(asDurood=true,includeLive=false)=>{
  const readDays=entries?entries.filter(([,n])=>n>0).length:null;
  const total=asDurood?(includeLive?readerConfirmedTotal():verifiedOwnDuroodTotal()):memberGroupSummary===null?null:valid(memberGroupSummary.total??0);
  const goal=hasMemberDailyGoal(today)?memberGroupTargets(today).dailyGoal:null;
- const ownToday=asDurood?Math.max(dayCount(person,today),groupKnownDayRead(person,today,true)??0):entries?valid(memberGroupDays[today]??0):null;
+ const localToday=valid(dayCount(person,today))?dayCount(person,today):null;
+ const verifiedToday=groupKnownDayRead(person,today,true);
+ const ownToday=asDurood?(localToday===null&&verifiedToday===null?null:Math.max(localToday??0,verifiedToday??0)):entries?valid(memberGroupDays[today]??0):null;
  const joinedDay=joined?globalDateKey(joined):null;
  const membershipDays=joinedDay&&targetDateValid(joinedDay)&&joinedDay<=today?Math.round((Date.parse(today+"T00:00:00Z")-Date.parse(joinedDay+"T00:00:00Z"))/targetDayMs):null;
  const annualGoal=memberSessionPlan({joined:joinedDay,daily:memberReaderGoalRows},today,targetProjectionPeriod(dashboardGroupSettings,today)).annual;
  const dateLedger=groupMemberDateLedger(person,joinedDay,today,asDurood,ownToday);
  const last=dateLedger.at(-1);
  // Accrued target uses each actual dated goal; surplus never reduces a future goal.
- const targetToDate=goal!==null&&dateLedger.length?dateLedger.reduce((sum,row)=>sum+row.goal,0):null;
+ const targetToDate=goal!==null&&dateLedger.length?dateLedger.reduce((sum,row)=>Number.isSafeInteger(sum+row.goal)?sum+row.goal:NaN,0):null;
+ const safeTargetToDate=Number.isSafeInteger(targetToDate)&&targetToDate>=0?targetToDate:null;
  const dailyBalance={previousDue:last?.previousDue??null,remaining:goal===null?null:last?.remaining??(ownToday===null?null:Math.max(0,goal-ownToday))};
  // Add today's already-settled surplus back to obtain the previous debt at
  // the start of today. This baseline keeps goal + previous - read exact.
- const priorAtStart=last?.previousDue==null?null:last.previousDue+last.usedForPrevious;
+ const priorCandidate=last?.previousDue==null?null:last.previousDue+last.usedForPrevious;
+ const priorAtStart=Number.isSafeInteger(priorCandidate)&&priorCandidate>=0?priorCandidate:null;
  const live=asDurood&&includeLive?groupReaderLiveFigures(goal,priorAtStart,ownToday,total,
-   Math.max(0,Number(readerPendingTotals[today])||0),
-   Object.values(readerPendingTotals).reduce((n,v)=>n+(Number(v)||0),0),
+   Number.isSafeInteger(Number(readerPendingTotals[today]))&&Number(readerPendingTotals[today])>=0?Number(readerPendingTotals[today]):0,
+   Object.values(readerPendingTotals).reduce((n,v)=>{const value=Number(v);return Number.isSafeInteger(value)&&value>=0&&Number.isSafeInteger(n+value)?n+value:NaN;},0),
    readerSyncPreview?.uid===person.uid&&readerSyncPreview.day===today?readerSyncPreview:null):null;
  const readTotal=live?live.total:total;
  // This is actual lifetime surplus, informational only; never prepay future days.
- const surplusToDate=valid(readTotal)!==null&&valid(targetToDate)!==null?Math.max(0,readTotal-targetToDate):null;
+ const surplusToDate=valid(readTotal)!==null&&safeTargetToDate!==null?Math.max(0,readTotal-safeTargetToDate):null;
  const identity=groupIdentity(person);
  const leader=identity?.membership?users.find(p=>p.uid===person.inviterUid&&p.gender===person.gender):identity?.owned?person:null;
  const joinedCode=leader&&identity?serial(leader.id)+" "+(identity.membership?identity.membership.replace(/[0-9]+$/,""):identity.owned)+"1":"—";
@@ -4430,8 +4491,9 @@ function updateClock() {
   clock.textContent=compactTasbihClock(measured);
   // First tap starts time; rate projections update continuously thereafter.
   const person=currentUser();
-  const rate=readingSession.count>0 && measured>0 ?
+  const candidateRate=readingSession.count>0 && Number.isFinite(measured) && measured>0 ?
     measured/readingSession.count : person?priorPace(person.id):null;
+  const rate=Number.isFinite(candidateRate)&&candidateRate>0?candidateRate:null;
   for(const [id,value] of [
     ['pace-sec',rate?tasbihPaceWholeFormat.format(rate/1000):'—'],
     ['pace-minute',rate?tasbihPaceWholeFormat.format(60000/rate):'—'],
@@ -4451,9 +4513,10 @@ function updateReader() {
   const live = sessionFor(person.id,key);
   const goal = readerGoalFor(ledger,key);
   // Count every completed recitation as on the Wazaif reader.
-  const rate = live.count>0 && live.ms>0 ? live.ms/live.count : priorPace(person.id);
+  const candidateRate = live.count>0 && Number.isFinite(live.ms) && live.ms>0 ? live.ms/live.count : priorPace(person.id);
+  const rate = Number.isFinite(candidateRate)&&candidateRate>0?candidateRate:null;
   const summary=refreshGroupCounterBoxes();
-  const taps=Object.values(readerPendingTotals).reduce((n,v)=>n+(Number(v)||0),0);
+  const taps=Object.values(readerPendingTotals).reduce((n,v)=>{const value=Number(v);return Number.isSafeInteger(value)&&value>=0&&Number.isSafeInteger(n+value)?n+value:n;},0);
   set('session-count',formatNumber(taps));set('group-unsaved',formatNumber(taps));
   const saveButton=document.querySelector('[data-action="save-durood"]');
   if(saveButton)saveButton.disabled=taps===0||window.duroodGroupSaveBusy===true;
@@ -4464,13 +4527,17 @@ function updateReader() {
   set('pace-minute',rate ? tasbihPaceWholeFormat.format(60000 / rate) : '—');
   set('pace-hour',rate ? formatNumber(Math.round(3600000 / rate)) : '—');
   const remaining=summary.remaining,percent=summary.percent;
-   set('read-goal-note', !hasMemberDailyGoal()?tr("Set your daily goal","اپنا روزانہ ہدف مقرر کریں"):
-     remaining===null?tr("Loading combined target…","کل ہدف لوڈ ہو رہا ہے…"):
-     remaining>0?formatNumber(summary.combinedGoal)+" − "+formatNumber(summary.today)+" = "+formatNumber(remaining)+" · "+percent+"%":
-     tr("Today and previous due complete · ","آج اور پچھلا بقایا مکمل · ")+percent+"%");
+   const safePercent=Number.isFinite(percent)?Math.min(100,Math.max(0,percent)):0;
+  const safeRemaining=Number.isSafeInteger(remaining)&&remaining>=0?remaining:null;
+  const safeGoal=Number.isSafeInteger(summary.combinedGoal)&&summary.combinedGoal>=0?summary.combinedGoal:null;
+  const safeToday=Number.isSafeInteger(summary.today)&&summary.today>=0?summary.today:null;
+  set('read-goal-note', !hasMemberDailyGoal()?tr("Set your daily goal","اپنا روزانہ ہدف مقرر کریں"):
+     safeRemaining===null||safeGoal===null||safeToday===null?tr("Loading combined target…","کل ہدف لوڈ ہو رہا ہے…"):
+     safeRemaining>0?formatNumber(safeGoal)+" − "+formatNumber(safeToday)+" = "+formatNumber(safeRemaining)+" · "+safePercent+"%":
+     tr("Today and previous due complete · ","آج اور پچھلا بقایا مکمل · ")+safePercent+"%");
   const progress = document.getElementById('read-progress');
   progress.max = 100;
-  progress.value = percent??0;
+  progress.value = safePercent;
   // The dial updates instantly. Rebuild the long dated history once after a
   // short burst of taps instead of rerendering every row for every recitation.
   clearTimeout(readerHistoryTimer);
