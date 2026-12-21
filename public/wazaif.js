@@ -1583,7 +1583,7 @@ function readerMarkup(group){
  heroTile("مکمل دن",fmt(s.continuing?s.plan.currentDay:elapsed),"check")+
  heroTile(s.continuing?"اضافی دن":"باقی دن",s.continuing?"+"+fmt(s.plan.extraDays):fmt(remaining),"date")+
  heroTile("آغاز تاریخ",w.startDate,"date")+
- heroTile("اختتامی تاریخ",visible.endDate||"جاری","date", "", "متوقع اختتامی تاریخ", estimatedFinish)
+ heroTile("اختتامی تاریخ",visible.endDate||"جاری","date", "", "متوقع اختتامی تاریخ", estimatedFinish)+
  '</div>':'<div class="wz-hero-six wz-hero-six-basic'+(s.daily?' wz-hero-six-daily':'')+'">'+
  heroTile(group?"میرا روزانہ ہدف":"روزانہ ہدف",fmtSigned(s.dailyGoal),"target","wz-mini-goal")+
  (s.daily?heroTile("پچھلا بقایا",fmt(s.previous),"hourglass","wz-mini-previous"):"")+
