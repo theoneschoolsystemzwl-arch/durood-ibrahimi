@@ -177,6 +177,7 @@ export async function acceptSharedWazifa(inboxId,settings){
     if(source.recipientUid!==uid||source.arabic!==initial.arabic||source.senderUid!==initial.senderUid)throw Error("یہ پیغام بدل چکا ہے۔ دوبارہ کوشش کریں۔");
     const config={...Object.fromEntries(["title","arabic","instructions","purpose"].map(key=>[key,source[key]])),
       kind,goal,startDate,endDate,durationDays:kind==="fixed"?durationDays:0};
+    if(kind==="fixed")config.fixedLayoutVersion=2;
     for(const [key,value,max] of [["title",title,80],["instructions",instructions,1200],["purpose",purpose,1200]]){
       if(value===undefined)continue;
       if(typeof value!=="string"||value.length>max||(key==="title"&&!value.trim()))throw Error("وظیفے کی تفصیلات درست درج کریں۔");
