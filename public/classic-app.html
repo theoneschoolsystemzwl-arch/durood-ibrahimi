@@ -8441,17 +8441,10 @@ ui.addEventListener("submit",event=>{
     const button=form.querySelector('button[type="submit"],button:not([type])');
     if(button?.disabled)return;
     if(button)button.disabled=true;
-    // Queue manual additions in the durable, exactly-once journal; split into <=1000-count receipts.
-    let queued=true,remaining=amount;
-    while(remaining>0){
-      const part=Math.min(1000,remaining);
-      if(!tasbihSync.enqueue({taskId:"_durood_",day,source:"manual",count:part,durationMs:0,intervals:0})){
-        queued=false;break;
-      }
-      remaining-=part;
-    }
-    if(!queued){
-      bridge.status("manual-feedback","فون میں مکمل درخواست محفوظ نہیں ہو سکی؛ دوبارہ کوشش کریں۔",false);
+    // Store the entire manual adjustment as one immutable receipt-backed journal entry.
+    // A single atomic local record prevents partial queuing if device storage is full.
+    if(!tasbihSync.enqueue({taskId:"_durood_",day,source:"manual",count:amount,durationMs:0,intervals:0})){
+      bridge.status("manual-feedback","فون میں درخواست محفوظ نہیں ہو سکی؛ دوبارہ کوشش کریں۔",false);
       if(button?.isConnected)button.disabled=false;
       return;
     }
