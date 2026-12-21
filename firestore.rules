@@ -2227,8 +2227,23 @@ service cloud.firestore {
     match /duroodPending/{uid}/items/{receiptId} {
       function validDuroodPending() {
         let d=request.resource.data;
-        return receiptId.matches('^[a-f0-9]{32}
-    // Optional daily balance pairs support confirmed save notifications.
+        return receiptId.matches('^[a-f0-9]{32}$') &&
+          d.keys().hasOnly(['uid','day','amount','source','createdAtMs']) &&
+          d.keys().hasAll(['uid','day','amount','source','createdAtMs']) &&
+          d.uid == uid && wzDate(d.day) &&
+          d.amount is int && d.amount >= 1 && d.amount <= 1000 &&
+          d.source in ['tasbih','manual'] &&
+          d.createdAtMs is int && d.createdAtMs > 0;
+      }
+      // No currentMember()/get()/exists(): a read-exhausted user can still queue.
+      allow get: if self(uid);
+      allow list: if self(uid) && request.query.limit != null && request.query.limit <= 100;
+      allow create: if self(uid) && validDuroodPending();
+      allow update: if self(uid) && validDuroodPending() &&
+        request.resource.data == resource.data;
+      allow delete: if self(uid);
+    }
+
     match /memberWazaif/{uid}/syncReceipts/{receiptId} {
       allow get: if self(uid) && currentMember();
       allow list: if self(uid) && currentMember() && request.query.limit != null && request.query.limit <= 100;
