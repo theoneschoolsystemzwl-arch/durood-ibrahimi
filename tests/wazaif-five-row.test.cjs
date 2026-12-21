@@ -97,7 +97,7 @@ assert(css.includes("grid-template-columns:repeat(3,minmax(0,1fr))"),"three spee
 const reader=src.slice(src.indexOf("function readerMarkup(group){"),src.indexOf("function refreshHeroReader()"));
 assert(reader.indexOf("wz-hero-six")<reader.indexOf("wz-hero-topstats"),"lifetime figures follow daily goal and dates");
 assert.equal((reader.match(/heroStat\(/g)||[]).length,11,"Ayat-ul-Kursi keeps four lifetime stats; other Wazaif retain three");
-assert(src.includes('showAyatDates?\' wz-ayat-fixed-reader\':\'\') ,"only Ayat-ul-Kursi gets its dedicated reader class");
+assert(src.includes("showAyatDates?\' wz-ayat-fixed-reader\':\'\'"),"only Ayat-ul-Kursi gets its dedicated reader class");
 const ayatCss=css.slice(css.indexOf("/* Ayat-ul-Kursi reader:"));
 assert(ayatCss.includes(".wz-hero-reader.wz-ayat-fixed-reader .wz-hero-topstats"),"four-box layout is scoped to Ayat-ul-Kursi");
 assert(!ayatCss.includes(".wz-hero-reader .wz-hero-topstats"),"other fixed, daily and open readers keep their own layout");
