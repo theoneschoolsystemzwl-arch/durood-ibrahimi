@@ -1548,7 +1548,7 @@ function readerMarkup(group){
  '<p class="wz-reading-instruction"><b>پڑھنے کا طریقہ:</b> '+esc(localizeBuiltin(w.instructions||"ہر مرتبہ مکمل وظیفہ پڑھ کر تسبیح کو ایک بار دبائیں۔"))+'</p>'+
  '<p class="wz-reading-purpose"><b>وظیفے کا مقصد:</b> '+esc(localizeBuiltin(w.purpose||"مقصد درج نہیں کیا گیا۔"))+'</p></section>'+
  '<section class="wz-session-card" aria-label="تسبیح کاؤنٹر اور روزانہ کا حساب">'+
- (group?'<div class="wz-group-counter-grid" id="wz-group-counter-summary">'+groupCounterSummaryMarkup()+'</div>':showAyatDates?
+ (group?'<div class="wz-group-counter-grid" id="wz-group-counter-summary">'+groupCounterSummaryMarkup()+'</div>':showAyatLayout?
  '<div class="wz-reader-summary-row wz-reader-dates">'+
  heroTile("آغاز تاریخ",w.startDate||"—","date")+
  heroTile("اختتامی تاریخ",visible.endDate||"جاری","date")+
@@ -1569,7 +1569,7 @@ function readerMarkup(group){
  (s.daily?heroTile("پچھلا بقایا",fmt(s.previous),"hourglass","wz-mini-previous"):"")+
  heroTile(group?"میرا آج پڑھا":"آج پڑھا",fmt(group?ownGroupDay(today):s.todayCount),"book","wz-mini-today")+
  heroTile("آج باقی",fmtSigned(group?Math.max(0,s.dailyGoal-ownGroupDay(today)):s.dayLeft),"hourglass","wz-mini-left")+'</div>')+
- (group?"":showAyatDates?'<div class="wz-hero-topstats">'+
+ (group?"":showAyatLayout?'<div class="wz-hero-topstats">'+
  heroStat("آج کا ہدف",fmtSigned(ayatDailyTarget),"target","wz-hero-daily-goal")+
  heroStat("ٹوٹل ہدف",fmt(s.totalGoal),"target","wz-hero-goal")+
  heroStat("بقایا",fmt(s.left),"hourglass","wz-hero-left",overallDue(s.left))+
