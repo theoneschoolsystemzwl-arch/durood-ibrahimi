@@ -463,3 +463,11 @@
  .wz-hero-reader .wz-reader-days .wz-hero-tile strong,
  .wz-hero-reader .wz-reader-dates .wz-hero-tile strong{font-size:.864rem}
 }
+
+/* Force the personal reader's four summary cards into one fixed RTL grid row on mobile. */
+.wz-hero-reader .wz-hero-topstats{display:grid!important;grid-auto-flow:column!important;grid-template-columns:minmax(0,.78fr) minmax(0,1.12fr) minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:minmax(48px,auto)!important;gap:4px!important;}
+.wz-hero-reader .wz-hero-topstats>.wz-hero-stat{min-width:0!important;width:auto!important;max-width:none!important;box-sizing:border-box!important;}
+.wz-hero-reader .wz-hero-topstats>.wz-hero-stat:first-child{grid-column:1!important;}
+.wz-hero-reader .wz-hero-topstats>.wz-hero-stat:nth-child(2){grid-column:2!important;}
+.wz-hero-reader .wz-hero-topstats>.wz-hero-stat:nth-child(3){grid-column:3!important;}
+.wz-hero-reader .wz-hero-topstats>.wz-hero-stat:nth-child(4){grid-column:4!important;}
