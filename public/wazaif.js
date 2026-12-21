@@ -2179,8 +2179,9 @@ function syncForm(){
  const dateCompletion=form.elements.dateCompletionEnabled;
  const showFixedDates=kind==="fixed"&&(!dateCompletion||dateCompletion.checked);
  const datesWrap=form.querySelector(".wz-dates");
- if(datesWrap)datesWrap.hidden=kind!=="fixed"||!showFixedDates;
- if(datesWrap)for(const input of datesWrap.querySelectorAll("input")){input.disabled=kind!=="fixed"||!showFixedDates;input.required=input.name==="startDate"&&kind==="fixed"&&showFixedDates;}
+ const startLabel=form.elements.startDate.closest("label");
+ if(startLabel)startLabel.hidden=kind==="fixed"&&!showFixedDates;
+ if(startLabel)form.elements.startDate.required=kind!=="fixed"||showFixedDates;
  daysField.hidden=kind!=="fixed"||!showFixedDates;
  end.hidden=kind!=="fixed"||!showFixedDates;
  const duration=Number(form.elements.durationDays.value),start=form.elements.startDate.value;
@@ -2189,8 +2190,8 @@ function syncForm(){
  form.elements.endDate.value=stop;
  end.querySelector("input").required=kind==="fixed"&&showFixedDates;
  daysField.querySelector("input").required=kind==="fixed"&&showFixedDates;
- end.querySelector("input").disabled=kind!=="fixed"||!showFixedDates;
- daysField.querySelector("input").disabled=kind!=="fixed"||!showFixedDates;
+ end.querySelector("input").disabled=kind!=="fixed";
+ daysField.querySelector("input").disabled=kind!=="fixed";
  form.querySelectorAll("[data-wz-group]").forEach(el=>el.hidden=kind!=="group");
  syncPhraseEditor(form);
  const goal=Number(form.elements.goal.value||0)+(kind==="fixed"?[...form.querySelectorAll('[name="extraGoal"]')].reduce((n,e)=>n+(Number(e.value)||0),0):0);
