@@ -98,7 +98,7 @@ const reader=src.slice(src.indexOf("function readerMarkup(group){"),src.indexOf(
 assert(reader.indexOf("wz-hero-six")<reader.indexOf("wz-hero-topstats"),"lifetime figures follow daily goal and dates");
 assert.equal((reader.match(/heroStat\(/g)||[]).length,11,"Ayat-ul-Kursi keeps four lifetime stats; other Wazaif retain three");
 assert(src.includes("showAyatDates?\' wz-ayat-fixed-reader\':\'\'"),"only Ayat-ul-Kursi gets its dedicated reader class");
-assert(src.includes('showDates && w.kind==="fixed" &&'),"Ayat-ul-Kursi special layout applies only to fixed Wazaif");
+assert(src.includes('showDates && w.kind==="fixed" &&'),"W2 layout guard: fixed plan only");
 const ayatCss=css.slice(css.indexOf("/* Ayat-ul-Kursi reader:"));
 assert(ayatCss.includes("#wazaif-root .wz-hero-reader.wz-ayat-fixed-reader .wz-hero-topstats"),"W2 four-box layout is isolated to its own reader");
 assert(!ayatCss.includes(".wz-hero-reader .wz-hero-topstats"),"other fixed, daily and open readers keep their own layout");
