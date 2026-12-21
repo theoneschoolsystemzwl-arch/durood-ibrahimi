@@ -1065,8 +1065,8 @@ function heroIcon(name){
 function heroStat(label,value,icon,id,due){
  return '<div class="wz-hero-stat"'+(due?' data-wz-due="'+due+'"':'')+'>'+'<div class="wz-hero-stat-copy"><small>'+esc(label)+'</small><strong'+(id?' id="'+id+'"':'')+'>'+esc(value)+'</strong></div></div>';
 }
-function heroTile(label,value,icon,id){
- return '<div class="wz-hero-tile">'+'<small>'+esc(label)+'</small><strong'+(id?' id="'+id+'"':'')+'>'+esc(value)+'</strong></div>';
+function heroTile(label,value,icon,id,className=""){
+ return '<div class="wz-hero-tile'+(className?' '+className:'')+'"><small>'+esc(label)+'</small><strong'+(id?' id="'+id+'"':'')+'>'+esc(value)+'</strong></div>';
 }
 function durationText(ms){
  const whole=Math.max(0,Math.floor(Number(ms)||0)),seconds=Math.floor(whole/1000);
@@ -1552,7 +1552,7 @@ function readerMarkup(group){
  '<div class="wz-reader-summary-row wz-reader-dates">'+
  heroTile("آغاز تاریخ",w.startDate||"—","date")+
  heroTile("اختتامی تاریخ",visible.endDate||"جاری","date")+
- heroTile("متوقع اختتامی تاریخ",estimatedFinish||"—","date")+
+ heroTile("متوقع اختتامی تاریخ",estimatedFinish||"—","date","",visible.endDate&&dayOk(estimatedFinish)?(estimatedFinish>visible.endDate?"wz-expected-late":estimatedFinish===visible.endDate?"wz-expected-on-time":"wz-expected-early"):"")+
  '</div><div class="wz-reader-summary-row wz-reader-days">'+
  heroTile("کل دن",visible.mode==="daily"?"روزانہ":fmt(days),"date")+
  heroTile("مکمل دن",fmt(s.continuing?s.plan.currentDay:elapsed),"check")+
