@@ -227,7 +227,11 @@ export async function readingsSpark(amount,day=null,tasbih=false,groupWazifa=fal
     // accounting in one transaction: no double-count or partial success.
     let receiptTotals={beforeTotal:ownTotal,afterTotal:ownTotal+amount};
     if(groupWazifa){
-      receiptTotals=await addGroupCountsToTransaction(tx,uid,amount,day,{durood:true});
+      // The group helper returns null when the Owner has not enabled Durood
+      // in group totals. In that case the personal/global Durood save proceeds
+      // normally without loading the group's six accounting documents.
+      const groupTotals=await addGroupCountsToTransaction(tx,uid,amount,day,{durood:true});
+      if(groupTotals)receiptTotals=groupTotals;
     }
     tx.set(personal,{memberUid:uid,gender,total:ownTotal+amount,lastEntryAmount:amount,updatedAt:serverTimestamp()});
     // Blind atomic increment: users cannot read the cross-gender legacy aggregate.
