@@ -1594,9 +1594,9 @@ function readerMarkup(group){
  heroTile("آج باقی",fmtSigned(group?Math.max(0,s.dailyGoal-ownGroupDay(today)):s.dayLeft),"hourglass","wz-mini-left")+'</div>')+
  (group?"":'<div class="wz-hero-topstats">'+
  (showDates?heroStat("روزانہ ہدف",fmtSigned(s.dailyGoal),"target","wz-hero-daily-goal"):"")+
- heroStat("ٹوٹل پڑھا گیا",fmt(s.total),"book","wz-hero-total")+
- (group?"":heroStat("ٹوٹل باقی",fmt(s.left),"hourglass","wz-hero-left",overallDue(s.left))+
- heroStat("کل ہدف",fmt(s.totalGoal),"target","wz-hero-goal"))+
+ (group?"":heroStat("کل ہدف",fmt(s.totalGoal),"target","wz-hero-goal")+
+ heroStat("ٹوٹل باقی",fmt(s.left),"hourglass","wz-hero-left",overallDue(s.left))+
+ heroStat("ٹوٹل پڑھا گیا",fmt(s.total),"book","wz-hero-total"))+
  '</div>')+
  (group?"":(w.kind==="long"?longPlanMarkup(w):""))+
  '<div class="wz-progress-trio'+(group?'':' wz-personal-progress')+'" role="group" aria-label="مجموعی اور روزانہ ہدف">'+
