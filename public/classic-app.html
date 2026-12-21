@@ -248,9 +248,9 @@ textarea { min-height: 80px; resize: vertical; }
   border-top: 1px solid var(--line); box-shadow: 0 -6px 26px hsl(calc(var(--theme-hue) + 2.35) calc(58.62% * var(--theme-saturation)) 17.06% / 0.059);
   padding: 5px 5px max(6px,env(safe-area-inset-bottom));
 }
-.nav-inner { display: flex; gap: 3px; width: min(100%,620px); margin: auto; }
+.nav-inner { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 3px; width: min(100%,620px); margin: auto; direction: rtl; }
 .nav {
-  flex: 1; min-width: 0; min-height: 49px; display: grid; justify-items: center; align-content: center; gap: 2px;
+  min-width: 0; min-height: 49px; display: grid; justify-items: center; align-content: center; gap: 2px;
   border: 0; border-radius: 11px; background: transparent; padding: 4px 1px; color: #526a76;
   white-space: nowrap; font-size: clamp(.65rem,2.7vw,.85rem); font-weight: 700;
 }
@@ -1238,8 +1238,8 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 .reader-list li>strong {float:inline-end;color:var(--deep)}
 </style>
 <link rel="stylesheet" href="./emerald.css?v=3">
-<link rel="stylesheet" href="./wazaif.css?v=w2-only-fixed-scope-20261222-v2">
-<link rel="stylesheet" href="./wazaif-rollover.css?v=w2-only-fixed-scope-20261222-v2">
+<link rel="stylesheet" href="./wazaif.css?v=rtl-dashboard-safe-20261222-v1">
+<link rel="stylesheet" href="./wazaif-rollover.css?v=rtl-dashboard-safe-20261222-v1">
 <script defer src="./pull-refresh.js?v=no-pull-refresh-20261217-v87"></script>
 <link rel="stylesheet" href="./prayer-calendar-fix.css?v=ledger-no-scroll-20261123-v6">
 
@@ -7032,7 +7032,7 @@ document.addEventListener('keydown',event => {
 
 <script type="module">
 import "./profile-contacts.js";
-import "./wazaif.js?release=w2-only-fixed-scope-20261222-v2";
+import "./wazaif.js?release=rtl-dashboard-safe-20261222-v1";
 import {qazaReadSpark,qazaSaveSpark} from "./qaza-firebase.js?v=qaza-audit-1";
 import "./owner-recovery.js?v=recovery-bell-20261129-v4";
 import {auth,db} from "./firebase-client.js";
