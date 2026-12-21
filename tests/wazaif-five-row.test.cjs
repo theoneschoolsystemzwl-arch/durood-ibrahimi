@@ -379,3 +379,26 @@ assert(fsStart>=0&&fsEnd>fsStart);
 }
 
 console.log("Wazifa history cards, carried goal and triple-tap editing regression checks passed");
+
+
+// W3-W7 fixed readers: keep the W2-specific four-column layout isolated,
+// and make all fixed-plan controls usable on narrow Android screens.
+const fixedLayout=css.slice(css.indexOf("/* Restore the Dec 21 fixed-plan dashboard layout for W3-W7 only."));
+assert(fixedLayout.includes("wz-fixed-wazifa-dashboard"),"W3-W7 fixed plans have their own scoped wrapper");
+assert(fixedLayout.includes("W3-W7 fixed-plan mobile repair"),"mobile repair is documented and scoped");
+assert(fixedLayout.includes("grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))!important"),
+  "four lifetime stats expand into readable two-column cards on phones");
+assert(fixedLayout.includes("grid-template-columns:repeat(auto-fit,minmax(min(100%,96px),1fr))!important"),
+  "five selected-day values wrap into readable columns instead of tiny five-across tiles");
+assert(fixedLayout.includes("grid-template-columns:repeat(2,minmax(0,1fr))!important"),
+  "date/save and sound/vibration controls use two usable columns");
+assert(fixedLayout.includes(".wz-reader-controls-row>.wz-hero-speed{\n  grid-column:1/-1!important"),
+  "hour/minute/second metrics receive a full-width row");
+assert(fixedLayout.includes(".wz-reader-feedback>.wz-reader-fullscreen{\n  grid-column:1/-1!important"),
+  "fullscreen button is separated from sound and vibration controls");
+assert(fixedLayout.includes(".wz-progress-line>progress{\n  display:block!important;flex:1 1 auto!important"),
+  "progress bars have independent flexible tracks");
+assert(fixedLayout.includes(".wz-ticker-window{\n  width:100%!important;max-width:100%!important"),
+  "Arabic sliding strip stays inside the reader width");
+assert(!fixedLayout.includes(".wz-ayat-fixed-reader"),"the W3-W7 repair never changes W2 styling");
+assert(css.includes("wz-ayat-fixed-reader .wz-hero-topstats"),"W2 four-box stats remain separately scoped");
