@@ -1524,7 +1524,7 @@ function readerMarkup(group){
  const days=visible?.days||0,elapsed=visible?.elapsed||0,remaining=visible?.remaining||0;
  const showDates=!!s.plan;
  const showAyatDates=showDates && /(?:آیت|آیۃ|آية|آیة)\s*ال(?:کرسی|كرسي)|ayat.?ul.?kursi/i.test(w.title||"");
- const showAyatLayout=showAyatDates;
+ const showAyatLayout=showDates; // W2's complete reader dashboard layout is the shared template for every fixed Wazifa.
  const today=group?groupReadingDay():readingDay();
  const history=group?groupHistoryMarkup(w):wazifaHistoryMarkup(record);
  const saveControl='<button type="button" class="wz-button wz-primary wz-reader-save" data-wazifa-action="save-taps" '+(state.tapQueue?'':'disabled')+'>'+
@@ -1532,9 +1532,9 @@ function readerMarkup(group){
  const progress=s.percent;
  const catchup=group?null:redistributedDailyTarget(w,record,today);
  // Ayat al-Kursi daily target = fixed total target / planned total days.
- const ayatDailyTarget=showAyatDates&&days>0?Math.ceil(s.totalGoal/days):s.dailyGoal;
+ const ayatDailyTarget=showAyatLayout&&days>0?Math.ceil(s.totalGoal/days):s.dailyGoal;
  // Estimated remaining days = remaining count / fixed daily target.
- const estimateDailyTarget=showAyatDates?ayatDailyTarget:s.dailyGoal;
+ const estimateDailyTarget=showAyatLayout?ayatDailyTarget:s.dailyGoal;
  const estimatedDays=showDates&&s.left>0&&estimateDailyTarget>0?Math.ceil(s.left/estimateDailyTarget):0;
  const estimatedParts=today.split("-").map(Number);
  const estimatedDate=new Date(estimatedParts[0],estimatedParts[1]-1,estimatedParts[2]);
