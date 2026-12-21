@@ -1523,7 +1523,7 @@ function readerMarkup(group){
  const visible=!group?visibleWazifaPeriod(w):null;
  const days=visible?.days||0,elapsed=visible?.elapsed||0,remaining=visible?.remaining||0;
  const showDates=!!s.plan;
- const showAyatDates=showDates && /(?:آیت|آیۃ|آية|آیة)\s*ال(?:کرسی|كرسي)|ayat.?ul.?kursi/i.test(w.title||"");
+ const showAyatDates=showDates && w.kind==="fixed" && /(?:آیت|آیۃ|آية|آیة)\s*ال(?:کرسی|كرسي)|ayat.?ul.?kursi/i.test(w.title||"");
  const today=group?groupReadingDay():readingDay();
  const history=group?groupHistoryMarkup(w):wazifaHistoryMarkup(record);
  const saveControl='<button type="button" class="wz-button wz-primary wz-reader-save" data-wazifa-action="save-taps" '+(state.tapQueue?'':'disabled')+'>'+
@@ -1538,7 +1538,7 @@ function readerMarkup(group){
  const estimatedDate=new Date(estimatedParts[0],estimatedParts[1]-1,estimatedParts[2]);
  if(estimatedDays)estimatedDate.setDate(estimatedDate.getDate()+estimatedDays-1);
  const estimatedFinish=showAyatDates?(s.left===0?today:estimatedDays?[estimatedDate.getFullYear(),String(estimatedDate.getMonth()+1).padStart(2,"0"),String(estimatedDate.getDate()).padStart(2,"0")].join("-"):"—"):"";
- return '<div class="wz-hero-reader" dir="rtl">'+
+ return '<div class="wz-hero-reader'+(showAyatDates?' wz-ayat-fixed-reader':'')+'" dir="rtl">'+
  '<div class="wz-hero-ornament" aria-hidden="true"></div>'+
  '<div class="wz-hero-content">'+
  '<button class="wz-hero-back" type="button" data-wazifa-action="back">‹ '+esc("وظائف واپس")+'</button>'+
