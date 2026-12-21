@@ -426,3 +426,26 @@
 
 #wz-edit-dialog .wz-modal-actions{grid-template-columns:minmax(0,1fr)}
 #wz-edit-dialog .wz-modal-actions button[type="submit"]{width:100%}
+
+
+/* Compact, collapsed Wazifa index: tap a heading to reveal its full card. */
+.wz-accordion{min-width:0}
+.wz-accordion-heading{
+ display:flex;align-items:center;justify-content:space-between;gap:10px;
+ min-height:58px;list-style:none;cursor:pointer;direction:rtl;
+ padding:5px 2px;touch-action:manipulation
+}
+.wz-accordion-heading::-webkit-details-marker{display:none}
+.wz-accordion-name{display:grid;gap:2px;min-width:0;text-align:right}
+.wz-accordion-name small{color:#baf0d5;font:700 .82rem/1.6 var(--ur,serif)}
+.wz-accordion-name strong{color:#fff;font:800 clamp(1.08rem,4.4vw,1.42rem)/1.65 var(--ur,serif);overflow-wrap:anywhere}
+.wz-accordion-meta{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.wz-accordion-chevron{
+ display:grid;place-items:center;width:30px;height:30px;border:1px solid #5b9b7d;
+ border-radius:50%;background:#064b3b;color:#eafff3;font:800 1.1rem/1 system-ui;
+ transition:transform .18s ease
+}
+.wz-accordion[open]>.wz-accordion-heading .wz-accordion-chevron{transform:rotate(180deg)}
+.wz-accordion-body{border-top:1px solid #34745d;padding-top:10px;margin-top:4px}
+.wz-accordion-heading:focus-visible{outline:2px solid #a9f1c8;outline-offset:3px;border-radius:10px}
+@media(prefers-reduced-motion:reduce){.wz-accordion-chevron{transition:none}}
