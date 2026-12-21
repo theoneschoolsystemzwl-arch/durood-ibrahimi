@@ -2372,7 +2372,9 @@ async function saveForm(form){
        });
      }else if(state.editId)await updateDoc(doc(db,"memberWazaif",uid,"items",state.editId),config);
      else {
-       await reconcileLegacySerials();
+       // The account snapshot already starts legacy W-number reconciliation.
+       // Wait only for an active migration; do not rescan every legacy item on each new save.
+       if(state.migrationPromise)await state.migrationPromise;
        const result=await createPersonalWazifaWithSerial(config);
        state.shareNotice="وظیفہ "+wazifaSerial(result)+" محفوظ ہو گیا۔";
      }
