@@ -1450,7 +1450,10 @@ function heroReadingState(group,w,record){
  // Use the same dated ledger as the list card; never count undated legacy totals
  // toward dated obligations. Queued readings update the display without resaving.
  const progressRead=daily?Math.max(0,Number(accrued?.cumulativeRead||0)+queued):total;
+ const fixedBaseDaily=w.kind==="fixed"&&!continuationActive(w,today)&&!hasContinuation(w)
+  ?Math.ceil(Math.max(0,Number(w.goal)||0)/Math.max(1,spanDays(w.startDate,w.endDate))):null;
  const dailyGoal=group?memberGroupDailyGoal(w,today):daily?targetForDay(w,today):
+  fixedBaseDaily!==null?fixedBaseDaily:
   (w.kind==="open"||w.kind==="long")?activeDailyGoal(w,today):personalEffectiveTarget(w,today)-(dailyFiguresNow.priorQueued||0);
  const totalGoal=continuing?plan.goal:
   group?Number(window.duroodAggregateGroupTargets?.()?.yearlyGoal||0):
@@ -1458,6 +1461,7 @@ function heroReadingState(group,w,record){
  const left=Math.max(0,totalGoal-progressRead);
  const percent=totalGoal?Math.min(100,progressRead*100/totalGoal):0;
  const dayLeft=group?Math.max(0,dailyGoal-todayCount):daily?Math.max(0,dailyFiguresNow.pending):
+  fixedBaseDaily!==null?Math.max(0,dailyGoal-todayCount):
   (personalTodayLeft(w)??Math.max(0,dailyGoal-todayCount));
  return {todayCount,total,progressRead,plan,dailyGoal,totalGoal,left,percent,dayLeft,continuing,daily,
   previous:daily?dailyFiguresNow.previousRemaining:0};
