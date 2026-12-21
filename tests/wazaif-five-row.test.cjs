@@ -381,8 +381,7 @@ assert(fsStart>=0&&fsEnd>fsStart);
 console.log("Wazifa history cards, carried goal and triple-tap editing regression checks passed");
 
 
-// W3-W7 fixed readers: keep the W2-specific four-column layout isolated,
-// and make all fixed-plan controls usable on narrow Android screens.
+// W3-W7 daily/fixed readers: keep W2 isolated and make mobile controls usable.
 const fixedLayout=css.slice(css.indexOf("/* W3-W7 type-aware mobile repair (2026-12-22)."));
 assert(src.includes("const isWazifa3to7=!group&&Number.isSafeInteger(w.wNumber)&&w.wNumber>=3&&w.wNumber<=7;"),"only personal W3-W7 readers receive responsive scope");
 assert(src.includes("wz-w3-w7-reader"),"reader type class preserves W3-W7 identity");
