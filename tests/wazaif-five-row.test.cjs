@@ -210,7 +210,7 @@ assert(historySource.includes("wz-ledger-label"),"all number captions sit outsid
 assert(!historySource.includes("wz-previous-due"),"previous debt is not displayed separately");
 const pstart=src.indexOf("const dayOk="),pend=src.indexOf("function fixedPlanMarkup(task");
 assert(pstart>=0&&pend>pstart,"W1 date helpers should be available");
-const plans={readingDay:()=>day,fmt:x=>String(x)};vm.createContext(plans);
+const plans={readingDay:()=>day,fmt:x=>String(x),safeNumber:(v,fallback=0)=>Number.isFinite(Number(v))?Number(v):fallback,safePercent:(v,d,zero=0)=>{const n=Number.isFinite(Number(v))?Number(v):0,den=Number.isFinite(Number(d))?Number(d):0;return den>0?Math.min(100,Math.max(0,n*100/den)):zero;}};vm.createContext(plans);
 vm.runInContext(src.slice(pstart,pend),plans);
 // Exercise the actual signed carry-over helper as well as the dated-row fixtures.
 const carriedTask={kind:"daily",goal:4000,startDate:"2026-11-22",dailyLedger:{"2026-11-22":{count:2000}}};
