@@ -189,7 +189,7 @@ function fixedPlan(task){
     (legacyContinuation(task)?task.continueStartDate:"");
  const continuationDays=firstContinuation&&today>=firstContinuation?spanDays(firstContinuation,today):0;
  const extraDays=continuationDays;
- const daily=Math.max(0,safeNumber(personalEffectiveTarget(task,today)));
+ const daily=safeNumber(personalEffectiveTarget(task,today));
  const goal=Math.max(0,safeNumber(hasContinuation(task)?runningGoal(task,today):fixedGoal));
  const total=Math.max(0,safeNumber(task.total));
  const todayTotal=(continuing||today<=task.endDate)&&task.day===today?
