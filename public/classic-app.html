@@ -3222,6 +3222,7 @@ function targetAuditMarkup(){
 }
 function openTargetAudit(){
  if(!currentUser()||document.getElementById("member-target-audit-dialog"))return;
+ window.duroodLoadTargetAuditOpposite?.();
  const dialog=document.createElement("dialog");
  dialog.id="member-target-audit-dialog";dialog.className="target-audit-dialog";
  dialog.setAttribute("aria-labelledby","target-audit-dialog-title");
@@ -7742,13 +7743,18 @@ function observeCounters(side){
   // Owner-only read of the opposite side. No cross-side member data for ordinary accounts.
   const oppositeAuditSide=side==="male"?"female":"male";
   const refreshAuditRead=()=>{const audit=document.getElementById("member-target-audit");if(audit)audit.innerHTML=targetAuditMarkup();};
-  const stopOppositeAuditWirds=currentProfile?.role!=="owner"?()=>{}:retryGoalSnapshot(
-    query(collection(db,"memberCounts"),where("gender","==",oppositeAuditSide)),snap=>{
-      if(!stillCurrent()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
-      const entries=snap.docs.map(d=>[d.id,d.data().total]);
-      targetAuditOppositeWirds=entries.every(([uid,total])=>uid&&combinedValid(total))?new Map(entries):null;
-      refreshAuditRead();
-    },err=>{if(stillCurrent()){targetAuditOppositeWirds=null;refreshAuditRead();}console.warn("Opposite audit member totals unavailable",err?.code);});
+  let stopOppositeAuditWirds=()=>{},oppositeAuditStarted=false;
+  window.duroodLoadTargetAuditOpposite=()=>{
+    if(currentProfile?.role!=="owner"||oppositeAuditStarted||!stillCurrent())return;
+    oppositeAuditStarted=true;
+    stopOppositeAuditWirds=retryGoalSnapshot(
+      query(collection(db,"memberCounts"),where("gender","==",oppositeAuditSide)),snap=>{
+        if(!stillCurrent()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+        const entries=snap.docs.map(d=>[d.id,d.data().total]);
+        targetAuditOppositeWirds=entries.every(([uid,total])=>uid&&combinedValid(total))?new Map(entries):null;
+        refreshAuditRead();
+      },err=>{if(stillCurrent()){targetAuditOppositeWirds=null;refreshAuditRead();}console.warn("Opposite audit member totals unavailable",err?.code);});
+  };
   const stopTotal=onSnapshot(sideRef,snap=>bridge.allTime(Number(snap.data()?.totalRecitations||0)),err=>console.warn("Total unavailable",err.code));
   let stopOppositeDays=()=>{},stopDays=()=>{},stopRows=()=>{},stopHistory=()=>{},stopSharedDays=()=>{},timer,rows=null;
   let historyGeneration=0;
@@ -7921,7 +7927,7 @@ function observeCounters(side){
     timer=setTimeout(watchDays,Math.max(100,globalDayEnd(today)-globalNow()+100));
   }
   watchDays();
-  stopCounters=()=>{dailyProgressObserver?.disconnect();dailyProgressObserver=null;stopFamilyFlags();clearFamilyReaders();clearFamilyInfo();familyFlags=null;familyReaderRows=[];delete window.duroodSyncFamilyReaders;delete window.duroodSaveFamilyFlag;refreshFamilyRecord();window.removeEventListener("focus",retryPhotos);for(const stop of photoStops.values())stop();photoStops.clear();stopGoalDirectory();stopInviteDirectory();stopProgressOpposite();clearTimeout(groupRefreshTimer);for(const r of goalMembers.values())r.stops.forEach(stop=>stop());goalMembers.clear();stopGroupTitle();stopWelcome();stopCombinedTargets();window.removeEventListener("focus",retryCombinedOnFocus);window.removeEventListener("online",retryCombinedOnFocus);clearTimeout(publishTimer);stopOppositeDays();stopMemberTargets();stopMemberGroup();stopMemberDays();stopGroupStats();stopGroupYear();stopWirdTotals();stopOppositeAuditWirds();targetAuditOppositeWirds=null;for(const stop of ownWirdStops.values())stop();ownWirdStops.clear();delete window.duroodWatchOwnGroupWirds;stopTotal();stopDays();stopRows();stopHistory();historyGeneration++;if(window.duroodWatchReaderDate===watchReaderDate)delete window.duroodWatchReaderDate;stopSharedDays();clearInterval(pulse);clearTimeout(timer);};
+  stopCounters=()=>{dailyProgressObserver?.disconnect();dailyProgressObserver=null;stopFamilyFlags();clearFamilyReaders();clearFamilyInfo();familyFlags=null;familyReaderRows=[];delete window.duroodSyncFamilyReaders;delete window.duroodSaveFamilyFlag;refreshFamilyRecord();window.removeEventListener("focus",retryPhotos);for(const stop of photoStops.values())stop();photoStops.clear();stopGoalDirectory();stopInviteDirectory();stopProgressOpposite();clearTimeout(groupRefreshTimer);for(const r of goalMembers.values())r.stops.forEach(stop=>stop());goalMembers.clear();stopGroupTitle();stopWelcome();stopCombinedTargets();window.removeEventListener("focus",retryCombinedOnFocus);window.removeEventListener("online",retryCombinedOnFocus);clearTimeout(publishTimer);stopOppositeDays();stopOppositeAuditWirds();if(window.duroodLoadTargetAuditOpposite)delete window.duroodLoadTargetAuditOpposite;stopMemberTargets();stopMemberGroup();stopMemberDays();stopGroupStats();stopGroupYear();stopWirdTotals();stopOppositeAuditWirds();targetAuditOppositeWirds=null;for(const stop of ownWirdStops.values())stop();ownWirdStops.clear();delete window.duroodWatchOwnGroupWirds;stopTotal();stopDays();stopRows();stopHistory();historyGeneration++;if(window.duroodWatchReaderDate===watchReaderDate)delete window.duroodWatchReaderDate;stopSharedDays();clearInterval(pulse);clearTimeout(timer);};
 }
 let presenceUid="",presenceTimer=null,presenceLast=0,presenceBusy=false,presenceGeneration=0;
 function startPresence(profile){
