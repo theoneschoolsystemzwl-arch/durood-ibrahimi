@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ur" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#064b38">
+  <meta name="description" content="Durood Sharif Global 2.0 test preview">
+  <title>درود شریف گلوبل 2.0 — ٹیسٹ</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="brand">
+      <div class="ornament" aria-hidden="true">❦</div>
+      <p class="bismillah">بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ</p>
+      <h1>درود شریف گلوبل</h1>
+      <p class="version">2.0 · نیا نظام · آزمائشی ورژن</p>
+      <p class="salawat" lang="ar">اللَّهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ وَعَلَىٰ آلِ مُحَمَّدٍ</p>
+    </header>
+
+    <section class="notice" aria-labelledby="notice-title">
+      <span class="notice-icon" aria-hidden="true">🛡️</span>
+      <div>
+        <h2 id="notice-title">محفوظ ٹیسٹ ماحول</h2>
+        <p>یہ نئی ایپ کی ابتدائی تعمیر ہے۔ آپ کی پرانی ایپ اور اصل ڈیٹا بالکل الگ اور محفوظ ہیں۔ اس مرحلے پر کوئی لاگ اِن، Firestore Read یا Write نہیں ہو رہی۔</p>
+      </div>
+    </section>
+
+    <section class="status-card">
+      <p class="eyebrow">BUILD STATUS</p>
+      <h2>نئی بنیاد تیار ہو رہی ہے</h2>
+      <ul id="build-checks">
+        <li data-check="shell">موبائل فرینڈلی نیا App Shell</li>
+        <li data-check="isolated">پرانی Production ایپ سے علیحدہ</li>
+        <li data-check="auth">موجودہ User IDs کے ساتھ محفوظ Login — ابھی زیرِ تیاری</li>
+        <li data-check="features">تمام پرانے فیچرز — مرحلہ وار شامل ہوں گے</li>
+      </ul>
+    </section>
+
+    <footer>
+      <p>اصل ایپ استعمال کرتے رہیں۔ 2.0 کی جانچ اور آپ کی منظوری سے پہلے کوئی ڈیٹا منتقل نہیں ہوگا۔</p>
+      <small>Test build · Not connected to production data</small>
+    </footer>
+  </main>
+</body>
+</html>
