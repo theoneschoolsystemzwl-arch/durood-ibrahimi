@@ -1,47 +1,50 @@
 <!doctype html>
 <html lang="ur" dir="rtl">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#064b38">
-  <meta name="description" content="Durood Sharif Global 2.0 test preview">
-  <title>درود شریف گلوبل 2.0 — ٹیسٹ</title>
-  <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./app.js"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#063d2e"><meta name="description" content="Durood Sharif Global 2.1 isolated design preview">
+<title>درود شریف گلوبل 2.1 — ڈیزائن پریویو</title>
+<link rel="stylesheet" href="./styles.css"><script type="module" src="./app.js"></script>
 </head>
 <body>
-  <main class="shell">
-    <header class="brand">
-      <div class="ornament" aria-hidden="true">❦</div>
-      <p class="bismillah">بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ</p>
-      <h1>درود شریف گلوبل</h1>
-      <p class="version">2.0 · نیا نظام · آزمائشی ورژن</p>
-      <p class="salawat" lang="ar">اللَّهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ وَعَلَىٰ آلِ مُحَمَّدٍ</p>
-    </header>
-
-    <section class="notice" aria-labelledby="notice-title">
-      <span class="notice-icon" aria-hidden="true">🛡️</span>
-      <div>
-        <h2 id="notice-title">محفوظ ٹیسٹ ماحول</h2>
-        <p>یہ نئی ایپ کی ابتدائی تعمیر ہے۔ آپ کی پرانی ایپ اور اصل ڈیٹا بالکل الگ اور محفوظ ہیں۔ اس مرحلے پر کوئی لاگ اِن، Firestore Read یا Write نہیں ہو رہی۔</p>
-      </div>
-    </section>
-
-    <section class="status-card">
-      <p class="eyebrow">BUILD STATUS</p>
-      <h2>نئی بنیاد تیار ہو رہی ہے</h2>
-      <ul id="build-checks">
-        <li data-check="shell">موبائل فرینڈلی نیا App Shell</li>
-        <li data-check="isolated">پرانی Production ایپ سے علیحدہ</li>
-        <li data-check="auth">موجودہ User IDs کے ساتھ محفوظ Login — ابھی زیرِ تیاری</li>
-        <li data-check="features">تمام پرانے فیچرز — مرحلہ وار شامل ہوں گے</li>
-      </ul>
-    </section>
-
-    <footer>
-      <p>اصل ایپ استعمال کرتے رہیں۔ 2.0 کی جانچ اور آپ کی منظوری سے پہلے کوئی ڈیٹا منتقل نہیں ہوگا۔</p>
-      <small>Test build · Not connected to production data</small>
-    </footer>
-  </main>
-</body>
-</html>
+<div class="app">
+<header class="topbar">
+<button class="icon-btn" id="menuBtn" aria-label="مینو">☰</button>
+<div class="brand"><span class="brand-mark">۞</span><div><strong>درود شریف گلوبل</strong><small>DUROOD · TASBEEH · SUCCESS</small></div><b class="vtag">2.1</b></div>
+<button class="icon-btn" aria-label="اطلاعات">⋮</button>
+</header>
+<main>
+<section class="hero" id="homeView">
+<div class="hero-art"><span class="moon">☾</span><div class="mosque">☪</div><div class="arabic">اللَّهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ</div><p>درود و سلام کی خوبصورت دنیا میں خوش آمدید</p></div>
+<div class="profile-card"><div class="avatar">م</div><div class="profile-copy"><small>خوش آمدید</small><strong>آپ کا پروفائل</strong><span>آپ کا موجودہ اکاؤنٹ اور ریکارڈ محفوظ رہیں گے</span></div><span class="chevron">‹</span></div>
+<div class="section-head"><div><small>آپ کا سفر</small><h2>آج کی جھلک</h2></div><span class="live-pill">ڈیزائن پریویو</span></div>
+<div class="stats"><article class="stat"><span>✧</span><small>کل تسبیحات</small><strong>—</strong></article><article class="stat"><span>◷</span><small>آج کی تعداد</small><strong>—</strong></article></div>
+<div class="section-head"><div><small>آپ کے فیچرز</small><h2>اپنا عمل جاری رکھیں</h2></div></div>
+<div class="tiles">
+<button class="tile tile-main" data-view="w2"><span class="tile-icon">۞</span><span><b>وظیفہ 2</b><small>تسبیح کاؤنٹر</small></span><i>←</i></button>
+<div class="tile"><span class="tile-icon">❀</span><span><b>روزانہ وظائف</b><small>موجودہ فیچر</small></span><i>↗</i></div>
+<div class="tile"><span class="tile-icon">♧</span><span><b>میرا گروپ</b><small>موجودہ فیچر</small></span><i>↗</i></div>
+<div class="tile"><span class="tile-icon">◷</span><span><b>ہسٹری</b><small>محفوظ ریکارڈ</small></span><i>↗</i></div>
+<div class="tile"><span class="tile-icon">✦</span><span><b>اچیومنٹس</b><small>موجودہ فیچر</small></span><i>↗</i></div>
+<div class="tile"><span class="tile-icon">▣</span><span><b>پروفائل</b><small>اکاؤنٹ تفصیلات</small></span><i>↗</i></div>
+</div>
+</section>
+<section class="w2-view" id="w2View" hidden>
+<div class="subbar"><button id="backBtn" class="back">→ واپس</button><span>وظیفہ 2 · W2</span><button class="icon-btn small">⚙</button></div>
+<div class="w2-heading"><div class="ornament">۞</div><small>آپ کا موجودہ مستقل وظیفہ</small><h1>وظیفہ 2</h1><p>اصل کاؤنٹر اور تمام موجودہ کنٹرولز برقرار رہیں گے</p></div>
+<div class="w2-card">
+<div class="w2-top"><span>موجودہ ہدف</span><span class="tag">W2</span></div>
+<div class="counter-number">—</div>
+<div class="counter-caption">موجودہ گنتی یہاں اصل ریکارڈ سے آئے گی</div>
+<div class="progress-track"><span></span></div>
+<div class="progress-foot"><span>پیش رفت</span><span>اصل ڈیٹا سے منسلک نہیں</span></div>
+<div class="existing-controls"><div class="control-placeholder">−</div><div class="control-placeholder primary">تسبیح</div><div class="control-placeholder">+</div></div>
+<p class="lock-note">یہ صرف بصری نمونہ ہے۔ اصل اوپر والے بارز، گنتی کے بٹن، محفوظ کرنے، ری سیٹ اور دیگر تمام W2 افعال کو اصل کوڈ سے بعینہٖ برقرار رکھ کر جوڑا جائے گا۔ یہاں کوئی گنتی یا ڈیٹا تبدیل نہیں ہوتا۔</p>
+</div>
+<div class="w2-details"><div><small>روزانہ ہدف</small><strong>اصل سیٹنگ</strong></div><div><small>مجموعی ہدف</small><strong>اصل ریکارڈ</strong></div><div><small>باقی تعداد</small><strong>اصل حساب</strong></div></div>
+</section>
+</main>
+<nav class="bottom-nav"><button class="active" id="homeNav">⌂<small>ہوم</small></button><button data-view="w2">۞<small>وظیفہ 2</small></button><button>◷<small>ہسٹری</small></button><button>☻<small>پروفائل</small></button><button>⋯<small>مزید</small></button></nav>
+<div class="preview-ribbon">صرف ڈیزائن پریویو · لائیو اکاؤنٹ یا Firestore سے منسلک نہیں</div>
+</div>
+</body></html>
