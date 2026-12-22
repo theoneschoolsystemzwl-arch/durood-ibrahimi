@@ -1,0 +1,22 @@
+:root{color-scheme:light;--green:#064b38;--deep:#032e25;--gold:#d8ad52;--paper:#f4f7f2;--ink:#18352d;--muted:#62776d;--line:#dce6dc;font-family:"Noto Nastaliq Urdu","Noto Sans Arabic",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;background:radial-gradient(circle at top,#e6f1e9 0,#f4f7f2 48%,#edf2eb 100%);color:var(--ink)}
+.shell{width:min(100% - 24px,620px);margin:0 auto;padding:22px 0 calc(28px + env(safe-area-inset-bottom));display:grid;gap:16px}
+.brand{text-align:center;color:#fff;background:radial-gradient(ellipse at 50% 0,#176b50,var(--green) 60%,var(--deep));border:3px solid var(--gold);border-radius:24px;padding:20px 16px 22px;box-shadow:0 12px 32px #123c2a22}
+.ornament{color:#f4d98e;font-size:26px;line-height:1}
+.bismillah{color:#f4d98e;margin:5px 0;font-size:17px}
+h1{margin:4px 0;color:#ffe7a5;font-size:clamp(25px,7vw,36px);line-height:1.8}
+.version{display:inline-block;margin:0 0 13px;padding:4px 13px;border:1px solid #d8ad52;border-radius:30px;color:#ffe7a5;font:700 12px system-ui,sans-serif;direction:ltr}
+.salawat{margin:0;color:#fff9e8;font:600 20px/2 "Noto Naskh Arabic","Noto Sans Arabic",serif}
+.notice,.status-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:17px;box-shadow:0 5px 18px #173d2b0c}
+.notice{display:flex;gap:12px;align-items:flex-start;border-color:#d5c18d;background:#fffdf6}
+.notice-icon{font-size:26px}
+h2{margin:0 0 7px;font-size:19px;line-height:1.7}
+.notice p,footer p{margin:0;color:#465f54;line-height:2;font-size:14px}
+.eyebrow{margin:0 0 5px;color:#8c7138;font:700 11px system-ui,sans-serif;letter-spacing:1.2px;direction:ltr}
+.status-card ul{margin:10px 0 0;padding:0 20px 0 0;display:grid;gap:10px}
+.status-card li{padding-right:3px;line-height:1.9;font-size:14px}
+.status-card li::marker{color:#16815d}
+footer{text-align:center;padding:4px 12px;color:var(--muted)}
+footer small{display:block;margin-top:10px;font:600 11px system-ui,sans-serif;letter-spacing:.5px;direction:ltr}
+@media(min-width:560px){.shell{padding-top:38px}.brand{padding:26px}.notice,.status-card{padding:22px}}
