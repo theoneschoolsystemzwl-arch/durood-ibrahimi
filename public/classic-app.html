@@ -7345,11 +7345,13 @@ function observeCounters(side){
   const sideRef=doc(db,"genderStats",side);
   const observedUid=auth.currentUser?.uid;
   let scheduleCombinedPublish=()=>{};
-  const stopGroupTitle=onSnapshot(doc(db,"wazaifSettings","group"),snap=>{
-    if(auth.currentUser?.uid===observedUid && (!snap.metadata.fromCache || snap.exists()))
-      {bridge.groupSettings(snap.exists()?snap.data():null);scheduleCombinedPublish();}
-  },err=>console.warn("Group title unavailable",err.code));
   const stillCurrent=()=>!classicLogoutBlocked()&&auth.currentUser?.uid===observedUid&&window.duroodCurrentSide===side;
+  // Group title/settings are configuration, not a live feed. Read once per
+  // side activation instead of keeping another permanent dashboard listener.
+  const stopGroupTitle=()=>{};
+  void getDocFromServer(doc(db,"wazaifSettings","group")).then(snap=>{
+    if(stillCurrent()){bridge.groupSettings(snap.exists()?snap.data():null);scheduleCombinedPublish();}
+  }).catch(err=>console.warn("Group title unavailable",err.code));
   // Family visibility is an independent display-only ACL. Never mix these rows
   // into the real side's totals, ranking, member directory or personal ledger.
   familyFlags=null;familyReaderRows=[];familyDisplayMeta=new Map();familyPortraits=new Map();familyPresence=new Map();refreshFamilyRecord();
@@ -7418,9 +7420,11 @@ function observeCounters(side){
   },err=>{if(stillCurrent()){familyFlags=null;clearFamilyReaders();clearFamilyInfo();publishFamily();refreshFamilyRecord();}console.warn("Family visibility unavailable",err.code);});
 
   welcomeSettingsReady=false;
-  const stopWelcome=onSnapshot(doc(db,"appSettings","dashboardWelcome"),{includeMetadataChanges:true},snap=>{
-    if(stillCurrent()&&!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites)bridge.welcomeSettings(snap.exists()?snap.data():null);
-  },err=>console.warn("Welcome settings unavailable",err?.code));
+  // Welcome copy changes rarely; fetch once for this dashboard session.
+  const stopWelcome=()=>{};
+  void getDocFromServer(doc(db,"appSettings","dashboardWelcome")).then(snap=>{
+    if(stillCurrent())bridge.welcomeSettings(snap.exists()?snap.data():null);
+  }).catch(err=>console.warn("Welcome settings unavailable",err?.code));
   // Only the verified owner publishes a compact aggregate, never member data.
   const combinedRef=doc(db,"dashboardAggregates","duroodTargets");
   let publishTimer=null,publishInFlight=false,remoteCombinedKey=null,remoteCombinedReady=false,publishFailures=0,combinedReadFlight=false;
