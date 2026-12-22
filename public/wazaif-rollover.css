@@ -1366,16 +1366,20 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 }
 
 
-/* W2 only: compress the five selected-day boxes vertically by 20%.
-   Match the actual session-card DOM; keep font sizes, colors, labels and row layout unchanged. */
+/* W2 only: reduce each of its five selected-day boxes' height by exactly 20%.
+   Base cell height is 68px; compact-phone override is 61px. Typography and layout stay intact. */
 .wz-session-w2 .wz-daily-toolbar .wz-today-due-cell{
   box-sizing:border-box!important;
+  height:54.4px!important;
+  min-height:54.4px!important;
+  max-height:54.4px!important;
   padding-block:1.6px!important;
   gap:.8px!important;
 }
-.wz-session-w2 .wz-daily-toolbar .wz-today-due-cell small{
-  line-height:1.08!important;
-}
-.wz-session-w2 .wz-daily-toolbar .wz-today-due-cell strong{
-  line-height:.92!important;
+@media(max-width:390px){
+  .wz-session-w2 .wz-daily-toolbar .wz-today-due-cell{
+    height:48.8px!important;
+    min-height:48.8px!important;
+    max-height:48.8px!important;
+  }
 }
