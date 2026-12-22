@@ -1281,3 +1281,7 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 /* W2 only: remove the daily-target bar; retain overall and catch-up bars. */
 .wz-session-w2 #wz-daily-row{display:none!important}
 /* W2 reader duplicate lower tiles are omitted in markup; leave upper stats untouched. */
+
+/* W2 reader: keep daily target, total read, remaining, and overall goal on one row. */
+.wz-session-w2 .wz-hero-topstats{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.wz-session-w2 .wz-hero-topstats .wz-hero-stat{min-width:0}
