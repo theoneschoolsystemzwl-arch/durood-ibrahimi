@@ -1338,3 +1338,16 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 .wz-session-w2 .wz-daily-toolbar .wz-five-target-copy > small{
  grid-area:caption;justify-self:center;text-align:center;font-size:clamp(.485rem,1.94vw,.66rem)!important;line-height:1.2;
 }
+
+
+/* W2-only: remove the Urdu caption above the red daily progress bar;
+   keep the percentage and subtraction figures together directly above it. */
+.wz-session-w2 .wz-daily-toolbar .wz-five-target-row{margin:0!important;padding:0!important;gap:0!important}
+.wz-session-w2 .wz-daily-toolbar .wz-five-target-copy{
+ grid-template-columns:auto minmax(0,1fr)!important;
+ grid-template-areas:"percent equation"!important;
+ align-items:center!important;gap:0 6px!important;margin:0!important;padding:0!important;
+}
+.wz-session-w2 .wz-daily-toolbar .wz-five-target-copy>small{display:none!important}
+.wz-session-w2 .wz-daily-toolbar .wz-five-target-line{margin:0!important;}
+.wz-session-w2 .wz-daily-toolbar{row-gap:0!important}
