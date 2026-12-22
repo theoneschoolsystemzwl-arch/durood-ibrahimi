@@ -221,11 +221,12 @@ function fixedPlanMarkup(task,reader=false){
   const dailyTarget=p.days>0?Math.ceil(p.goal/p.days):0;
   const extraDays=p.remainingCount<=0?0:(dailyTarget>0?Math.ceil(p.remainingCount/dailyTarget):0);
   const estimated=p.remainingCount<=0?readingDay():(visible.endDate&&extraDays?addDays(visible.endDate,extraDays):"");
-  const dateBox=(label,date)=>'<div class="wz-stat"><small>'+label+'</small><strong dir="ltr">'+esc(date||"—")+'</strong></div>';
+  const estimateStatus=estimated&&visible.endDate?(estimated>visible.endDate?"after":estimated===visible.endDate?"equal":"before"):"";
+  const dateBox=(label,date,status="")=>'<div class="wz-stat'+(status?' wz-estimate-'+status:'')+'"><small>'+label+'</small><strong dir="ltr">'+esc(date||"—")+'</strong></div>';
   const rows='<div class="wz-plan-row wz-plan-row-three">'+
    statTile("کل دن",p.days)+statTile("مکمل دن",p.elapsed)+statTile("باقی دن",p.remaining)+
    '</div><div class="wz-plan-row wz-plan-row-three">'+
-   dateBox("آغاز تاریخ",visible.startDate)+dateBox("اختتام تاریخ",visible.endDate||"جاری")+dateBox("Estimated تاریخ",estimated)+
+   dateBox("آغاز تاریخ",visible.startDate)+dateBox("اختتام تاریخ",visible.endDate||"جاری")+dateBox("Estimated تاریخ",estimated,estimateStatus)+
    '</div>'+(reader?'<div class="wz-w2-summary-inline">'+
    '<div class="wz-five-target-row"><span class="wz-five-target-copy"><small>روزانہ ہدف</small><strong id="wz-five-target-detail" dir="ltr">'+fmtSigned(dailyTarget)+'</strong></span></div>'+
    heroStat("مجموعی ہدف",fmt(p.goal),"target","wz-hero-goal")+
@@ -1606,6 +1607,7 @@ function readerMarkup(group){
  heroStat(s.continuing?"کل ہدف":s.daily?"اب تک کا کل ہدف":"مجموعی ہدف",fmt(s.totalGoal),"target","wz-hero-goal")+
  '</div>')+
  (readerW2?fixedPlanMarkup(w,true):"")+
+ (readerW2?'<div class="wz-w2-progress-group" role="group" aria-label="تینوں پیش رفت بارز">':"")+
  '<div class="wz-progress-trio'+(group?'':' wz-personal-progress')+'" role="group" aria-label="مجموعی اور روزانہ ہدف">'+
  (group?"":'<div class="wz-hero-progress wz-progress-line">'+
  '<span class="wz-progress-copy"><small>مجموعی ہدف</small><strong id="wz-overall-detail" dir="ltr">'+overallProgressDetail(s.totalGoal,s.progressRead??s.total)+'</strong><b id="wz-hero-progress-label" dir="ltr">'+progress.toFixed(2)+'%</b></span>'+
@@ -1623,6 +1625,7 @@ function readerMarkup(group){
  (group?"":readerW2?"":fiveTargetLine(w,record))+
  fiveFigureMarkup(group,w,record)+
  '</div>'+
+ (readerW2?'</div>':"")+
  '<div class="wz-reader-controls-row'+(group?'':' wz-personal-controls')+'">'+
  (group?'<div class="wz-hero-speed wz-group-speed" aria-label="تسبیح کی رفتار">':'<div class="wz-hero-speed" aria-label="تسبیح کی رفتار">')+
  '<div><small>فی گھنٹہ</small><strong id="wz-speed-hour">—</strong></div>'+
