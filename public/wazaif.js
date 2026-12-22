@@ -3044,6 +3044,7 @@ document.addEventListener("click",event=>{
    }
    try{window.parent.duroodSelectOfflineTask?.(state.profile.uid,"_group_");}catch{}
    state.mode="group-reader";state.historyDay=null;state.historyLimit=60;state.tapMetaQueue=[];state.draftDay=groupReadingDay();restoreDraft();
+    void loadGroupDays();
    const root=$("#wazaif-root");if(root)root.innerHTML="";render();root?.scrollIntoView({block:"start",behavior:"auto"});window.duroodEnsureMemberDailyGoal?.();return;
  }
  if(action==="read-personal"){
