@@ -7223,7 +7223,7 @@ ui.addEventListener("click",event=>{
 const errorText=e=>String(e?.message||e?.code||"Firebase unavailable").slice(0,180);
 let currentProfile=null;
 // Reuse a recent server-confirmed owner directory snapshot across side switches.
-let ownerDirectoryCache=null;
+let ownerDirectoryCache=null,ownerSideRankingCache=new Map();
 // Read the member's historic Durood taps from the existing, same-gender
 // Firebase daily-reader documents. Empty documents mean zero for that day.
 // Read only displayed dates; older dates load when "More" is selected.
@@ -7964,18 +7964,19 @@ let presenceCleanup=()=>{};
 function stopPresence(){
  presenceGeneration++;presenceCleanup();presenceCleanup=()=>{};clearInterval(presenceTimer);presenceTimer=null;presenceUid="";presenceLast=0;presenceBusy=false;
 }
-let loginWatchUid=null,loginWatchStops=[];
+let loginWatchUid=null,loginWatchStops=[],loginWatchState=null;
 function stopMemberLoginWatch(){
-  loginWatchStops.forEach(stop=>stop());loginWatchStops=[];loginWatchUid=null;
+  loginWatchStops.forEach(stop=>stop());loginWatchStops=[];loginWatchUid=null;loginWatchState=null;
   window.duroodMemberLoginStatus=null;
   refreshOnlineBadge();
   clearActivity();
 }
 function watchMemberLogins(uid,isOwner,side){
-  const key=uid+":"+side+":"+isOwner;
-  if(loginWatchUid===key)return;
+  const key=uid+":"+(isOwner?"owner":side)+":"+isOwner;
+  if(loginWatchUid===key){if(loginWatchState)loginWatchState.side=side;return;}
   stopMemberLoginWatch();loginWatchUid=key;
   const state={viewerUid:uid,side,ownerView:isOwner,leases:new Map(),history:new Map(),leasesReady:false,presence:new Map(),presenceReady:false};
+  loginWatchState=state;
   const publish=()=>{if(loginWatchUid===key&&auth.currentUser?.uid===uid)bridge.memberLoginStatus(uid,state);};
   let presenceStarted=false,leasesStarted=false;
   const presenceQuery=isOwner?collection(db,"memberPresence"):query(collection(db,"memberPresence"),where("gender","==",side));
@@ -8081,9 +8082,16 @@ async function hydrate(){
   const docs=new Map([[profile.uid,profile]]);
   let verifiedOwnerDirectory=null;
   // Fetch independent data concurrently; keep the original validation and fallback.
-  const rankingFlight=getDocs(owner?query(collection(db,"memberCounts"),where("gender","==",side)):
-    query(collection(db,"memberCounts"),where("gender","==",side),limit(200))).then(value=>({value}),error=>({error}));
-  const countFlight=owner && side==='female' ? Promise.resolve(null) : getDoc(doc(db,"memberCounts",profile.uid)).catch(error=>{
+  const rankingCacheKey=owner?profile.uid+":"+side:"";
+  const cachedRanking=owner?ownerSideRankingCache.get(rankingCacheKey):null;
+  const rankingFlight=owner&&cachedRanking&&Date.now()-cachedRanking.at<60000
+    ?Promise.resolve({value:cachedRanking.rows})
+    :getDocs(owner?query(collection(db,"memberCounts"),where("gender","==",side)):
+      query(collection(db,"memberCounts"),where("gender","==",side),limit(200))).then(snap=>{
+        if(owner)ownerSideRankingCache.set(rankingCacheKey,{at:Date.now(),rows:snap.docs.map(item=>({id:item.id,total:Number(item.get("total")||0)}))});
+        return {value:owner?snap.docs.map(item=>({id:item.id,total:Number(item.get("total")||0)})):snap};
+      },error=>({error}));
+  const countFlight=owner?Promise.resolve(null):getDoc(doc(db,"memberCounts",profile.uid)).catch(error=>{
     console.warn("Personal count unavailable",error.code);return null;
   });
   if(owner){
@@ -8119,11 +8127,9 @@ async function hydrate(){
     const ranking=await rankingFlight;
     if(ranking.error)throw ranking.error;
     const ranked=ranking.value;
-    for(const item of ranked.docs){
-      counts.set(item.id,Number(item.get("total")||0));
-    }
-    const top=[...ranked.docs].sort((a,b)=>
-      Number(b.get("total")||0)-Number(a.get("total")||0)).slice(0,10);
+    const rankedRows=owner?ranked:ranked.docs.map(item=>({id:item.id,total:Number(item.get("total")||0)}));
+    for(const item of rankedRows)counts.set(item.id,Number(item.total||0));
+    const top=[...rankedRows].sort((a,b)=>Number(b.total||0)-Number(a.total||0)).slice(0,10);
     await Promise.all(top.map(async item=>{
       if(!docs.has(item.id)){
         const member=await getDoc(doc(db,"members",item.id));
