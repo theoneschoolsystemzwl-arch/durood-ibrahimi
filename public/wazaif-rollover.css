@@ -1364,3 +1364,13 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
  padding:0 2px!important;
  gap:1px!important;
 }
+
+
+/* W2 only: reduce the five selected-day boxes below the red bar by exactly 20%.
+   Keep labels, values, colors, spacing outside the boxes, and all other UI unchanged. */
+.wz-session-w2 .wz-hero-reader .wz-session-card .wz-daily-toolbar .wz-today-due-cell{
+  box-sizing:border-box!important;
+  height:54.4px!important;
+  min-height:54.4px!important;
+  max-height:54.4px!important;
+}
