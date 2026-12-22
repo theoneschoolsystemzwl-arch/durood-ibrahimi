@@ -42,6 +42,24 @@ The repository also contains native Android wrapper projects and server-side Fir
 
 Relevant production code includes `buildGroupIdentity`, `groupWirdPeople`, `groupWirdText`, `groupMemberDateLedger`, `groupDailyLedger`, `annualTargetPeriod`, `memberSessionPlan`, `aggregateGroupTargets`, `groupDashboardProgress`, and `openMemberDailyTarget` in `public/classic-app.html`, plus group setup/reader/history functions in `public/wazaif.js`.
 
+## Classic dashboard navigation inventory — verified
+
+The authenticated classic dashboard currently exposes these top-level destinations (availability is role/side dependent):
+
+- Dashboard/overview.
+- Tasbih and Wazaif landing/reader.
+- Wazaif activity log.
+- Prayer/namaz.
+- Member tree and branch navigation.
+- Profile/settings.
+- Member groups and rankings.
+- Messages.
+- Owner-only registered-user directory and member profile management.
+- Groups and group settings.
+- About/founder information and the owner recovery-notice surface are also rendered through dashboard routes/components.
+
+The owner can switch the visible community side; female-side navigation intentionally omits the personal tabs listed by the current code. This is a behavior constraint, not just a visual menu choice. The V2 screen inventory must retain role/side visibility and route behavior.
+
 ## W2 — preservation contract
 
 - W2 is identified by permanent `wNumber`/serial metadata and the existing fixed-layout version marker, not only by a display title.
