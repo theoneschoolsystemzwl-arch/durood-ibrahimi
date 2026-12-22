@@ -1135,7 +1135,7 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert(html.includes('dailyProgressMarkup(row,"compact",readerDayLabel())'));
  assert(html.includes('dailyProgressMarkup(dashboardProgressPerson(),"banner")'));
  assert(html.includes('dailyProgressMarkup(currentUser(),"reader")'));
- assert(html.includes('dailyProgressMarkup(person)'));
+ assert(!html.includes('dailyProgressMarkup(person)'));
  console.log("Daily Progress: date boundaries, missed days, target changes, no carry-forward, unknown records passed");
 }
 
