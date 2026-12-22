@@ -7614,6 +7614,10 @@ function observeCounters(side){
   let dailyProgressLoadRequested=false;
   const maybeLoadVisibleDailyProgress=()=>{
     if(dailyProgressLoadRequested||!stillCurrent()||!document.querySelector("[data-daily-progress-uid]"))return;
+    // The profile/list can render before the private goal directory arrives.
+    // Do not consume the one-shot request until verified goal rows are present.
+    const ready=[...dailyProgressDirectory.values()].some(r=>r.meta.gender===side&&targetDateValid(r.meta.joined)&&Array.isArray(r.daily));
+    if(!ready)return;
     dailyProgressLoadRequested=true;
     void loadDailyProgressHistory();
   };
