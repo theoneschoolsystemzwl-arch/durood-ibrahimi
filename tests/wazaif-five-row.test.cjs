@@ -273,7 +273,7 @@ assert(src.includes('id="wz-five-target-detail"')&&src.includes('id="wz-five-tar
 assert(src.includes('set("wz-five-target-equation",fmtSigned(d.goal)+" − "+fmt(d.read)+" = "+fmtSigned(d.goal-d.read))'));
 assert(src.includes('set("wz-five-target-percent",targetPercent.toFixed(2)+"%")'));
 assert(css.includes("height:5px;min-height:5px;max-height:5px"),"thin upper tracks");
-assert(reader.includes('(group?"":fiveTargetLine(w,record))'),"line only in personal reader");
+assert(reader.includes('(group?"":readerW2?"":fiveTargetLine(w,record))'),"line only in non-W2 personal reader; preserve W2 layout");
 assert(reader.indexOf('fiveTargetLine(w,record)')<reader.indexOf('fiveFigureMarkup(group,w,record)'),"line immediately above the five boxes");
 // Unified neon counting card and 100-tap ring cycle (UI only).
 assert(reader.includes('class="wz-session-card"')&&reader.includes('</button></section>'),
