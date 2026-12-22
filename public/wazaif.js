@@ -228,6 +228,9 @@ function fixedPlanMarkup(task,reader=false){
    dateBox("آغاز تاریخ",visible.startDate)+dateBox("اختتام تاریخ",visible.endDate||"جاری")+dateBox("Estimated تاریخ",estimated)+
    '</div>'+(reader?'<div class="wz-w2-summary-inline">'+
    '<div class="wz-five-target-row"><span class="wz-five-target-copy"><small>روزانہ ہدف</small><strong id="wz-five-target-detail" dir="ltr">'+fmtSigned(dailyTarget)+'</strong></span></div>'+
+   heroStat("مجموعی ہدف",fmt(p.goal),"target","wz-hero-goal")+
+   heroStat("باقی",fmt(p.remainingCount),"hourglass","wz-hero-left",overallDue(p.remainingCount))+
+   heroStat("کل پڑھی گئی تعداد",fmt(p.total),"book","wz-hero-total")+
    '</div>':'<div class="wz-plan-row wz-plan-row-four">'+
    statTile("روزانہ ہدف",dailyTarget)+statTile("مجموعی ہدف",p.goal)+
    statTile("باقی ہدف",p.remainingCount,"",overallDue(p.remainingCount))+
