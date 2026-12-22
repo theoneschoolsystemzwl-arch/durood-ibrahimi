@@ -2557,6 +2557,8 @@ document.addEventListener("toggle",event=>{
  }
 },true);
 function announceActivity(uid,side,kind){
+ // Owner login/logout pop-up is disabled; keep authentication and online counts intact.
+ if(kind==="login"||kind==="logout")return;
  const row={uid,side,kind,viewer:currentUser()?.uid,at:Date.now()};
  if(document.hidden||!activityAllowed(row))return;
  const prior=activityCooldown.get(uid);
