@@ -1357,7 +1357,10 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
    leave every lower/other box and all typography unchanged. */
 .wz-session-w2 .wz-w2-summary-inline .wz-five-target-row,
 .wz-session-w2 .wz-w2-summary-inline .wz-hero-stat{
+ height:38.4px!important;
  min-height:38.4px!important;
- padding-top:2.4px!important;
- padding-bottom:2.4px!important;
+ max-height:38.4px!important;
+ box-sizing:border-box!important;
+ padding:0 2px!important;
+ gap:1px!important;
 }
