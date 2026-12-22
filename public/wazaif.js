@@ -1238,7 +1238,9 @@ function fiveTargetLine(w,record){
 function fiveFigureMarkup(group,w,record){
  const day=group?groupReadingDay():state.draftDay||readingDay();
  const d=selectedDayFigures(group,w,record,day);
- return '<section class="wz-today-due" aria-label="منتخب تاریخ کی پڑھی گئی اور باقی گنتی">'+
+ const dailyPercent=d.goal>0?Math.min(100,Math.max(0,d.read*100/d.goal)):0;
+ return (!group&&isWazifaTwo(w)?'<progress id="wz-five-target-line" class="wz-five-target-line" max="100" value="'+dailyPercent+'" aria-label="آج کے ہدف کی فیصد پیش رفت"></progress>':'')+
+  '<section class="wz-today-due" aria-label="منتخب تاریخ کی پڑھی گئی اور باقی گنتی">'+
   '<div class="wz-today-due-cell"><small>آج کا باقی ہدف</small><strong id="wz-five-pending" class="wz-due-number '+(d.pending>0?'is-pending':'is-done')+'" dir="ltr">'+fmtSigned(d.pending)+'</strong></div>'+
   '<div class="wz-today-due-cell"><small>کل</small><strong id="wz-five-read">'+fmt(d.read)+'</strong></div>'+
   '<div class="wz-today-due-cell"><small>دستی</small><strong id="wz-five-manual">'+fmt(d.manual)+'</strong></div>'+
@@ -1718,7 +1720,12 @@ function refreshHeroReader(){
  set("wz-today-read",fmt(d.read));
  for(const [id,value] of [["wz-five-goal",d.goal],["wz-five-tasbih",d.tasbih],
   ["wz-five-manual",d.manual],["wz-five-read",d.read],["wz-five-pending",d.pending]])set(id,fmtSigned(value));
- if(!group)set("wz-five-target-detail",fmtSigned(d.dailyGoal));
+ if(!group){
+  set("wz-five-target-detail",fmtSigned(d.dailyGoal));
+  const targetBar=root.querySelector("#wz-five-target-line");
+  const targetPercent=d.goal>0?Math.min(100,Math.max(0,d.read*100/d.goal)):0;
+  if(targetBar&&targetBar.value!==targetPercent)targetBar.value=targetPercent;
+ }
  const pendingCell=root.querySelector("#wz-five-pending");
  if(pendingCell){pendingCell.classList.toggle("is-pending",d.pending>0);
   pendingCell.classList.toggle("is-done",d.pending<=0);}
