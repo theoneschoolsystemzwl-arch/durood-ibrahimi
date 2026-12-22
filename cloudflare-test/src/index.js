@@ -34,7 +34,7 @@ async function signingKey(kid) {
 }
 async function verifyFirebaseIdToken(request) {
   const authorization = request.headers.get("authorization") || "";
-  const match = authorization.match(/^Bearer\\s+([A-Za-z0-9._~-]+)$/i);
+  const match = authorization.match(/^Bearer\s+([A-Za-z0-9._~-]+)$/i);
   if (!match) throw new Response("Missing bearer token", { status: 401 });
   const parts = match[1].split(".");
   if (parts.length !== 3) throw new Response("Invalid token", { status: 401 });
