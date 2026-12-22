@@ -1351,36 +1351,3 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 .wz-session-w2 .wz-daily-toolbar .wz-five-target-copy>small{display:none!important}
 .wz-session-w2 .wz-daily-toolbar .wz-five-target-line{margin:0!important;}
 .wz-session-w2 .wz-daily-toolbar{row-gap:0!important}
-
-
-/* W2-only: visually group the three progress bars without changing their design. */
-.wz-session-w2 .wz-w2-progress-group{
- display:grid;gap:3px;min-width:0;width:100%;box-sizing:border-box;
- margin:5px 0 6px;padding:5px 6px;
- border:1px solid #258e6f;border-radius:11px;
- background:linear-gradient(125deg,#064936,#003a2d);
-}
-.wz-session-w2 .wz-w2-progress-group .wz-progress-trio{margin:0!important}
-.wz-session-w2 .wz-w2-progress-group .wz-daily-toolbar{margin:0!important;padding:0!important;row-gap:0!important}
-
-/* W2-only: estimated completion date status against the fixed end date. */
-.wz-session-w2 .wz-fixed-plan .wz-stat.wz-estimate-after strong{color:#ff626b!important}
-.wz-session-w2 .wz-fixed-plan .wz-stat.wz-estimate-equal strong{color:#1de085!important}
-.wz-session-w2 .wz-fixed-plan .wz-stat.wz-estimate-before strong{color:#ffe16e!important}
-
-/* W2-only: reduce the height of the date and Save buttons below the progress group. */
-.wz-session-w2 .wz-reader-controls-row .wz-day-step,
-.wz-session-w2 .wz-reader-controls-row .wz-date-button,
-.wz-session-w2 .wz-reader-controls-row .wz-reader-save{
- min-height:31px!important;height:32px!important;padding-top:2px!important;padding-bottom:2px!important;
-}
-
-
-/* W2-only: keep the feedback controls below the bars compact as well. */
-.wz-session-w2 .wz-reader-feedback-bar .wz-feedback-button,
-.wz-session-w2 .wz-reader-feedback-bar .wz-reader-fullscreen{
- min-height:31px!important;height:32px!important;padding-top:2px!important;padding-bottom:2px!important;
-}
-.wz-session-w2 .wz-reader-feedback-bar .wz-feedback-level button{
- min-height:24px!important;height:24px!important;padding-top:0!important;padding-bottom:0!important;
-}
