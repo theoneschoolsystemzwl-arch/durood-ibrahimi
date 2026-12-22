@@ -1723,9 +1723,9 @@ function refreshHeroReader(){
  if(!group){
   set("wz-five-target-detail",fmtSigned(d.dailyGoal));
   set("wz-five-target-equation",fmtSigned(d.goal)+" − "+fmt(d.read)+" = "+fmtSigned(d.goal-d.read));
-  set("wz-five-target-percent",dailyPercent.toFixed(2)+"%");
   const targetBar=root.querySelector("#wz-five-target-line");
   const targetPercent=d.goal>0?Math.min(100,Math.max(0,d.read*100/d.goal)):0;
+  set("wz-five-target-percent",targetPercent.toFixed(2)+"%");
   if(targetBar&&targetBar.value!==targetPercent)targetBar.value=targetPercent;
  }
  const pendingCell=root.querySelector("#wz-five-pending");
