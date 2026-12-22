@@ -227,10 +227,9 @@ function fixedPlanMarkup(task,reader=false){
    '</div><div class="wz-plan-row wz-plan-row-three">'+
    dateBox("آغاز تاریخ",visible.startDate)+dateBox("اختتام تاریخ",visible.endDate||"جاری")+dateBox("Estimated تاریخ",estimated)+
    '</div><div class="wz-plan-row wz-plan-row-four">'+
-   statTile("روزانہ ہدف",dailyTarget)+
-   (reader?"":statTile("مجموعی ہدف",p.goal)+
+   statTile("روزانہ ہدف",dailyTarget)+statTile("مجموعی ہدف",p.goal)+
    statTile("باقی ہدف",p.remainingCount,"",overallDue(p.remainingCount))+
-   statTile("کل پڑھی گئی",p.total))+
+   statTile("کل پڑھی گئی",p.total)+
    '</div>';
   // In the reader, the original hero stats and count-progress bar already show
   // total read, remaining count, overall goal, and count progress. Do not add
