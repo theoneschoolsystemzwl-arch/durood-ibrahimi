@@ -233,9 +233,9 @@ function fixedPlanMarkup(task,reader=false){
    '</div>';
   return '<section class="wz-fixed-plan wz-fixed-v2" aria-label="فکس وظیفے کی پیش رفت">'+rows+
    '<div class="wz-plan-bar-label"><span>تعداد کی پیش رفت</span><strong id="'+(reader?'wz-fixed-percent':'wz-fixed-card-percent')+'">'+p.progress+'%</strong></div>'+
-   '<progress class="wz-plan-progress" max="100" value="'+p.progress+'" aria-label="وظیفے کی تعداد کی پیش رفت"></progress>'+
+   '<progress class="wz-plan-progress" '+(reader?'id="wz-fixed-progress" ':'')+'max="100" value="'+p.progress+'" aria-label="وظیفے کی تعداد کی پیش رفت"></progress>'+
    '<div class="wz-plan-bar-label"><span>دنوں کی پیش رفت</span><strong>'+p.elapsed+' / '+p.days+'</strong></div>'+
-   '<progress class="wz-plan-progress wz-days-progress" max="'+p.days+'" value="'+p.elapsed+'" aria-label="مکمل شدہ دن"></progress>'+
+   '<progress class="wz-plan-progress wz-days-progress" '+(reader?'id="wz-fixed-days-progress" ':'')+'max="'+p.days+'" value="'+p.elapsed+'" aria-label="مکمل شدہ دن"></progress>'+
    '<p class="wz-plan-foot">باقی '+p.remaining+' دن · باقی تعداد '+fmt(p.remainingCount)+'</p></section>';
  }
  const dailyTile=statTile(p.continuing?"ڈیلی ہدف":"روزانہ مطلوبہ تعداد",p.daily);
@@ -1564,6 +1564,7 @@ function readerMarkup(group){
  const visible=!group?visibleWazifaPeriod(w):null;
  const days=visible?.days||0,elapsed=visible?.elapsed||0,remaining=visible?.remaining||0;
  const showDates=!!s.plan;
+ const readerW2=!group&&isWazifaTwo(w)&&!!s.plan;
  const today=group?groupReadingDay():readingDay();
  const history=group?groupHistoryMarkup(w):wazifaHistoryMarkup(record);
  const saveControl='<button type="button" class="wz-button wz-primary wz-reader-save" data-wazifa-action="save-taps" '+(state.tapQueue?'':'disabled')+'>'+
@@ -1579,8 +1580,8 @@ function readerMarkup(group){
  '<h3>عربی عبارت</h3><div id="wz-active-phrase">'+arabicOrPdf((!group&&sequenceState(w))?sequenceState(w).phrases[sequenceState(w).index].arabic:w.arabic,group?"group":"personal","div",true)+'</div>'+(!group&&sequenceState(w)?'<p id="wz-sequence-status" class="wz-help">'+esc(sequenceLabel(sequenceState(w)))+'</p>':"")+
  '<p class="wz-reading-instruction"><b>پڑھنے کا طریقہ:</b> '+esc(localizeBuiltin(w.instructions||"ہر مرتبہ مکمل وظیفہ پڑھ کر تسبیح کو ایک بار دبائیں۔"))+'</p>'+
  '<p class="wz-reading-purpose"><b>وظیفے کا مقصد:</b> '+esc(localizeBuiltin(w.purpose||"مقصد درج نہیں کیا گیا۔"))+'</p></section>'+
- '<section class="wz-session-card" aria-label="تسبیح کاؤنٹر اور روزانہ کا حساب">'+
- (group?'<div class="wz-group-counter-grid" id="wz-group-counter-summary">'+groupCounterSummaryMarkup()+'</div>':showDates?'<div class="wz-hero-six">'+
+ '<section class="wz-session-card'+(readerW2?' wz-session-w2':'')+'" aria-label="تسبیح کاؤنٹر اور روزانہ کا حساب">'+
+ (group?'<div class="wz-group-counter-grid" id="wz-group-counter-summary">'+groupCounterSummaryMarkup()+'</div>':readerW2?fixedPlanMarkup(w,true):showDates?'<div class="wz-hero-six">'+
  heroTile("روزانہ ہدف",fmtSigned(s.dailyGoal),"target","wz-mini-goal")+
  heroTile("کل دن",visible.mode==="daily"?"روزانہ":fmt(days),"date")+
  heroTile("مکمل دن",fmt(s.continuing?s.plan.currentDay:elapsed),"check")+
@@ -1694,6 +1695,11 @@ function refreshHeroReader(){
  const save=root.querySelector('[data-wazifa-action="save-taps"]');
  if(save)save.disabled=state.tapBusy||state.tapQueue===0;
  set("wz-hero-total",fmt(total));set("wz-hero-left",fmt(left));set("wz-hero-goal",fmt(s.totalGoal));
+ if(!group&&isWazifaTwo(w)){
+  set("wz-fixed-total",fmt(total));set("wz-fixed-left",fmt(left));set("wz-fixed-percent",Math.floor(percent)+"%");
+  const fixedBar=root.querySelector("#wz-fixed-progress");if(fixedBar&&fixedBar.value!==percent)fixedBar.value=percent;
+  const fixedDays=root.querySelector("#wz-fixed-days-progress");if(fixedDays&&s.plan&&fixedDays.value!==s.plan.elapsed)fixedDays.value=s.plan.elapsed;
+ }
  const overallTile=root.querySelector("#wz-hero-left")?.closest(".wz-hero-stat");
  if(overallTile)overallTile.dataset.wzDue=overallDue(left);
  set("wz-hero-progress-label",percent.toFixed(2)+"%");
