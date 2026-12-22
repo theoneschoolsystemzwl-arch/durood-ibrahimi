@@ -886,7 +886,7 @@ function groupCardPlan(g,today,todayCount,all,remaining){
  const annual=n(summary?.annual);
  const left=annual===null||annualGoal===null?null:Math.max(0,annualGoal-annual);
  const dayLeft=dayGoal===null||todayCount===null?null:Math.max(0,dayGoal-todayCount);
- const percent=boardPercent(annual,annualGoal),days=period?spanDays(period.start,period.end):0;
+ const percent=boardPercent(annual,annualGoal),days=period?(Number.isSafeInteger(summary?.annualTotalDays)?summary.annualTotalDays:spanDays(period.start,period.end)):0;
  const elapsed=period?Math.min(days,Number.isSafeInteger(summary?.annualElapsedDays)?summary.annualElapsedDays:spanDays(period.start,today)):0;
  return cardPlanBoard({tiles:[
  ["سال کے کل دن",period?fmt(days):"—"],["گزرے دن",period?fmt(elapsed):"—"],["باقی دن",period?fmt(Math.max(0,days-elapsed)):"—"],
