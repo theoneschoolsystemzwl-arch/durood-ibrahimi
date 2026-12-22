@@ -1366,13 +1366,11 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 }
 
 
-/* W2 only: reduce the five selected-day boxes below the red bar by exactly 20%.
-   Keep labels, values, colors, spacing outside the boxes, and all other UI unchanged. */
-.wz-session-w2 .wz-hero-reader .wz-session-card .wz-daily-toolbar .wz-today-due-cell{
+/* W2 only: the five selected-day boxes (ہدف، تسبیح، دستی، کل، آج کا باقی ہدف).
+   Their existing 68px minimum height is reduced by exactly 20%; preserve all contents and styling. */
+.wz-hero-reader .wz-session-w2 .wz-daily-toolbar .wz-today-due-cell{
   box-sizing:border-box!important;
   height:54.4px!important;
   min-height:54.4px!important;
   max-height:54.4px!important;
 }
-
-/* Deployment refresh: W2 five-box height rule retained unchanged. */
