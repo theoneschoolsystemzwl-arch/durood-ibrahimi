@@ -7754,19 +7754,32 @@ function observeCounters(side){
   const wirdQuery=currentProfile?.role==="owner"
     ?query(collection(db,"memberCounts"),where("gender","==",side))
     :query(collection(db,"memberCounts"),where("gender","==",side),limit(200));
-  const ownWirdStops=new Map();
+  // Reuse the gender-scoped memberCounts feed for direct-group totals too.
+  // Creating one document listener per invited member caused listener/read
+  // fan-out even though the same documents are already present in wirdQuery.
+  const ownWirdWanted=new Set(),memberCountCache=new Map();
   window.duroodWatchOwnGroupWirds=uids=>{
     if(!stillCurrent()||currentProfile?.role==="owner")return;
     const wanted=new Set(uids);
-    for(const [uid,stop] of ownWirdStops)if(!wanted.has(uid)){stop();ownWirdStops.delete(uid);bridge.ownGroupWird(observedUid,uid,null,side);}
-    for(const uid of wanted)if(!ownWirdStops.has(uid))ownWirdStops.set(uid,onSnapshot(doc(db,"memberCounts",uid),{includeMetadataChanges:true},snap=>{
-      if(stillCurrent()&&!snap.metadata.fromCache)bridge.ownGroupWird(observedUid,uid,snap.exists()?snap.data().total:0,side);
-    },err=>{if(stillCurrent())bridge.ownGroupWird(observedUid,uid,null,side);console.warn("Direct group count unavailable",err.code);}));
+    for(const uid of ownWirdWanted)if(!wanted.has(uid)){
+      ownWirdWanted.delete(uid);bridge.ownGroupWird(observedUid,uid,null,side);
+    }
+    for(const uid of wanted){
+      ownWirdWanted.add(uid);
+      if(memberCountCache.has(uid))bridge.ownGroupWird(observedUid,uid,memberCountCache.get(uid),side);
+    }
   };
   const stopWirdTotals=onSnapshot(wirdQuery,{includeMetadataChanges:true},snap=>{
     if(!stillCurrent()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+    memberCountCache.clear();
+    for(const d of snap.docs)memberCountCache.set(d.id,Number(d.data().total)||0);
+    for(const uid of ownWirdWanted)
+      bridge.ownGroupWird(observedUid,uid,memberCountCache.has(uid)?memberCountCache.get(uid):0,side);
     bridge.savedWirdTotals(observedUid,snap.docs.map(d=>({uid:d.id,total:d.data().total})),currentProfile?.role==="owner"||snap.size<200,side);
-  },err=>{if(stillCurrent())bridge.savedWirdTotals(observedUid,[],false,side);console.warn("Saved member Wird totals unavailable",err.code);});
+  },err=>{if(stillCurrent()){
+    bridge.savedWirdTotals(observedUid,[],false,side);
+    for(const uid of ownWirdWanted)bridge.ownGroupWird(observedUid,uid,null,side);
+  }console.warn("Saved member Wird totals unavailable",err.code);});
   // Owner-only read of the opposite side. No cross-side member data for ordinary accounts.
   const oppositeAuditSide=side==="male"?"female":"male";
   const refreshAuditRead=()=>{const audit=document.getElementById("member-target-audit");if(audit)audit.innerHTML=targetAuditMarkup();};
@@ -7954,7 +7967,7 @@ function observeCounters(side){
     timer=setTimeout(watchDays,Math.max(100,globalDayEnd(today)-globalNow()+100));
   }
   watchDays();
-  stopCounters=()=>{dailyProgressObserver?.disconnect();dailyProgressObserver=null;stopFamilyFlags();clearFamilyReaders();clearFamilyInfo();familyFlags=null;familyReaderRows=[];delete window.duroodSyncFamilyReaders;delete window.duroodSaveFamilyFlag;refreshFamilyRecord();window.removeEventListener("focus",retryPhotos);for(const stop of photoStops.values())stop();photoStops.clear();stopGoalDirectory();stopInviteDirectory();stopProgressOpposite();clearTimeout(groupRefreshTimer);for(const r of goalMembers.values())r.stops.forEach(stop=>stop());goalMembers.clear();stopGroupTitle();stopWelcome();stopCombinedTargets();window.removeEventListener("focus",retryCombinedOnFocus);window.removeEventListener("online",retryCombinedOnFocus);clearTimeout(publishTimer);stopOppositeDays();stopOppositeAuditWirds();if(window.duroodLoadTargetAuditOpposite)delete window.duroodLoadTargetAuditOpposite;stopMemberTargets();stopMemberGroup();stopMemberDays();stopGroupStats();stopGroupYear();stopWirdTotals();stopOppositeAuditWirds();targetAuditOppositeWirds=null;for(const stop of ownWirdStops.values())stop();ownWirdStops.clear();delete window.duroodWatchOwnGroupWirds;stopTotal();stopDays();stopRows();stopHistory();historyGeneration++;if(window.duroodWatchReaderDate===watchReaderDate)delete window.duroodWatchReaderDate;stopSharedDays();clearInterval(pulse);clearTimeout(timer);};
+  stopCounters=()=>{dailyProgressObserver?.disconnect();dailyProgressObserver=null;stopFamilyFlags();clearFamilyReaders();clearFamilyInfo();familyFlags=null;familyReaderRows=[];delete window.duroodSyncFamilyReaders;delete window.duroodSaveFamilyFlag;refreshFamilyRecord();window.removeEventListener("focus",retryPhotos);for(const stop of photoStops.values())stop();photoStops.clear();stopGoalDirectory();stopInviteDirectory();stopProgressOpposite();clearTimeout(groupRefreshTimer);for(const r of goalMembers.values())r.stops.forEach(stop=>stop());goalMembers.clear();stopGroupTitle();stopWelcome();stopCombinedTargets();window.removeEventListener("focus",retryCombinedOnFocus);window.removeEventListener("online",retryCombinedOnFocus);clearTimeout(publishTimer);stopOppositeDays();stopOppositeAuditWirds();if(window.duroodLoadTargetAuditOpposite)delete window.duroodLoadTargetAuditOpposite;stopMemberTargets();stopMemberGroup();stopMemberDays();stopGroupStats();stopGroupYear();stopWirdTotals();stopOppositeAuditWirds();targetAuditOppositeWirds=null;ownWirdWanted.clear();memberCountCache.clear();delete window.duroodWatchOwnGroupWirds;stopTotal();stopDays();stopRows();stopHistory();historyGeneration++;if(window.duroodWatchReaderDate===watchReaderDate)delete window.duroodWatchReaderDate;stopSharedDays();clearInterval(pulse);clearTimeout(timer);};
 }
 let presenceUid="",presenceTimer=null,presenceLast=0,presenceBusy=false,presenceGeneration=0;
 function startPresence(profile){
