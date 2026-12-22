@@ -1322,3 +1322,19 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
  font-size:clamp(.72rem,2.65vw,1rem);line-height:1.15;
  overflow-wrap:anywhere;text-align:center;font-variant-numeric:tabular-nums;
 }
+
+
+/* W2-only refinement: compact Urdu caption, centered subtraction, percentage first. */
+.wz-session-w2 .wz-daily-toolbar .wz-five-target-copy{
+ display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"percent equation" "caption caption";
+ align-items:center;justify-content:initial;gap:2px 8px;direction:ltr;text-align:center;
+}
+.wz-session-w2 .wz-daily-toolbar .wz-five-target-copy > b{
+ grid-area:percent;justify-self:start;font-size:clamp(.72rem,2.7vw,.95rem)!important;line-height:1.15;color:#ffe18b!important;
+}
+.wz-session-w2 .wz-daily-toolbar .wz-five-target-copy > strong{
+ grid-area:equation;justify-self:center;text-align:center;width:100%;font-size:clamp(.72rem,2.7vw,.98rem)!important;
+}
+.wz-session-w2 .wz-daily-toolbar .wz-five-target-copy > small{
+ grid-area:caption;justify-self:center;text-align:center;font-size:clamp(.485rem,1.94vw,.66rem)!important;line-height:1.2;
+}
