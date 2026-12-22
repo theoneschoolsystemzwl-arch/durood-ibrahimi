@@ -1278,3 +1278,5 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 
 /* W2 only: restore its three original progress bars without changing other wazifas. */
 .wz-session-w2 .wz-progress-trio{display:grid!important}
+/* W2 only: remove the daily-target bar; retain overall and catch-up bars. */
+.wz-session-w2 #wz-daily-row{display:none!important}
