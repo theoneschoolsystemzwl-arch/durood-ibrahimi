@@ -1,6 +1,6 @@
 import {prepareApproval,requestOwnerApproval,approveRecovery,checkRecoveryCode,redeemRecoveryCode} from "./member-recovery.js";
 import {auth,db} from "./firebase-client.js";
-import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=group-goal-heading-20261210-v67";
+import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=manual-save-only-20261222-v68";
 import {globalDay} from "./global-clock.js";
 import {createOfflineSession} from "./offline-session.js?v=group-goal-heading-20261210-v67";
 import "./password-change.js";
