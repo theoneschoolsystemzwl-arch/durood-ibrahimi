@@ -220,7 +220,7 @@ function fixedPlanMarkup(task,reader=false){
  if(isWazifaTwo(task)){
   const dailyTarget=p.days>0?Math.ceil(p.goal/p.days):0;
   const extraDays=p.remainingCount<=0?0:(dailyTarget>0?Math.ceil(p.remainingCount/dailyTarget):0);
-  const estimated=p.remainingCount<=0?readingDay():(visible.endDate&&extraDays?addDays(visible.endDate,extraDays):"");
+  const estimated=p.remainingCount<=0?readingDay():(visible.endDate&&extraDays?addDays(readingDay(),extraDays):"");
   const estimateStatus=estimated&&visible.endDate?(estimated>visible.endDate?"after":estimated===visible.endDate?"equal":"before"):"";
   const dateBox=(label,date,status="")=>'<div class="wz-stat'+(status?' wz-estimate-'+status:'')+'"><small>'+label+'</small><strong dir="ltr">'+esc(date||"—")+'</strong></div>';
   const rows='<div class="wz-plan-row wz-plan-row-three">'+
