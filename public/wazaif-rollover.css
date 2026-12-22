@@ -1351,3 +1351,13 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 .wz-session-w2 .wz-daily-toolbar .wz-five-target-copy>small{display:none!important}
 .wz-session-w2 .wz-daily-toolbar .wz-five-target-line{margin:0!important;}
 .wz-session-w2 .wz-daily-toolbar{row-gap:0!important}
+
+
+/* W2 only: reduce the four summary boxes beneath the red daily line by 20%;
+   leave every lower/other box and all typography unchanged. */
+.wz-session-w2 .wz-w2-summary-inline .wz-five-target-row,
+.wz-session-w2 .wz-w2-summary-inline .wz-hero-stat{
+ min-height:38.4px!important;
+ padding-top:2.4px!important;
+ padding-bottom:2.4px!important;
+}
