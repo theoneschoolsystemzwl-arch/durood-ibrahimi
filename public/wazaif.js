@@ -1722,7 +1722,7 @@ function refreshHeroReader(){
   ["wz-five-manual",d.manual],["wz-five-read",d.read],["wz-five-pending",d.pending]])set(id,fmtSigned(value));
  if(!group){
   set("wz-five-target-detail",fmtSigned(d.dailyGoal));
-  set("wz-five-target-equation",fiveTargetDetail(d));
+  set("wz-five-target-equation",fmtSigned(d.goal)+" − "+fmt(d.read)+" = "+fmtSigned(d.goal-d.read));
   const targetBar=root.querySelector("#wz-five-target-line");
   const targetPercent=d.goal>0?Math.min(100,Math.max(0,d.read*100/d.goal)):0;
   if(targetBar&&targetBar.value!==targetPercent)targetBar.value=targetPercent;
