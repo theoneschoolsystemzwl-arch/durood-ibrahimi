@@ -255,7 +255,7 @@ export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},auto
  window.addEventListener("durood:offline-handoff",()=>{if(!manualOnly)void resumeOnReconnect();else notify();});
  document.addEventListener("visibilitychange",()=>{if(document.hidden){try{sealOwnDraft();}catch{}requestAutoSave();}});
  window.addEventListener("offline",()=>{clearTimeout(timer);timer=null;timerDue=0;if(ownerUid&&pending()>0){recovery=true;lastError="offline";}notify();});
- window.addEventListener("online",()=>{if(!manualOnly)void resumeOnReconnect();else notify();});
+ window.addEventListener("online",()=>manualOnly?notify():resumeOnReconnect());
  window.addEventListener("storage",event=>{
   if(!ownerUid||!event.key||(!event.key.startsWith(recordPrefix(ownerUid))&&event.key!==legacyKey(ownerUid)))return;
   if(event.key===legacyKey(ownerUid))migrateLegacy(ownerUid);
