@@ -7688,13 +7688,28 @@ function observeCounters(side){
         if(isGoalOwner&&r.meta.gender===side){
         const memberRef=doc(db,"wazaifGroupStats","main","members",uid);
         r.stops.push(onSnapshot(memberRef,{includeMetadataChanges:true},snap=>{if(!stillCurrent()||goalMembers.get(uid)!==r||snap.metadata.fromCache)return;r.groupSummary=snap.exists()?snap.data():{};publishSideGroup();},err=>{r.groupSummary=null;publishSideGroup();console.warn("Side group member summary",err.code);}));
-        r.stops.push(onSnapshot(collection(memberRef,"days"),{includeMetadataChanges:true},snap=>{if(!stillCurrent()||goalMembers.get(uid)!==r||snap.metadata.fromCache)return;r.groupDays=Object.fromEntries(snap.docs.filter(x=>Number.isSafeInteger(x.data().count)&&x.data().count>=0).map(x=>[x.id,x.data().count]));publishSideGroup();},err=>{r.groupDays=null;publishSideGroup();console.warn("Side group member dates",err.code);}));
+        // Historical day rows are append-only; the live member summary above
+        // already carries today's changing count. Fetch history once instead of
+        // maintaining one collection listener per member.
+        void getDocsFromServer(collection(memberRef,"days")).then(snap=>{
+          if(!stillCurrent()||goalMembers.get(uid)!==r)return;
+          r.groupDays=Object.fromEntries(snap.docs.filter(x=>Number.isSafeInteger(x.data().count)&&x.data().count>=0).map(x=>[x.id,x.data().count]));
+          publishSideGroup();
+        }).catch(err=>{if(stillCurrent()&&goalMembers.get(uid)===r){r.groupDays=null;publishSideGroup();}console.warn("Side group member dates",err.code);});
         }
         for(const [key,name] of (isGoalOwner&&r.meta.gender===side?[["daily","duroodGoals"],["legacy","groupTargets"]]:[["daily","duroodGoals"]])){
-          r.stops.push(retryGoalSnapshot(collection(db,"memberPrivate",uid,name),goals=>{
-            if(!stillCurrent()||goalMembers.get(uid)!==r||goals.metadata.fromCache||goals.metadata.hasPendingWrites)return;
+          const goalsRef=collection(db,"memberPrivate",uid,name);
+          const applyGoals=goals=>{
+            if(!stillCurrent()||goalMembers.get(uid)!==r)return;
             r[key]=goals.docs.map(d=>d.data());publishGoals();
-          },err=>{r[key]=null;publishGoals();console.warn("Group goal unavailable",err.code);}));
+          };
+          const failGoals=err=>{if(stillCurrent()&&goalMembers.get(uid)===r){r[key]=null;publishGoals();}console.warn("Group goal unavailable",err.code);};
+          if(key==="legacy"){
+            // Legacy targets are setup data, not a real-time feed.
+            void getDocsFromServer(goalsRef).then(applyGoals).catch(failGoals);
+          }else{
+            r.stops.push(retryGoalSnapshot(goalsRef,applyGoals,failGoals));
+          }
         }
       }
       publishGoals();publishSideGroup();
