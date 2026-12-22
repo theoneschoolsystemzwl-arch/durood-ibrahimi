@@ -4274,6 +4274,9 @@ window.duroodGroupCounterSummary=(asDurood=true,includeLive=false)=>{
  const ownToday=asDurood?Math.max(dayCount(person,today),groupKnownDayRead(person,today,true)??0):entries?valid(memberGroupDays[today]??0):null;
  const joinedDay=joined?globalDateKey(joined):null;
  const membershipDays=joinedDay&&targetDateValid(joinedDay)&&joinedDay<=today?Math.round((Date.parse(today+"T00:00:00Z")-Date.parse(joinedDay+"T00:00:00Z"))/targetDayMs):null;
+ const annualFrom=period&&joinedDay?(joinedDay>period.start?joinedDay:period.start):null;
+ const annualElapsedDays=annualFrom&&annualFrom<=today?1+Math.round((Date.parse(today+"T00:00:00Z")-Date.parse(annualFrom+"T00:00:00Z"))/targetDayMs):null;
+ const annualTotalDays=annualFrom&&annualFrom<=period.end?1+Math.round((Date.parse(period.end+"T00:00:00Z")-Date.parse(annualFrom+"T00:00:00Z"))/targetDayMs):null;
  const annualGoal=memberSessionPlan({joined:joinedDay,daily:memberReaderGoalRows},today,targetProjectionPeriod(dashboardGroupSettings,today)).annual;
  const dateLedger=groupMemberDateLedger(person,joinedDay,today,asDurood,ownToday);
  const last=dateLedger.at(-1);
@@ -4303,7 +4306,7 @@ window.duroodGroupCounterSummary=(asDurood=true,includeLive=false)=>{
    const counts=members.map(m=>savedMemberWirds.has(m.uid)?savedMemberWirds.get(m.uid):savedMemberWirdsComplete?0:null);
    return counts.every(n=>Number.isSafeInteger(n)&&n>=0)?formatNumber(counts.reduce((a,b)=>a+b,0)):"—";
  })();
- return {joined:joined?joinDate.format(joined):null,readDays,membershipDays,annual,total:readTotal,annualGoal,goal,targetToDate,surplusToDate,today:live?live.today:ownToday,joinedCode,ownedCode,
+ return {joined:joined?joinDate.format(joined):null,readDays,membershipDays,annualElapsedDays,annualTotalDays,annual,total:readTotal,annualGoal,goal,targetToDate,surplusToDate,today:live?live.today:ownToday,joinedCode,ownedCode,
    cycleEnd:period?.end??null,cycleHijriYear:period?.hijriYear??null,cycleConfirmed:period?.confirmed===true,
    cycleDaysLeft:period&&targetDateValid(period.end)?Math.max(0,Math.round((Date.parse(period.end+"T00:00:00Z")-Date.parse(today+"T00:00:00Z"))/targetDayMs)):null,
   previousDue:live?priorAtStart:dailyBalance.previousDue,remaining:live?live.remaining:dailyBalance.remaining,
@@ -4317,7 +4320,7 @@ function groupCounterBoxes(){
   const info=(label,id)=>'<span><small>'+label+'</small> <bdi id="'+id+'" dir="ltr">—</bdi></span>';
   return '<div class="reader-grid group-counter-grid">'+
   '<div class="reader-top-strip">'+box(tr("All members total Durood","اب تک کل درود شریف"),"read-community-total","community-sum")+
-  box(tr("Total days","اب تک کل دن"),"read-days","member-days")+box(tr("Days remaining","باقی دن"),"read-days-left","days-left")+'</div>'+
+  box(tr("Days elapsed this year","اس سال گزرے دن"),"read-days","member-days")+box(tr("Days remaining","باقی دن"),"read-days-left","days-left")+'</div>'+
   '<div class="reader-cycle-strip"><strong id="read-cycle-hijri">—</strong><bdi id="read-cycle-end">—</bdi></div>'+
   '<div class="reader-group-hero"><div class="reader-group-amounts">'+
   '<div id="read-owned-total-wrap"><small>'+tr("Own group total","اپنے گروپ کا کل ورد")+'</small><strong id="read-global" dir="ltr">—</strong></div>'+
@@ -4351,7 +4354,7 @@ function refreshGroupCounterBoxes(){
  if(!document.getElementById("read-joined"))return {};
  const s=window.duroodGroupCounterSummary(true,true);
  const fmt=n=>Number.isSafeInteger(n)&&n>=0?formatNumber(n):"—";
- for(const [id,value] of [["read-joined",s.joined||"—"],["read-days",fmt(s.membershipDays)],["read-global",s.ownedGroupTotal||"—"],["read-joined-group",s.joinedCode||"—"],["read-joined-group-total",s.joinedGroupTotal||"—"],["read-owned-group",s.ownedCode||"—"],["read-all",fmt(s.total)],["read-annual-goal",fmt(s.annualGoal)],["read-community-total",dashboardTotalText()],["read-target",fmt(s.goal)],["read-target-to-date",fmt(s.targetToDate)],["read-surplus-to-date",fmt(s.surplusToDate)],["read-previous-outstanding",fmt(s.previousOutstanding)],["read-today",fmt(s.today)],["read-remaining",fmt(s.remaining)]]){
+ for(const [id,value] of [["read-joined",s.joined||"—"],["read-days",fmt(s.annualElapsedDays)],["read-global",s.ownedGroupTotal||"—"],["read-joined-group",s.joinedCode||"—"],["read-joined-group-total",s.joinedGroupTotal||"—"],["read-owned-group",s.ownedCode||"—"],["read-all",fmt(s.total)],["read-annual-goal",fmt(s.annualGoal)],["read-community-total",dashboardTotalText()],["read-target",fmt(s.goal)],["read-target-to-date",fmt(s.targetToDate)],["read-surplus-to-date",fmt(s.surplusToDate)],["read-previous-outstanding",fmt(s.previousOutstanding)],["read-today",fmt(s.today)],["read-remaining",fmt(s.remaining)]]){
   const node=document.getElementById(id);if(node)node.textContent=value;
  }
  const fmtDate=day=>targetDateValid(day)?joinDate.format(parseDay(day)):"—";

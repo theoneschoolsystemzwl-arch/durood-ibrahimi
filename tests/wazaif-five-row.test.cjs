@@ -8,6 +8,7 @@ const day="2026-11-23";
 const state={draftDay:day,tapQueue:0,clockIntervals:0,tapGapTotalMs:0};
 const sandbox={
  state,wzSync:{pending:()=>0},Number,Math,Object,esc:x=>String(x),
+ isWazifaTwo:task=>Number(task?.wNumber)===2||String(task?.wNumber??"").trim().toUpperCase()==="W-2"||String(task?.wNumber??"").trim().toUpperCase()==="W2"||Number(task?.fixedLayoutVersion)===2,
  fmt:x=>Math.max(0,Number(x)||0).toLocaleString("en"),
  fmtSigned:x=>(Number(x)||0).toLocaleString("en"),
  readingDay:()=>day,datedProgress:()=>[],
