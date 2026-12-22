@@ -11,6 +11,8 @@ const sandbox={
  fmt:x=>Math.max(0,Number(x)||0).toLocaleString("en"),
  fmtSigned:x=>(Number(x)||0).toLocaleString("en"),
  readingDay:()=>day,datedProgress:()=>[],
+ // This suite exercises W1 markup; keep W2 classification false in its isolated VM.
+ isWazifaTwo:()=>false,
  targetForDay:()=>4000,elapsedTime:()=>0,
  durationText:ms=>String(Math.floor(ms/1000))
 };
