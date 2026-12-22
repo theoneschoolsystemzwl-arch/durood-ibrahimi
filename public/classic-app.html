@@ -4276,6 +4276,7 @@ window.duroodGroupCounterSummary=(asDurood=true,includeLive=false)=>{
  const membershipDays=joinedDay&&targetDateValid(joinedDay)&&joinedDay<=today?Math.round((Date.parse(today+"T00:00:00Z")-Date.parse(joinedDay+"T00:00:00Z"))/targetDayMs):null;
  const annualFrom=period&&joinedDay?(joinedDay>period.start?joinedDay:period.start):null;
  const annualElapsedDays=annualFrom&&annualFrom<=today?1+Math.round((Date.parse(today+"T00:00:00Z")-Date.parse(annualFrom+"T00:00:00Z"))/targetDayMs):null;
+ const annualTotalDays=annualFrom&&annualFrom<=period.end?1+Math.round((Date.parse(period.end+"T00:00:00Z")-Date.parse(annualFrom+"T00:00:00Z"))/targetDayMs):null;
  const annualGoal=memberSessionPlan({joined:joinedDay,daily:memberReaderGoalRows},today,targetProjectionPeriod(dashboardGroupSettings,today)).annual;
  const dateLedger=groupMemberDateLedger(person,joinedDay,today,asDurood,ownToday);
  const last=dateLedger.at(-1);
@@ -4305,7 +4306,7 @@ window.duroodGroupCounterSummary=(asDurood=true,includeLive=false)=>{
    const counts=members.map(m=>savedMemberWirds.has(m.uid)?savedMemberWirds.get(m.uid):savedMemberWirdsComplete?0:null);
    return counts.every(n=>Number.isSafeInteger(n)&&n>=0)?formatNumber(counts.reduce((a,b)=>a+b,0)):"—";
  })();
- return {joined:joined?joinDate.format(joined):null,readDays,membershipDays,annualElapsedDays,annual,total:readTotal,annualGoal,goal,targetToDate,surplusToDate,today:live?live.today:ownToday,joinedCode,ownedCode,
+ return {joined:joined?joinDate.format(joined):null,readDays,membershipDays,annualElapsedDays,annualTotalDays,annual,total:readTotal,annualGoal,goal,targetToDate,surplusToDate,today:live?live.today:ownToday,joinedCode,ownedCode,
    cycleEnd:period?.end??null,cycleHijriYear:period?.hijriYear??null,cycleConfirmed:period?.confirmed===true,
    cycleDaysLeft:period&&targetDateValid(period.end)?Math.max(0,Math.round((Date.parse(period.end+"T00:00:00Z")-Date.parse(today+"T00:00:00Z"))/targetDayMs)):null,
   previousDue:live?priorAtStart:dailyBalance.previousDue,remaining:live?live.remaining:dailyBalance.remaining,
