@@ -3362,7 +3362,7 @@ function liveFeed() {
 let todayReaders=null,previousDayReaders=null,readerListDay=null,readerListError=false;
 let readerGoalsByUid=new Map();
 // Per-day consistency, separate from cumulative totals and backlog settlements.
-let dailyProgressDirectory=new Map(),dailyProgressReads={male:new Map(),female:new Map()};
+let dailyProgressDirectory=new Map(),dailyProgressReads={male:new Map(),female:new Map()},dailyProgressFetched={male:new Set(),female:new Set()};
 function dailyProgressSummary(meta,goals,end,readDay){
  if(!targetDateValid(meta?.joined)||!targetDateValid(end)||!Array.isArray(goals))return null;
  if(meta.active===false&&targetDateValid(meta.inactiveDay)&&meta.inactiveDay<end)end=meta.inactiveDay;
@@ -6791,7 +6791,7 @@ window.duroodClassicBridge = {
   enter(profile,rows,totals,refresh=false){
     if(!refresh){
       clearActivity();activityPeople.clear();directoryGroupDays.clear();
-      liveGroupMemberCounts=new Map();readerGoalsByUid=new Map();dailyProgressDirectory=new Map();dailyProgressReads={male:new Map(),female:new Map()};
+      liveGroupMemberCounts=new Map();readerGoalsByUid=new Map();dailyProgressDirectory=new Map();dailyProgressReads={male:new Map(),female:new Map()};dailyProgressFetched={male:new Set(),female:new Set()};
       savedMemberWirds=new Map();savedMemberWirdsComplete=false;ownGroupWirds=new Map();groupDirectoryReady=false;
       liveMemberPhotos=new Map();
       periodCounts=null;periodDatedCounts=null;combinedGoalRows=null;combinedPublishedTargets=null;combinedDatedCounts={male:null,female:null};todayReaders=null;previousDayReaders=null;readerListDay=null;readerListError=false;readerAuditToday=null;readerAuditPast=null;dashboardGroupTitle='';dashboardGroupSettings=null;dashboardGroupStats=null;dashboardGroupYear=null;dashboardGroupDays=null;memberGoalRows=null;memberReaderGoalRows=null;ownerGoalRows=null;dashboardPartialGoalRows=null;memberGroupDays=null;memberGroupSummary=null;prayerEditedDays.clear();prayerLocalRevision=0;readerHistoryLimit=31;
@@ -7550,7 +7550,6 @@ function observeCounters(side){
   };
   // Read one server collection per historical date, not one read per member per date.
   // Keep confirmed historical snapshots for this login; retry failures after a backoff.
-  const progressFetched={male:new Set(),female:new Set()};
   const progressRetry=new Map();
   let progressLoading=false,stopProgressOpposite=()=>{};
   function captureDailyProgress(gender,day,snap,repair=null){
@@ -7582,7 +7581,7 @@ function observeCounters(side){
       if(!earliest)continue;
       for(let day=earliest;day<today;day=targetAddDays(day,1)){
         const key=gender+"|"+day;
-        if(!progressFetched[gender].has(day)&&(progressRetry.get(key)||0)<=Date.now())tasks.push({gender,day,key});
+        if(!dailyProgressFetched[gender].has(day)&&(progressRetry.get(key)||0)<=Date.now())tasks.push({gender,day,key});
       }
     }
     if(!tasks.length)return;
@@ -7598,7 +7597,7 @@ function observeCounters(side){
               const marker=await getDocFromServer(doc(ref,"legacyAttribution","DI-2"));
               if(marker.exists())repair=marker.data();
             }
-            if(captureDailyProgress(gender,day,snap,repair))progressFetched[gender].add(day);
+            if(captureDailyProgress(gender,day,snap,repair))dailyProgressFetched[gender].add(day);
             else progressRetry.set(key,Date.now()+300000);
           }catch(err){
             progressRetry.set(key,Date.now()+300000);
@@ -7757,7 +7756,7 @@ function observeCounters(side){
         if(existing){if(!existing.manualTotal){existing.manualTotal=100;existing.legacyOnly=true;}}
         else combined.push({uid:repair.uid,name:repair.name,total:0,manualTotal:100,lastManual:0,lastTap:0,seen:0,legacyOnly:true});
       }
-      if(progressSnapshot&&captureDailyProgress(side,day,progressSnapshot,repair))progressFetched[side].add(day);
+      if(progressSnapshot&&captureDailyProgress(side,day,progressSnapshot,repair))dailyProgressFetched[side].add(day);
       bridge.previousReaders(day,combined.sort((a,b)=>(b.total+b.manualTotal)-(a.total+a.manualTotal)));
     };
     const stopRepair=repairReady?()=>{}:onSnapshot(doc(sideRef,"days",day,"legacyAttribution","DI-2"),{includeMetadataChanges:true},snap=>{
