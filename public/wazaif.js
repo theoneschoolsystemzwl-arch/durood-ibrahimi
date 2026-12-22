@@ -175,7 +175,7 @@ function visibleWazifaPeriod(task,today=readingDay()){
 function fixedPlan(task){
  // W2 is the legacy Ayat-ul-Kursi fixed plan; render it by permanent serial too,
  // even if an older record has a legacy kind value.
- if(task?.kind!=="fixed"&&task?.wNumber!==2&&task?.fixedLayoutVersion!==2)return null;
+ if(task?.kind!=="fixed"&&Number(task?.wNumber)!==2&&Number(task?.fixedLayoutVersion)!==2)return null;
  const days=spanDays(task.startDate,task.endDate);
  if(!days)return null;
  const today=readingDay();
@@ -204,7 +204,7 @@ function fixedPlanMarkup(task,reader=false){
  const visible=visibleWazifaPeriod(task);
  const dateTile=(label,date)=>'<div class="wz-stat"><small>'+label+'</small><strong dir="ltr">'+esc(date)+'</strong></div>';
  const statTile=(label,value,id="",due)=>'<div class="wz-stat"'+(due?' data-wz-due="'+due+'"':"")+'><small>'+label+'</small><strong'+(id?' id="'+id+'"':'')+'>'+fmtSigned(value)+'</strong></div>';
- if(task.wNumber===2||task.fixedLayoutVersion===2){
+ if(Number(task.wNumber)===2||Number(task.fixedLayoutVersion)===2){
   const dailyTarget=p.days>0?Math.ceil(p.goal/p.days):0;
   const extraDays=p.remainingCount<=0?0:(dailyTarget>0?Math.ceil(p.remainingCount/dailyTarget):0);
   const estimated=p.remainingCount<=0?readingDay():(visible.endDate&&extraDays?addDays(visible.endDate,extraDays):"");
@@ -838,7 +838,7 @@ function boardCount(n){return n===null||n===undefined?"—":fmtSigned(n);}
 function boardPercent(read,goal){return read===null||goal===null||!(goal>0)?null:Math.min(100,Math.max(0,Math.floor(read*100/goal)));}
 function personalCardSummary(task){
  // Route W2 by its permanent serial before the generic daily/open summaries.
- if(task.kind==="fixed"||task.wNumber===2||task.fixedLayoutVersion===2)return fixedPlanMarkup(task);
+ if(task.kind==="fixed"||Number(task.wNumber)===2||Number(task.fixedLayoutVersion)===2)return fixedPlanMarkup(task);
  const today=readingDay(),days=spanDays(task.startDate,today),daily=task.kind==="daily";
  const read=Math.max(0,Number(task.dailyLedger?.[today]?.count??(task.day===today?task.today:0))||0);
  const total=Math.max(0,Number(task.total)||0);
@@ -2316,7 +2316,7 @@ async function saveForm(form){
        endDate,durationDays:kind==="fixed"?durationDays:0,updatedAt:serverTimestamp()};
      const uid=auth.currentUser.uid;
      const existing=state.editId?state.personal.find(item=>item.id===state.editId):null;
-     if(kind==="fixed"&&(!existing||existing.wNumber===2||existing.fixedLayoutVersion===2))config.fixedLayoutVersion=2;
+     if(kind==="fixed"&&(!existing||Number(existing.wNumber)===2||Number(existing.fixedLayoutVersion)===2))config.fixedLayoutVersion=2;
       if(existing&&!hasContinuation(existing)&&kind===existing.kind){
        const parts=[Number(kind==="daily"?data.get("dailyGoal"):data.get("goal")),...phrases.map(p=>p.goal)];
        const oldParts=[firstPhraseGoal(existing),...extraPhrases(existing).map(p=>p.goal)];
