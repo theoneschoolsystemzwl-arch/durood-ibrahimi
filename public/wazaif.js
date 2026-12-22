@@ -1735,7 +1735,7 @@ function refreshHeroReader(){
   const catchup=group?null:redistributedDailyTarget(w,record);
   catchupRow.hidden=!catchup;
   const originalRow=root.querySelector("#wz-daily-row");
-  if(originalRow)originalRow.hidden=!!catchup;
+  if(originalRow)originalRow.hidden=!!catchup&&!isWazifaTwo(w);
   if(catchup){
    set("wz-catchup-percent",catchup.percent.toFixed(2)+"%");
    set("wz-catchup-detail",catchupDetailText(catchup));
