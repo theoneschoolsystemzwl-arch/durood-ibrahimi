@@ -222,7 +222,7 @@ function fixedPlanMarkup(task,reader=false){
   const extraDays=p.remainingCount<=0?0:(dailyTarget>0?Math.ceil(p.remainingCount/dailyTarget):0);
   const estimated=p.remainingCount<=0?readingDay():(visible.endDate&&extraDays?addDays(readingDay(),extraDays):"");
   const estimateStatus=estimated&&visible.endDate?(estimated>visible.endDate?"after":estimated===visible.endDate?"equal":"before"):"";
-  const dateBox=(label,date,status="")=>'<div class="wz-stat'+(status?' wz-estimate-'+status:'')+'"><small>'+label+'</small><strong dir="ltr">'+esc(date||"—")+'</strong></div>';
+  const dateBox=(label,date,status="")=>{const palette={after:["linear-gradient(145deg,#6b292d,#4b1c24)","#ff777d","#ffe2e2"],equal:["linear-gradient(145deg,#146343,#0a4935)","#50e59a","#e0ffed"],before:["linear-gradient(145deg,#705719,#51400f)","#f4d45f","#fff3c2"]}[status];const inline=palette?' style="background:'+palette[0]+';border:1px solid '+palette[1]+';box-shadow:inset 0 0 0 1px '+palette[1]+'44,0 0 9px '+palette[1]+'33" class="wz-stat wz-estimate-'+status+'"':' class="wz-stat"';return '<div'+inline+'><small'+(palette?' style="color:'+palette[2]+'"':'')+' >'+label+'</small><strong dir="ltr"'+(palette?' style="color:'+palette[2]+'"':'')+' >'+esc(date||"—")+'</strong></div>';};
   const rows='<div class="wz-plan-row wz-plan-row-three">'+
    statTile("کل دن",p.days)+statTile("مکمل دن",p.elapsed)+statTile("باقی دن",p.remaining)+
    '</div><div class="wz-plan-row wz-plan-row-three">'+
