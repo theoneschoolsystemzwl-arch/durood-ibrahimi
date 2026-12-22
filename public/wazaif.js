@@ -227,15 +227,18 @@ function fixedPlanMarkup(task,reader=false){
    '</div><div class="wz-plan-row wz-plan-row-three">'+
    dateBox("آغاز تاریخ",visible.startDate)+dateBox("اختتام تاریخ",visible.endDate||"جاری")+dateBox("Estimated تاریخ",estimated)+
    '</div><div class="wz-plan-row wz-plan-row-four">'+
-   statTile("روزانہ ہدف",dailyTarget)+statTile("مجموعی ہدف",p.goal)+
-   statTile("باقی ہدف",p.remainingCount,reader?"wz-fixed-left":"",overallDue(p.remainingCount))+
-   statTile("کل پڑھی گئی",p.total,reader?"wz-fixed-total":"")+
+   statTile("روزانہ ہدف",dailyTarget)+
+   (reader?"":statTile("مجموعی ہدف",p.goal)+
+   statTile("باقی ہدف",p.remainingCount,"",overallDue(p.remainingCount))+
+   statTile("کل پڑھی گئی",p.total))+
    '</div>';
+  // In the reader, the original hero stats and count-progress bar already show
+  // total read, remaining count, overall goal, and count progress. Do not add
+  // duplicate tiles or a second/new progress bar beneath them.
+  if(reader)return '<section class="wz-fixed-plan wz-fixed-v2" aria-label="فکس وظیفے کی پیش رفت">'+rows+'</section>';
   return '<section class="wz-fixed-plan wz-fixed-v2" aria-label="فکس وظیفے کی پیش رفت">'+rows+
-   '<div class="wz-plan-bar-label"><span>تعداد کی پیش رفت</span><strong id="'+(reader?'wz-fixed-percent':'wz-fixed-card-percent')+'">'+p.progress+'%</strong></div>'+
-   '<progress class="wz-plan-progress" '+(reader?'id="wz-fixed-progress" ':'')+'max="100" value="'+p.progress+'" aria-label="وظیفے کی تعداد کی پیش رفت"></progress>'+
-   '<div class="wz-plan-bar-label"><span>دنوں کی پیش رفت</span><strong>'+p.elapsed+' / '+p.days+'</strong></div>'+
-   '<progress class="wz-plan-progress wz-days-progress" '+(reader?'id="wz-fixed-days-progress" ':'')+'max="'+p.days+'" value="'+p.elapsed+'" aria-label="مکمل شدہ دن"></progress>'+
+   '<div class="wz-plan-bar-label"><span>تعداد کی پیش رفت</span><strong id="wz-fixed-card-percent">'+p.progress+'%</strong></div>'+
+   '<progress class="wz-plan-progress" max="100" value="'+p.progress+'" aria-label="وظیفے کی تعداد کی پیش رفت"></progress>'+
    '<p class="wz-plan-foot">باقی '+p.remaining+' دن · باقی تعداد '+fmt(p.remainingCount)+'</p></section>';
  }
  const dailyTile=statTile(p.continuing?"ڈیلی ہدف":"روزانہ مطلوبہ تعداد",p.daily);
