@@ -7575,7 +7575,7 @@ function observeCounters(side){
   async function loadDailyProgressHistory(){
     if(progressLoading||!stillCurrent())return;
     const today=globalDay(),tasks=[];
-    for(const gender of (currentProfile?.role==="owner"?["male","female"]:[side])){
+    for(const gender of [side]){
       const earliest=[...dailyProgressDirectory.values()].filter(r=>r.meta.gender===gender&&targetDateValid(r.meta.joined)&&Array.isArray(r.daily)).map(r=>{
         const first=r.daily.filter(g=>targetDateValid(g.date)&&Number.isSafeInteger(g.goal)&&g.goal>0).sort((a,b)=>a.date.localeCompare(b.date))[0];
         return first?(r.meta.joined>first.date?r.meta.joined:first.date):null;
@@ -7609,6 +7609,16 @@ function observeCounters(side){
       }
     }finally{progressLoading=false;}
   }
+  let dailyProgressObserver=null;
+  let dailyProgressLoadRequested=false;
+  const maybeLoadVisibleDailyProgress=()=>{
+    if(dailyProgressLoadRequested||!stillCurrent()||!document.querySelector("[data-daily-progress-uid]"))return;
+    dailyProgressLoadRequested=true;
+    void loadDailyProgressHistory();
+  };
+  dailyProgressObserver=new MutationObserver(maybeLoadVisibleDailyProgress);
+  if(document.body)dailyProgressObserver.observe(document.body,{childList:true,subtree:true});
+  maybeLoadVisibleDailyProgress();
   const publishGoals=()=>{
     if(!stillCurrent())return;
     const allRows=[...goalMembers.values()];
@@ -7618,7 +7628,7 @@ function observeCounters(side){
       const joined=registrationDate(currentUser());
       dailyProgressDirectory.set(observedUid,{meta:{uid:observedUid,gender:side,joined:joined?globalDay(joined):null},daily:memberReaderGoalRows});
     }
-    refreshDailyProgress();void loadDailyProgressHistory();
+    refreshDailyProgress();maybeLoadVisibleDailyProgress();
     if(currentProfile?.role==="owner"){
       combinedGoalRows=goalDirectoryReady?Object.fromEntries(["male","female"].map(g=>{
         const members=allRows.filter(r=>r.meta.gender===g);
@@ -7911,7 +7921,7 @@ function observeCounters(side){
     timer=setTimeout(watchDays,Math.max(100,globalDayEnd(today)-globalNow()+100));
   }
   watchDays();
-  stopCounters=()=>{stopFamilyFlags();clearFamilyReaders();clearFamilyInfo();familyFlags=null;familyReaderRows=[];delete window.duroodSyncFamilyReaders;delete window.duroodSaveFamilyFlag;refreshFamilyRecord();window.removeEventListener("focus",retryPhotos);for(const stop of photoStops.values())stop();photoStops.clear();stopGoalDirectory();stopInviteDirectory();stopProgressOpposite();clearTimeout(groupRefreshTimer);for(const r of goalMembers.values())r.stops.forEach(stop=>stop());goalMembers.clear();stopGroupTitle();stopWelcome();stopCombinedTargets();window.removeEventListener("focus",retryCombinedOnFocus);window.removeEventListener("online",retryCombinedOnFocus);clearTimeout(publishTimer);stopOppositeDays();stopMemberTargets();stopMemberGroup();stopMemberDays();stopGroupStats();stopGroupYear();stopWirdTotals();stopOppositeAuditWirds();targetAuditOppositeWirds=null;for(const stop of ownWirdStops.values())stop();ownWirdStops.clear();delete window.duroodWatchOwnGroupWirds;stopTotal();stopDays();stopRows();stopHistory();historyGeneration++;if(window.duroodWatchReaderDate===watchReaderDate)delete window.duroodWatchReaderDate;stopSharedDays();clearInterval(pulse);clearTimeout(timer);};
+  stopCounters=()=>{dailyProgressObserver?.disconnect();dailyProgressObserver=null;stopFamilyFlags();clearFamilyReaders();clearFamilyInfo();familyFlags=null;familyReaderRows=[];delete window.duroodSyncFamilyReaders;delete window.duroodSaveFamilyFlag;refreshFamilyRecord();window.removeEventListener("focus",retryPhotos);for(const stop of photoStops.values())stop();photoStops.clear();stopGoalDirectory();stopInviteDirectory();stopProgressOpposite();clearTimeout(groupRefreshTimer);for(const r of goalMembers.values())r.stops.forEach(stop=>stop());goalMembers.clear();stopGroupTitle();stopWelcome();stopCombinedTargets();window.removeEventListener("focus",retryCombinedOnFocus);window.removeEventListener("online",retryCombinedOnFocus);clearTimeout(publishTimer);stopOppositeDays();stopMemberTargets();stopMemberGroup();stopMemberDays();stopGroupStats();stopGroupYear();stopWirdTotals();stopOppositeAuditWirds();targetAuditOppositeWirds=null;for(const stop of ownWirdStops.values())stop();ownWirdStops.clear();delete window.duroodWatchOwnGroupWirds;stopTotal();stopDays();stopRows();stopHistory();historyGeneration++;if(window.duroodWatchReaderDate===watchReaderDate)delete window.duroodWatchReaderDate;stopSharedDays();clearInterval(pulse);clearTimeout(timer);};
 }
 let presenceUid="",presenceTimer=null,presenceLast=0,presenceBusy=false,presenceGeneration=0;
 function startPresence(profile){
