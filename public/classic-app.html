@@ -2498,9 +2498,9 @@ function clearActivity(){
 function activityAllowed(row){
  const viewer=currentUser(),who=activityPeople.get(row.uid);
  if(!viewer||!row.viewer||viewer.uid!==row.viewer||!who||who.side!==row.side||viewer.deleted||viewer.disabled)return false;
- // Suppress the top live activity card for Owner: login/logout and their online/offline presence events.
- if(viewer.isOwner===true&&["login","logout","online","offline"].includes(row.kind))return false;
- return viewer.isOwner===true||(viewer.gender===(who.side==="female"?"Female":"Male")&&window.duroodCurrentSide===who.side);
+ // Disable every live activity popup on the Owner dashboard, including reading/tap, login/logout, online/offline and future activity kinds.
+ if(viewer.isOwner===true)return false;
+ return viewer.gender===(who.side==="female"?"Female":"Male")&&window.duroodCurrentSide===who.side;
 }
 const activityDuration=15000;
 function onlineBadge(){
