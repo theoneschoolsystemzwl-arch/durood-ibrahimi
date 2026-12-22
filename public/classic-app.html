@@ -8091,7 +8091,7 @@ async function hydrate(){
       if(data.uid===profile.uid)continue;
       const gender=data.gender==="female"?"female":"male";
       if(gender!==side)continue;
-      docs.set(x.id,data);
+      docs.set(data.uid,data);
       if(data.inviterUid===profile.uid)window.duroodOwnerInviteTotal++;
     }
   }else{
