@@ -1595,11 +1595,10 @@ function readerMarkup(group){
  (s.daily?heroTile("پچھلا بقایا",fmt(s.previous),"hourglass","wz-mini-previous"):"")+
  heroTile(group?"میرا آج پڑھا":"آج پڑھا",fmt(group?ownGroupDay(today):s.todayCount),"book","wz-mini-today")+
  heroTile("آج باقی",fmtSigned(group?Math.max(0,s.dailyGoal-ownGroupDay(today)):s.dayLeft),"hourglass","wz-mini-left")+'</div>')+
- (group?"":'<div class="wz-hero-topstats">'+
- (readerW2?heroStat("روزانہ ہدف",fmtSigned(s.dailyGoal),"target","wz-mini-goal"):"")+
+ (group||readerW2?"":'<div class="wz-hero-topstats">'+
  heroStat("کل پڑھی گئی تعداد",fmt(s.total),"book","wz-hero-total")+
- (group?"":heroStat(s.continuing?"مجموعی باقی":"باقی",fmt(s.left),"hourglass","wz-hero-left",overallDue(s.left))+
- heroStat(s.continuing?"کل ہدف":s.daily?"اب تک کا کل ہدف":"مجموعی ہدف",fmt(s.totalGoal),"target","wz-hero-goal"))+
+ heroStat(s.continuing?"مجموعی باقی":"باقی",fmt(s.left),"hourglass","wz-hero-left",overallDue(s.left))+
+ heroStat(s.continuing?"کل ہدف":s.daily?"اب تک کا کل ہدف":"مجموعی ہدف",fmt(s.totalGoal),"target","wz-hero-goal")+
  '</div>')+
  (readerW2?fixedPlanMarkup(w,true):"")+
  '<div class="wz-progress-trio'+(group?'':' wz-personal-progress')+'" role="group" aria-label="مجموعی اور روزانہ ہدف">'+
@@ -1616,7 +1615,12 @@ function readerMarkup(group){
  '<span class="wz-progress-copy"><small>روزانہ + بقایا</small><strong id="wz-catchup-detail" dir="ltr">'+(catchup?catchupDetailText(catchup):"")+'</strong><small class="wz-catchup-left" id="wz-catchup-remaining">'+(catchup&&catchup.read>catchup.target?"اضافی":"بقایا")+'</small><b id="wz-catchup-percent" dir="ltr">'+(catchup?catchup.percent.toFixed(2):'0.00')+'%</b></span>'+
  '<progress id="wz-catchup-bar" max="100" value="'+(catchup?.percent??0)+'" aria-label="بقایا سمیت نئے روزانہ ہدف کی پیش رفت"></progress></div>')+'</div>'+
  '<div class="wz-daily-toolbar">'+
- (group?"":fiveTargetLine(w,record))+
+ (group?"":readerW2?'<div class="wz-w2-summary-inline">'+
+ fiveTargetLine(w,record)+
+ heroStat("مجموعی ہدف",fmt(s.totalGoal),"target","wz-hero-goal")+
+ heroStat("باقی",fmt(s.left),"hourglass","wz-hero-left",overallDue(s.left))+
+ heroStat("کل پڑھی گئی تعداد",fmt(s.total),"book","wz-hero-total")+
+ '</div>':fiveTargetLine(w,record))+
  fiveFigureMarkup(group,w,record)+
  '</div>'+
  '<div class="wz-reader-controls-row'+(group?'':' wz-personal-controls')+'">'+
