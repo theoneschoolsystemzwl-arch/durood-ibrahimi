@@ -50,6 +50,34 @@ Relevant production code includes `buildGroupIdentity`, `groupWirdPeople`, `grou
 - Existing tap feedback, immersive/fullscreen behavior, timer/pace, Save queue, manual corrections/history, reset and settings must be traced through the complete reader event handlers before integration.
 - The V2 implementation must reuse or port the verified existing W2 behavior without changing its semantics. A visual mock is not a functional W2 implementation.
 
+### W2 reader interaction inventory — traced from production handlers
+
+The existing reader markup and delegated click handler confirm these controls/behaviors are already part of the W2 experience and must not be simplified away:
+
+- Reader back/navigation and the Arabic passage/instructions/purpose content.
+- W2 fixed-plan summary: total days, elapsed days, remaining days, start/end/estimated dates, daily target, total goal, remaining goal, lifetime read total and progress.
+- Existing three progress bars/group, reader timer and pace calculations, count dial, queued unsaved count and explicit Save button.
+- Tap throttling/sequence guard, local durable queue, selected-day rules, date rollover and restoration of a locally saved draft.
+- Existing history display and the existing manual history correction flow (with its current safeguards).
+- Existing sound on/off and sound-level controls; vibration on/off and vibration-strength controls.
+- Existing immersive/fullscreen toggle, including Android WebView bridge and browser fallback.
+- Existing Arabic ticker pause/speed/font controls and Arabic passage scrolling controls where rendered by the reader.
+- Existing status/feedback updates and pending-save disabling/enabling.
+
+This is a code-path inventory, not authorization to change or add any of these controls. The V2 presentation must map each current control to its existing handler/behavior; no control should be hidden or dropped just to simplify the new screen.
+
+### Group and personal Wazaif record paths — verified from source
+
+- Group settings document: `wazaifSettings/group`.
+- Group aggregate/statistics: `wazaifGroupStats/main`, its `years/{year}` document and `days` subcollection.
+- Personal Wazaif items: `memberWazaif/{uid}/items`.
+- Shared/inbox Wazaif: inbox collection queried for the authenticated member (full schema and write path still to be mapped).
+- Group reader durable task IDs: `_group_` for Wazaif group counts; `_durood_` for the Durood group reader.
+- Personal reader durable task ID: the existing personal Wazifa document ID.
+- Local draft key pattern: `durood-wazifa-draft-v2-{uid}-{taskId}`.
+
+The group settings and member/day/year aggregates are distinct from personal Wazaif item documents. Preserve this separation and the current group `countAsDurood` routing behavior.
+
 ## Offline and Firestore behavior — verified contracts
 
 - `createDurableTasbihSync` journals each accepted tap locally before updating the UI. Immutable operation IDs and Firebase receipts protect against duplicate delivery.
