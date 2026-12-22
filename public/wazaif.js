@@ -181,7 +181,16 @@ function fixedPlan(task){
  // even if an older record has a legacy kind value.
  if(task?.kind!=="fixed"&&!isWazifaTwo(task))return null;
  const days=spanDays(task.startDate,task.endDate);
- if(!days)return null;
+ if(!days){
+  // Keep the W2 dashboard visible even when a legacy private record has
+  // missing/invalid dates. Never invent dates or alter its saved counters.
+  if(!isWazifaTwo(task))return null;
+  const goal=Math.max(0,Number(task.goal)||0);
+  const total=Math.max(0,Number(task.total)||0);
+  return {days:0,elapsed:0,remaining:0,currentDay:0,continuing:false,extraDays:0,
+   goal,total,todayTotal:0,daily:0,remainingCount:Math.max(0,goal-total),todayLeft:0,
+   progress:goal?Math.min(100,Math.floor(total*100/goal)):0};
+ }
  const today=readingDay();
  const elapsed=Math.max(0,Math.min(days,dayDistance(task.startDate,today)+1));
  const remaining=fixedCountComplete(task,today)?0:days-elapsed;
