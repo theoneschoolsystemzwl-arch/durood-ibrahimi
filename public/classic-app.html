@@ -7222,6 +7222,8 @@ ui.addEventListener("click",event=>{
 },true);
 const errorText=e=>String(e?.message||e?.code||"Firebase unavailable").slice(0,180);
 let currentProfile=null;
+// Reuse a recent server-confirmed owner directory snapshot across side switches.
+let ownerDirectoryCache=null;
 // Read the member's historic Durood taps from the existing, same-gender
 // Firebase daily-reader documents. Empty documents mean zero for that day.
 // Read only displayed dates; older dates load when "More" is selected.
@@ -7636,6 +7638,7 @@ function observeCounters(side){
     stopGoalDirectory=retryGoalSnapshot(goalQuery,snap=>{
       if(!stillCurrent()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
       const directoryRows=snap.docs.map(d=>({...d.data(),uid:d.id}));
+      if(isGoalOwner)ownerDirectoryCache={uid:observedUid,at:Date.now(),rows:directoryRows};
       refreshOnDirectoryChange(directoryRows);
       setActivityPeople(directoryRows,isGoalOwner,side);
       if(isGoalOwner){
@@ -8074,12 +8077,18 @@ async function hydrate(){
     console.warn("Personal count unavailable",error.code);return null;
   });
   if(owner){
-    const snap=await getDocs(collection(db,"members"));
-    if(!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites)verifiedOwnerDirectory=snap.docs.map(x=>({...x.data(),uid:x.id}));
+    let ownerRows=ownerDirectoryCache?.uid===profile.uid&&Date.now()-ownerDirectoryCache.at<30000?ownerDirectoryCache.rows:null;
+    if(!ownerRows){
+      const snap=await getDocs(collection(db,"members"));
+      if(!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites){
+        ownerRows=snap.docs.map(x=>({...x.data(),uid:x.id}));
+        ownerDirectoryCache={uid:profile.uid,at:Date.now(),rows:ownerRows};
+      }else ownerRows=snap.docs.map(x=>({...x.data(),uid:x.id}));
+    }
+    verifiedOwnerDirectory=ownerRows;
     window.duroodOwnerInviteTotal=0;
-    for(const x of snap.docs){
-      if(x.id===profile.uid)continue;
-      const data={...x.data(),uid:x.id};
+    for(const data of ownerRows){
+      if(data.uid===profile.uid)continue;
       const gender=data.gender==="female"?"female":"male";
       if(gender!==side)continue;
       docs.set(x.id,data);
@@ -8197,6 +8206,7 @@ onAuthStateChanged(auth,async user=>{
   }
   if(!user){
     stopPresence();stopMemberLoginWatch();stopGoalWatch();goalWatchUid="";
+    ownerDirectoryCache=null;
     stopCounters();
     if(window.parent!==window){
       // The parent may have just signed in while this fresh iframe still
