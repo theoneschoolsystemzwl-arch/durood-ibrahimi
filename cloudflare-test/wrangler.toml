@@ -1,0 +1,10 @@
+name = "durood-sharif-cloudflare-test"
+main = "src/index.js"
+compatibility_date = "2026-12-23"
+
+# Isolated API-only test worker; does not replace the production Firebase app.
+[[d1_databases]]
+binding = "DB"
+database_name = "durood-cloudflare-test"
+database_id = "REPLACE_WITH_A_NEW_TEST_DATABASE_ID"
+migrations_dir = "migrations"
