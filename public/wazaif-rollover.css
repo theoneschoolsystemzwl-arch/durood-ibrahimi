@@ -1383,3 +1383,13 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
     max-height:48.8px!important;
   }
 }
+
+/* W2 only: enlarge the numeric values in the 3 + 3 + 4 summary tiles by 20%.
+   Keep Urdu captions, tile dimensions, colors, spacing and layout unchanged. */
+.wz-session-w2 .wz-fixed-plan .wz-plan-row-three > .wz-stat strong,
+.wz-session-w2 .wz-w2-summary-inline .wz-five-target-copy strong,
+.wz-session-w2 .wz-w2-summary-inline .wz-hero-stat strong{
+  display:inline-block!important;
+  transform:scale(1.2)!important;
+  transform-origin:center center!important;
+}
