@@ -7628,7 +7628,7 @@ function observeCounters(side){
       const joined=registrationDate(currentUser());
       dailyProgressDirectory.set(observedUid,{meta:{uid:observedUid,gender:side,joined:joined?globalDay(joined):null},daily:memberReaderGoalRows});
     }
-    refreshDailyProgress();maybeLoadVisibleDailyProgress();
+    refreshDailyProgress();if(typeof maybeLoadVisibleDailyProgress==="function")maybeLoadVisibleDailyProgress();
     if(currentProfile?.role==="owner"){
       combinedGoalRows=goalDirectoryReady?Object.fromEntries(["male","female"].map(g=>{
         const members=allRows.filter(r=>r.meta.gender===g);
