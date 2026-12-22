@@ -2,7 +2,7 @@
 // Every accepted tap is written to its own immutable localStorage record BEFORE the UI increments.
 // Distinct records avoid lost updates when two tabs share the same browser storage.
 // Firebase transactions use that record's stable id as a sync receipt to prevent double counting.
-export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},autoSaveMs=0,autoSaveTaskId=null,notifyStatus=true,localOnly=false}){
+export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},autoSaveMs=0,autoSaveTaskId=null,notifyStatus=true,localOnly=false,manualOnly=false}){
  let ownerUid=null,busy=false,timer=null,timerDue=0,lastError="",retryAfter=0,quotaFailures=0,reconnectRequested=false,recovery=false;
  // A page owns its mutable draft under a browser-wide Web Lock. A different
  // page may recover it only after that lock is released. Without Web Locks,
@@ -11,7 +11,7 @@ export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},auto
  const lockName=id=>prefix+"-draft-"+id;
  let idleTimer=null;
  function clearIdle(){if(idleTimer!==null)clearTimeout(idleTimer);idleTimer=null;}
- function requestAutoSave(){if(!autoSaveMs||!ownerUid||getUid()!==ownerUid)return;clearIdle();if(!pending(autoSaveTaskId))return;if(autoSaveTaskId){void flush(autoSaveTaskId);return;}recovery=true;schedule(0);}
+ function requestAutoSave(){if(manualOnly||!autoSaveMs||!ownerUid||getUid()!==ownerUid)return;clearIdle();if(!pending(autoSaveTaskId))return;if(autoSaveTaskId){void flush(autoSaveTaskId);return;}recovery=true;schedule(0);}
  function armIdle(){if(!autoSaveMs)return;clearIdle();idleTimer=setTimeout(()=>{idleTimer=null;requestAutoSave();},autoSaveMs);}
  let draftLease=false,draftId=null,releaseLease=null,leaseRequested=false;
  function acquireLease(){
@@ -120,8 +120,8 @@ export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},auto
   migrateLegacy(uid);
   // An online reload has no online event. Resume the original dated journal
   // as soon as the authenticated page starts, even after an offline refresh.
-  recovery=pending()>0;
-  schedule(1500);
+  recovery=!manualOnly&&pending()>0;
+  if(!manualOnly)schedule(1500);else notify();
  }
  function enqueue({taskId,day,source="tasbih",count=1,durationMs=0,intervals=0}){
   const uid=ownerUid,op={taskId,day,source,count,durationMs,intervals};
@@ -187,7 +187,7 @@ export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},auto
  // submit pending records using the same immutable receipt IDs.
  function schedule(delay=0){
   notify();
-  if(localOnly||!ownerUid||getUid()!==ownerUid||navigator.onLine===false||busy||!recovery||!pending())return;
+  if(manualOnly||localOnly||!ownerUid||getUid()!==ownerUid||navigator.onLine===false||busy||!recovery||!pending())return;
   const now=Date.now(),due=Math.max(now+Math.max(0,delay),retryAfter);
   if(timer!==null&&timerDue<=due)return;
   clearTimeout(timer);timerDue=due;
@@ -199,7 +199,7 @@ export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},auto
   },Math.max(0,due-now));
  }
  async function resumeOnReconnect(){
-  if(localOnly){notify();return;}
+  if(manualOnly||localOnly){notify();return;}
   if(!ownerUid||getUid()!==ownerUid||navigator.onLine===false){notify();return;}
   recovery=pending()>0;
   if(busy){reconnectRequested=true;return;}
@@ -243,7 +243,7 @@ export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},auto
    if(uid===ownerUid){
     if(!pending())recovery=false;
     else if(lastError)recovery=true;
-    if(recovery)schedule(20000);
+    if(recovery&&!manualOnly)schedule(20000);
    }
    notify();
    if(uid===ownerUid&&reconnectRequested){reconnectRequested=false;await resumeOnReconnect();}
@@ -251,17 +251,17 @@ export function createDurableTasbihSync({prefix,send,getUid,onChange=()=>{},auto
  }
  function stop(){try{sealOwnDraft();}catch{}clearIdle();clearTimeout(timer);timer=null;timerDue=0;ownerUid=null;reconnectRequested=false;recovery=false;lastError="";retryAfter=0;quotaFailures=0;notify();}
  window.addEventListener("pagehide",()=>{try{sealOwnDraft();}catch{}finally{draftLease=false;releaseLease?.();}requestAutoSave();});
- window.addEventListener("pageshow",()=>{acquireLease();schedule(0);});
- window.addEventListener("durood:offline-handoff",()=>void resumeOnReconnect());
+ window.addEventListener("pageshow",()=>{acquireLease();if(!manualOnly)schedule(0);else notify();});
+ window.addEventListener("durood:offline-handoff",()=>{if(!manualOnly)void resumeOnReconnect();else notify();});
  document.addEventListener("visibilitychange",()=>{if(document.hidden){try{sealOwnDraft();}catch{}requestAutoSave();}});
  window.addEventListener("offline",()=>{clearTimeout(timer);timer=null;timerDue=0;if(ownerUid&&pending()>0){recovery=true;lastError="offline";}notify();});
- window.addEventListener("online",()=>resumeOnReconnect());
+ window.addEventListener("online",()=>{if(!manualOnly)void resumeOnReconnect();else notify();});
  window.addEventListener("storage",event=>{
   if(!ownerUid||!event.key||(!event.key.startsWith(recordPrefix(ownerUid))&&event.key!==legacyKey(ownerUid)))return;
   if(event.key===legacyKey(ownerUid))migrateLegacy(ownerUid);
-  notify();if(navigator.onLine!==false)schedule(10000);
+  notify();if(!manualOnly&&navigator.onLine!==false)schedule(10000);
  });
- window.addEventListener("focus",()=>{if(recovery)void resumeOnReconnect();});
- document.addEventListener("visibilitychange",()=>{if(!document.hidden)schedule(0);});
+ window.addEventListener("focus",()=>{if(!manualOnly&&recovery)void resumeOnReconnect();});
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(!manualOnly)schedule(0);else notify();}});
  return {start,stop,enqueue,pending,byDay,status,schedule,flush,saveLocal,resumeOnReconnect};
 }
