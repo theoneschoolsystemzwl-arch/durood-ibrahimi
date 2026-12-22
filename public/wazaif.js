@@ -1583,7 +1583,7 @@ function readerMarkup(group){
  '<p class="wz-reading-instruction"><b>پڑھنے کا طریقہ:</b> '+esc(localizeBuiltin(w.instructions||"ہر مرتبہ مکمل وظیفہ پڑھ کر تسبیح کو ایک بار دبائیں۔"))+'</p>'+
  '<p class="wz-reading-purpose"><b>وظیفے کا مقصد:</b> '+esc(localizeBuiltin(w.purpose||"مقصد درج نہیں کیا گیا۔"))+'</p></section>'+
  '<section class="wz-session-card'+(readerW2?' wz-session-w2':'')+'" aria-label="تسبیح کاؤنٹر اور روزانہ کا حساب">'+
- (group?'<div class="wz-group-counter-grid" id="wz-group-counter-summary">'+groupCounterSummaryMarkup()+'</div>':readerW2?fixedPlanMarkup(w,true):showDates?'<div class="wz-hero-six">'+
+ (group?'<div class="wz-group-counter-grid" id="wz-group-counter-summary">'+groupCounterSummaryMarkup()+'</div>':readerW2?"":showDates?'<div class="wz-hero-six">'+
  heroTile("روزانہ ہدف",fmtSigned(s.dailyGoal),"target","wz-mini-goal")+
  heroTile("کل دن",visible.mode==="daily"?"روزانہ":fmt(days),"date")+
  heroTile("مکمل دن",fmt(s.continuing?s.plan.currentDay:elapsed),"check")+
@@ -1600,6 +1600,7 @@ function readerMarkup(group){
  (group?"":heroStat(s.continuing?"مجموعی باقی":"باقی",fmt(s.left),"hourglass","wz-hero-left",overallDue(s.left))+
  heroStat(s.continuing?"کل ہدف":s.daily?"اب تک کا کل ہدف":"مجموعی ہدف",fmt(s.totalGoal),"target","wz-hero-goal"))+
  '</div>')+
+ (readerW2?fixedPlanMarkup(w,true):"")+
  '<div class="wz-progress-trio'+(group?'':' wz-personal-progress')+'" role="group" aria-label="مجموعی اور روزانہ ہدف">'+
  (group?"":'<div class="wz-hero-progress wz-progress-line">'+
  '<span class="wz-progress-copy"><small>مجموعی ہدف</small><strong id="wz-overall-detail" dir="ltr">'+overallProgressDetail(s.totalGoal,s.progressRead??s.total)+'</strong><b id="wz-hero-progress-label" dir="ltr">'+progress.toFixed(2)+'%</b></span>'+
