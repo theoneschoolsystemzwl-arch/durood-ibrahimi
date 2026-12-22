@@ -1244,7 +1244,7 @@ function fiveFigureMarkup(group,w,record){
  const day=group?groupReadingDay():state.draftDay||readingDay();
  const d=selectedDayFigures(group,w,record,day);
  const dailyPercent=d.goal>0?Math.min(100,Math.max(0,d.read*100/d.goal)):0;
- return (!group&&isWazifaTwo(w)?'<div class="wz-five-target-row"><span class="wz-five-target-copy"><small>آج کا ہدف − آج پڑھا = باقی</small><strong id="wz-five-target-equation" dir="ltr">'+fiveTargetDetail(d)+'</strong></span></div><progress id="wz-five-target-line" class="wz-five-target-line" max="100" value="'+dailyPercent+'" aria-label="آج کے ہدف کی فیصد پیش رفت"></progress>':'')+
+ return (!group&&isWazifaTwo(w)?'<div class="wz-five-target-row"><span class="wz-five-target-copy"><b id="wz-five-target-percent" dir="ltr">'+dailyPercent.toFixed(2)+'%</b><strong id="wz-five-target-equation" dir="ltr">'+fiveTargetDetail(d)+'</strong><small>آج کا ہدف − آج پڑھا = باقی</small></span></div><progress id="wz-five-target-line" class="wz-five-target-line" max="100" value="'+dailyPercent+'" aria-label="آج کے ہدف کی فیصد پیش رفت"></progress>':'')+
   '<section class="wz-today-due" aria-label="منتخب تاریخ کی پڑھی گئی اور باقی گنتی">'+
   '<div class="wz-today-due-cell"><small>آج کا باقی ہدف</small><strong id="wz-five-pending" class="wz-due-number '+(d.pending>0?'is-pending':'is-done')+'" dir="ltr">'+fmtSigned(d.pending)+'</strong></div>'+
   '<div class="wz-today-due-cell"><small>کل</small><strong id="wz-five-read">'+fmt(d.read)+'</strong></div>'+
@@ -1723,6 +1723,7 @@ function refreshHeroReader(){
  if(!group){
   set("wz-five-target-detail",fmtSigned(d.dailyGoal));
   set("wz-five-target-equation",fmtSigned(d.goal)+" − "+fmt(d.read)+" = "+fmtSigned(d.goal-d.read));
+  set("wz-five-target-percent",dailyPercent.toFixed(2)+"%");
   const targetBar=root.querySelector("#wz-five-target-line");
   const targetPercent=d.goal>0?Math.min(100,Math.max(0,d.read*100/d.goal)):0;
   if(targetBar&&targetBar.value!==targetPercent)targetBar.value=targetPercent;
