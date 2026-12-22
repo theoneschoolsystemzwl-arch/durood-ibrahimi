@@ -1374,3 +1374,13 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 .wz-session-w2 .wz-reader-controls-row .wz-reader-save{
  min-height:31px!important;height:32px!important;padding-top:2px!important;padding-bottom:2px!important;
 }
+
+
+/* W2-only: keep the feedback controls below the bars compact as well. */
+.wz-session-w2 .wz-reader-feedback-bar .wz-feedback-button,
+.wz-session-w2 .wz-reader-feedback-bar .wz-reader-fullscreen{
+ min-height:31px!important;height:32px!important;padding-top:2px!important;padding-bottom:2px!important;
+}
+.wz-session-w2 .wz-reader-feedback-bar .wz-feedback-level button{
+ min-height:24px!important;height:24px!important;padding-top:0!important;padding-bottom:0!important;
+}
