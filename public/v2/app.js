@@ -1,9 +1,1 @@
-// Durood Sharif Global 2.0 — isolated bootstrap.
-// Deliberately does not import Firebase or touch production data yet.
-const checks = document.querySelectorAll("[data-check]");
-for (const item of checks) {
-  item.dataset.state = item.dataset.check === "shell" || item.dataset.check === "isolated"
-    ? "ready"
-    : "pending";
-}
-document.documentElement.dataset.v2Ready = "true";
+const home=document.querySelector("#homeView"),w2=document.querySelector("#w2View");function show(name){const isW2=name==="w2";home.hidden=isW2;w2.hidden=!isW2;document.querySelectorAll(".bottom-nav button").forEach(b=>b.classList.toggle("active",isW2?b.dataset.view==="w2":b.id==="homeNav"));window.scrollTo({top:0,behavior:"smooth"});}document.querySelectorAll('[data-view="w2"]').forEach(b=>b.addEventListener("click",()=>show("w2")));document.querySelector("#backBtn").addEventListener("click",()=>show("home"));document.querySelector("#homeNav").addEventListener("click",()=>show("home"));document.documentElement.dataset.previewReady="true";
