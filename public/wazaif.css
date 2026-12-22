@@ -507,6 +507,30 @@
 .wz-fixed-v2 .wz-plan-row .wz-stat{min-width:0;padding:6px 2px;min-height:48px}
 .wz-fixed-v2 .wz-plan-row .wz-stat small{font-size:clamp(.58rem,2.05vw,.78rem);line-height:1.35}
 .wz-fixed-v2 .wz-plan-row .wz-stat strong{font-size:clamp(.72rem,2.8vw,1rem);line-height:1.25}
+
+/* W2 Estimated Date: compare with the ending date; visual status only. */
+.wz-fixed-v2 .wz-stat.wz-estimate-after{
+  background:linear-gradient(145deg,#6b292d,#4b1c24);
+  border-color:#ff777d;
+  box-shadow:inset 0 0 0 1px #ff777d44,0 0 9px #ff555533;
+}
+.wz-fixed-v2 .wz-stat.wz-estimate-after small,
+.wz-fixed-v2 .wz-stat.wz-estimate-after strong{color:#ffe2e2}
+.wz-fixed-v2 .wz-stat.wz-estimate-equal{
+  background:linear-gradient(145deg,#146343,#0a4935);
+  border-color:#50e59a;
+  box-shadow:inset 0 0 0 1px #50e59a44,0 0 9px #35d98733;
+}
+.wz-fixed-v2 .wz-stat.wz-estimate-equal small,
+.wz-fixed-v2 .wz-stat.wz-estimate-equal strong{color:#e0ffed}
+.wz-fixed-v2 .wz-stat.wz-estimate-before{
+  background:linear-gradient(145deg,#705719,#51400f);
+  border-color:#f4d45f;
+  box-shadow:inset 0 0 0 1px #f4d45f44,0 0 9px #f4d45f33;
+}
+.wz-fixed-v2 .wz-stat.wz-estimate-before small,
+.wz-fixed-v2 .wz-stat.wz-estimate-before strong{color:#fff3c2}
+
 /* W2 reader: the three-row fixed-plan board replaces the legacy six-tile reader summary. */
 .wz-session-w2 .wz-hero-six,
 .wz-session-w2 .wz-hero-topstats,
