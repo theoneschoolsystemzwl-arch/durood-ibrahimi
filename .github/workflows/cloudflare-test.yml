@@ -1,0 +1,41 @@
+name: Cloudflare test backend checks
+
+on:
+  push:
+    branches: [cloudflare-test]
+    paths:
+      - "cloudflare-test/**"
+      - ".github/workflows/cloudflare-test.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "cloudflare-test/**"
+      - ".github/workflows/cloudflare-test.yml"
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Worker syntax
+        run: node --check cloudflare-test/src/index.js
+      - name: Run Worker route tests
+        working-directory: cloudflare-test
+        run: npm test
+      - name: Validate D1 migration SQL
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+          sql = Path("cloudflare-test/migrations/0001_initial.sql").read_text()
+          db = sqlite3.connect(":memory:")
+          db.executescript(sql)
+          names = {row[0] for row in db.execute(
+              "SELECT name FROM sqlite_master WHERE type='table'"
+          )}
+          assert {"documents", "operation_receipts", "migration_batches"} <= names
+          print("D1 migration SQL passed.")
+          PY
