@@ -283,7 +283,7 @@ const state={
 };
 
 const wzSync=createDurableTasbihSync({
- prefix:"durood-wazaif-sync-v3",autoSaveMs:300000,autoSaveTaskId:"_group_",notifyStatus:false,
+ prefix:"durood-wazaif-sync-v3",autoSaveMs:0,autoSaveTaskId:null,manualOnly:true,notifyStatus:false,
  getUid:()=>auth.currentUser?.uid,
  send:op=>op.taskId==="_group_"?
   recordGroupWazifaOnly(op.count,op.day,op.id):
