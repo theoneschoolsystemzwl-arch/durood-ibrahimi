@@ -15,6 +15,12 @@ const sandbox={
  durationText:ms=>String(Math.floor(ms/1000))
 };
 vm.createContext(sandbox);
+// The isolated helper slice below calls the real W2 identity predicate, which
+// is defined earlier in wazaif.js. Load that exact production helper too.
+const w2Start=src.indexOf("function isWazifaTwo(task){");
+const w2End=src.indexOf("\n}",w2Start);
+assert(w2Start>=0&&w2End>w2Start,"W2 identity helper must exist");
+vm.runInContext(src.slice(w2Start,w2End+2),sandbox);
 vm.runInContext(src.slice(start,end),sandbox);
 const compactStart=src.indexOf("function compactTasbihClock(ms){");
 assert(compactStart>=0&&compactStart<start,"compact Tasbih dial timer must exist");
