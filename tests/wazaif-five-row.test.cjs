@@ -278,7 +278,7 @@ assert(reader.indexOf('fiveTargetLine(w,record)')<reader.indexOf('fiveFigureMark
 // Unified neon counting card and 100-tap ring cycle (UI only).
 assert(reader.includes('<section class="wz-session-card')&&reader.includes('</button></section>'),
   "counter summary and round dial are enclosed by the session card section");
-assert(reader.indexOf('class="wz-session-card"')<reader.indexOf('class="wz-hero-six"'),
+assert(reader.indexOf('<section class="wz-session-card')<reader.indexOf('class="wz-hero-six"'),
   "unified card begins before the six target/date tiles");
 assert(reader.indexOf('</button></section>')<reader.indexOf('class="wz-record-title"'),
   "daily history sits below the unified card");
