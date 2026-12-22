@@ -226,11 +226,11 @@ function fixedPlanMarkup(task,reader=false){
    statTile("کل دن",p.days)+statTile("مکمل دن",p.elapsed)+statTile("باقی دن",p.remaining)+
    '</div><div class="wz-plan-row wz-plan-row-three">'+
    dateBox("آغاز تاریخ",visible.startDate)+dateBox("اختتام تاریخ",visible.endDate||"جاری")+dateBox("Estimated تاریخ",estimated)+
-   '</div><div class="wz-plan-row wz-plan-row-four">'+
-   (reader?statTile("روزانہ ہدف",dailyTarget):statTile("روزانہ ہدف",dailyTarget)+statTile("مجموعی ہدف",p.goal)+
+   '</div>'+(reader?"":'<div class="wz-plan-row wz-plan-row-four">'+
+   statTile("روزانہ ہدف",dailyTarget)+statTile("مجموعی ہدف",p.goal)+
    statTile("باقی ہدف",p.remainingCount,"",overallDue(p.remainingCount))+
-   statTile("کل پڑھی گئی",p.total))+
-   '</div>';
+   statTile("کل پڑھی گئی",p.total)+
+   '</div>');
   // In the reader, the original hero stats and count-progress bar already show
   // total read, remaining count, overall goal, and count progress. Do not add
   // duplicate tiles or a second/new progress bar beneath them.
@@ -1596,6 +1596,7 @@ function readerMarkup(group){
  heroTile(group?"میرا آج پڑھا":"آج پڑھا",fmt(group?ownGroupDay(today):s.todayCount),"book","wz-mini-today")+
  heroTile("آج باقی",fmtSigned(group?Math.max(0,s.dailyGoal-ownGroupDay(today)):s.dayLeft),"hourglass","wz-mini-left")+'</div>')+
  (group?"":'<div class="wz-hero-topstats">'+
+ (readerW2?heroStat("روزانہ ہدف",fmtSigned(s.dailyGoal),"target","wz-mini-goal"):"")+
  heroStat("کل پڑھی گئی تعداد",fmt(s.total),"book","wz-hero-total")+
  (group?"":heroStat(s.continuing?"مجموعی باقی":"باقی",fmt(s.left),"hourglass","wz-hero-left",overallDue(s.left))+
  heroStat(s.continuing?"کل ہدف":s.daily?"اب تک کا کل ہدف":"مجموعی ہدف",fmt(s.totalGoal),"target","wz-hero-goal"))+
