@@ -274,7 +274,7 @@ const defaultGroup=()=>({
  countAsDurood:true,dailyGoal:200,yearlyGoal:1000000,startDate:groupReadingDay()
 });
 const state={
- profile:null,group:null,groupExists:false,groupStats:null,groupMember:null,groupDays:{},groupDaysReady:false,yearStats:null,personal:[],
+ profile:null,group:null,groupExists:false,groupStats:null,groupMember:null,groupDays:{},groupDaysReady:false,groupDaysStarted:false,yearStats:null,personal:[],
  mode:"list",formScope:"personal",editId:null,readerId:null,panel:null,error:"",
  inbox:[],shareFor:null,shareNotice:"",migrating:false,migrationPromise:null,
  subscriptions:[],started:false,personalStarted:false,personalReady:false,noticeDismissed:false,noticeManual:false,noticeAutoOpen:false,bootstrapTried:false,busy:false,
@@ -532,7 +532,7 @@ function stop(){
   resetPersonalDeleteTap();
   wzSync.stop();
   state.subscriptions.forEach(fn=>{try{fn();}catch{}});
-  state.subscriptions=[];state.started=false;state.personalStarted=false;state.personalReady=false;state.migrating=false;state.migrationPromise=null;
+  state.subscriptions=[];state.started=false;state.personalStarted=false;state.personalReady=false;state.groupDaysStarted=false;state.migrating=false;state.migrationPromise=null;
 }
 function setMember(profile){
   if(!profile?.uid)return;
@@ -564,6 +564,22 @@ async function initializeGroup(){
       ...value,createdAt:serverTimestamp(),updatedAt:serverTimestamp()
     });
   }catch(e){setError("گروپ کی پہلی سیٹنگ محفوظ نہیں ہو سکی: "+(e.code||e.message));}
+}
+async function loadGroupDays(){
+ if(state.groupDaysStarted||!state.profile?.uid||auth.currentUser?.uid!==state.profile.uid)return;
+ const uid=state.profile.uid;state.groupDaysStarted=true;
+ try{
+  const snap=await getDocsFromServer(collection(db,"wazaifGroupStats","main","members",uid,"days"));
+  if(auth.currentUser?.uid!==uid||state.profile?.uid!==uid)return;
+  state.groupDays=Object.fromEntries(snap.docs.map(d=>[d.id,d.data()]));
+  state.groupDaysReady=true;
+  if(state.mode==="group-reader")refreshHeroReader();
+ }catch(error){
+  if(auth.currentUser?.uid===uid&&state.profile?.uid===uid){
+   state.groupDaysStarted=false;state.groupDaysReady=false;
+   console.warn("Historical group days unavailable",error?.code||error);
+  }
+ }
 }
 function subscribePersonal(){
  if(state.personalStarted||!state.profile?.uid||auth.currentUser?.uid!==state.profile.uid)return;
@@ -726,11 +742,8 @@ function subscribe(){
     state.groupMember=snap.exists()?snap.data():null;
     if(state.mode==="group-reader")refreshHeroReader();else if(state.mode==="list")render();
   }),err));
-  state.subscriptions.push(onSnapshot(collection(ownGroup,"days"),safe(snap=>{
-    state.groupDays=Object.fromEntries(snap.docs.map(d=>[d.id,d.data()]));
-    state.groupDaysReady=!snap.metadata.fromCache;
-    if(state.mode==="group-reader")refreshHeroReader();else if(state.mode==="list")render();
-  }),err));
+  // Historical day rows are append-only. Load them only when the shared
+  // reader is opened; today's changing count remains live in ownGroup.
   subscribePersonal();
   state.subscriptions.push(onSnapshot(query(inboxCollection(uid),limit(100)),safe(snap=>{
     state.inbox=snap.docs.map(d=>({id:d.id,...d.data()}))
