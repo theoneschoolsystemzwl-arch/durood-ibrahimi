@@ -1424,9 +1424,10 @@ function memberGroupDailyGoal(w,day=groupReadingDay()){
  return Math.max(0,Number(goals?.dailyGoal)||0);
 }
 function ownGroupDay(day){
+ // The live member summary is authoritative for today's changing count.
+ if(state.groupMember?.day===day)return Math.max(0,Number(state.groupMember.today)||0);
  const saved=state.groupDays[day];
- if(saved)return Math.max(0,Number(saved.count)||0);
- return state.groupMember?.day===day?Math.max(0,Number(state.groupMember.today)||0):0;
+ return saved?Math.max(0,Number(saved.count)||0):0;
 }
 function groupHistoryMarkup(w){
  const today=groupReadingDay();
