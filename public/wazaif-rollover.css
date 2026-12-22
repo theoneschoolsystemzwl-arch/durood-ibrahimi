@@ -1280,3 +1280,5 @@ body.wz-immersive-reader #wazaif-root .wz-session-card .wz-hero-dial:not(.is-flo
 .wz-session-w2 .wz-progress-trio{display:grid!important}
 /* W2 only: remove the daily-target bar; retain overall and catch-up bars. */
 .wz-session-w2 #wz-daily-row{display:none!important}
+/* W2 reader only: forcibly hide the three duplicate lower stats; keep the daily-target tile and all four upper hero stats. */
+.wz-session-w2 .wz-fixed-plan .wz-plan-row-four .wz-stat:not(:first-child){display:none!important}
