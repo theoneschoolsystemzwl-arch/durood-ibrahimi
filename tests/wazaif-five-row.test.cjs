@@ -11,6 +11,8 @@ const sandbox={
  fmt:x=>Math.max(0,Number(x)||0).toLocaleString("en"),
  fmtSigned:x=>(Number(x)||0).toLocaleString("en"),
  readingDay:()=>day,datedProgress:()=>[],
+ // This suite exercises W1 markup; keep W2 classification false in its isolated VM.
+ isWazifaTwo:()=>false,
  targetForDay:()=>4000,elapsedTime:()=>0,
  durationText:ms=>String(Math.floor(ms/1000))
 };
@@ -268,15 +270,15 @@ assert.equal(dayFiguresContext.fiveTargetDetail({goal:18084,read:3596}),"18,084 
 assert.equal(dayFiguresContext.fiveTargetProgress({goal:18084,read:3596}).toFixed(2),"19.88");
 assert.equal(dayFiguresContext.fiveTargetDetail({goal:100,read:110}),"100 − 110 = -10");
 assert(src.includes('id="wz-five-target-detail"')&&src.includes('id="wz-five-target-percent"'));
-assert(src.includes('set("wz-five-target-detail",fiveTargetDetail(d))'));
-assert(src.includes('set("wz-five-target-percent",next.toFixed(2)+"%")'));
+assert(src.includes('set("wz-five-target-equation",fmtSigned(d.goal)+" − "+fmt(d.read)+" = "+fmtSigned(d.goal-d.read))'));
+assert(src.includes('set("wz-five-target-percent",targetPercent.toFixed(2)+"%")'));
 assert(css.includes("height:5px;min-height:5px;max-height:5px"),"thin upper tracks");
-assert(reader.includes('(group?"":fiveTargetLine(w,record))'),"line only in personal reader");
+assert(reader.includes('(group?"":readerW2?"":fiveTargetLine(w,record))'),"line only in non-W2 personal reader; preserve W2 layout");
 assert(reader.indexOf('fiveTargetLine(w,record)')<reader.indexOf('fiveFigureMarkup(group,w,record)'),"line immediately above the five boxes");
 // Unified neon counting card and 100-tap ring cycle (UI only).
-assert(reader.includes('class="wz-session-card"')&&reader.includes('</button></section>'),
-  "all counter summary lines and round dial share one bordered card");
-assert(reader.indexOf('class="wz-session-card"')<reader.indexOf('class="wz-hero-six"'),
+assert(reader.includes('<section class="wz-session-card')&&reader.includes('</button></section>'),
+  "counter summary and round dial are enclosed by the session card section");
+assert(reader.indexOf('<section class="wz-session-card')<reader.indexOf('class="wz-hero-six"'),
   "unified card begins before the six target/date tiles");
 assert(reader.indexOf('</button></section>')<reader.indexOf('class="wz-record-title"'),
   "daily history sits below the unified card");
