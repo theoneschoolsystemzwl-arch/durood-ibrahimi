@@ -86,3 +86,36 @@ test("paused dates and the 3660-day ledger cap are rejected", () => {
     [new Date(Date.UTC(2016, 0, 1 + i)).toISOString().slice(0, 10), { count: 0 }]));
   assert.throws(() => applyPersonalSave({ item: crowded, input }), /limit/);
 });
+
+test("supports legacy and planned fixed-Wazifa continuation windows", () => {
+  const legacy = {
+    kind: "fixed", startDate: "2026-01-01", endDate: "2026-12-01",
+    continueStartDate: "2026-12-10", continueDailyGoal: 100,
+    total: 0, day: "2026-12-10", today: 0, dailyLedger: {},
+  };
+  const legacyInput = validatePersonalSave({ id, amount: 1, day: "2026-12-10" }, day);
+  assert.equal(applyPersonalSave({ item: legacy, input: legacyInput }).item.total, 1);
+
+  const planned = {
+    kind: "fixed", startDate: "2026-01-01", endDate: "2026-12-01",
+    continuePeriods: [{ startDate: "2026-12-10", mode: "fixed", endDate: "2026-12-20" }],
+    total: 0, day: "2026-12-10", today: 0, dailyLedger: {},
+  };
+  const plannedInput = validatePersonalSave({ id, amount: 1, day: "2026-12-20" }, day);
+  assert.equal(applyPersonalSave({ item: planned, input: plannedInput }).item.total, 1);
+  const outsideInput = validatePersonalSave({ id, amount: 1, day: "2026-12-21" }, day);
+  assert.throws(() => applyPersonalSave({ item: planned, input: outsideInput }), /period/);
+});
+
+test("pause period end is exclusive and prior-day saves preserve the latest summary", () => {
+  const item = baseItem();
+  item.pausePeriods = [{ startDate: "2026-12-20", endDate: "2026-12-22" }];
+  const pausedInput = validatePersonalSave({ id, amount: 1, day: "2026-12-21" }, day);
+  assert.throws(() => applyPersonalSave({ item, input: pausedInput }), /paused/);
+  const resumedInput = validatePersonalSave({ id, amount: 1, day: "2026-12-22" }, day);
+  const resumed = applyPersonalSave({ item, input: resumedInput });
+  assert.equal(resumed.item.day, day);
+  assert.equal(resumed.item.today, 4);
+  assert.equal(resumed.item.total, 11);
+});
+
