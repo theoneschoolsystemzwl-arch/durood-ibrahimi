@@ -30,12 +30,35 @@ jobs:
           python3 - <<'PY'
           import sqlite3
           from pathlib import Path
-          sql = Path("cloudflare-test/migrations/0001_initial.sql").read_text()
           db = sqlite3.connect(":memory:")
-          db.executescript(sql)
+          db.execute("PRAGMA foreign_keys = ON")
+          for migration in sorted(Path("cloudflare-test/migrations").glob("*.sql")):
+              db.executescript(migration.read_text())
           names = {row[0] for row in db.execute(
               "SELECT name FROM sqlite_master WHERE type='table'"
           )}
-          assert {"documents", "operation_receipts", "migration_batches"} <= names
-          print("D1 migration SQL passed.")
+          expected = {
+              "documents", "operation_receipts", "migration_batches",
+              "member_wazifa_sequences", "personal_wazifa_items",
+              "personal_wazifa_sync_receipts",
+          }
+          assert expected <= names, expected - names
+          db.execute("INSERT INTO member_wazifa_sequences(member_uid) VALUES ('synthetic-member')")
+          db.execute(
+              "INSERT INTO personal_wazifa_items(member_uid, wazifa_id, data_json) VALUES (?, ?, json(?))",
+              ("synthetic-member", "ABCDEFGHIJ", '{"wNumber":2}')
+          )
+          db.execute(
+              "INSERT INTO personal_wazifa_sync_receipts(member_uid, sync_id, wazifa_id, reading_day, amount, delta, result_json) VALUES (?, ?, ?, ?, ?, ?, json(?))",
+              ("synthetic-member", "a" * 32, "ABCDEFGHIJ", "2026-12-23", 1, 1, '{"ok":true}')
+          )
+          try:
+              db.execute(
+                  "INSERT INTO personal_wazifa_sync_receipts(member_uid, sync_id, wazifa_id, reading_day, amount, delta, result_json) VALUES (?, ?, ?, ?, ?, ?, json(?))",
+                  ("synthetic-member", "a" * 32, "ABCDEFGHIJ", "2026-12-23", 1, 1, '{"ok":true}')
+              )
+              raise AssertionError("duplicate sync receipt was accepted")
+          except sqlite3.IntegrityError:
+              pass
+          print("All D1 migrations and synthetic Wazifa constraints passed.")
           PY
