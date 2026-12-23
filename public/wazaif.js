@@ -1723,6 +1723,21 @@ function readerMarkup(group){
  '<p id="wz-hero-error" class="wz-error" '+(state.error?'':'hidden')+'>'+esc(state.error)+'</p>'+
  '</div></div>'+(group?"":'<dialog class="wz-edit-dialog" id="wz-edit-dialog" aria-labelledby="wz-edit-title"></dialog><dialog class="wz-date-dialog" id="wz-date-dialog" aria-labelledby="wz-calendar-title"></dialog>');
 }
+function refreshW2EstimatedDateLive(root,task,projectedTotal){
+ if(!root||!isWazifaTwo(task))return;
+ const plan=fixedPlan(task);if(!plan||!(plan.days>0)||!(plan.goal>0))return;
+ const dailyTarget=Math.ceil(plan.goal/plan.days);
+ const estimateRemaining=Math.max(0,plan.goal-Math.max(0,Number(projectedTotal)||0));
+ const extraDays=estimateRemaining<=0?0:(dailyTarget>0?Math.ceil(estimateRemaining/dailyTarget):0);
+ const scheduledEndDate=dayOk(task.endDate)?task.endDate:visibleWazifaPeriod(task).endDate;
+ const estimated=estimateRemaining<=0?readingDay():(scheduledEndDate&&extraDays?addDays(readingDay(),extraDays):"");
+ const status=w2EstimatedDateStatus(estimated,scheduledEndDate);
+ const progress=w2EstimatedDateProgress(estimateRemaining,dailyTarget);
+ const old=root.querySelector(".wz-estimated-date");
+ if(!old)return;
+ const label=old.querySelector("small")?.textContent||"Estimated تاریخ";
+ old.outerHTML=w2EstimatedDateMarkup(label,estimated,status,scheduledEndDate,progress);
+}
 function refreshHeroReader(){
  const root=$("#wazaif-root");if(!root||!root.querySelector("#wz-dial"))return;
  const group=state.mode==="group-reader",w=group?currentGroup():state.personal.find(x=>x.id===state.readerId);
@@ -1752,6 +1767,7 @@ function refreshHeroReader(){
  if(save)save.disabled=state.tapBusy||state.tapQueue===0;
  set("wz-hero-total",fmt(total));set("wz-hero-left",fmt(left));set("wz-hero-goal",fmt(s.totalGoal));
  if(!group&&(Number(w?.wNumber)===2||["W-2","W2"].includes(String(w?.wNumber??"").trim().toUpperCase())||Number(w?.fixedLayoutVersion)===2)){
+  refreshW2EstimatedDateLive(root,w,total);
   set("wz-fixed-total",fmt(total));set("wz-fixed-left",fmt(left));set("wz-fixed-percent",Math.floor(percent)+"%");
   const fixedBar=root.querySelector("#wz-fixed-progress");if(fixedBar&&fixedBar.value!==percent)fixedBar.value=percent;
   const fixedDays=root.querySelector("#wz-fixed-days-progress");if(fixedDays&&s.plan&&fixedDays.value!==s.plan.elapsed)fixedDays.value=s.plan.elapsed;
@@ -2633,6 +2649,7 @@ function tap(){
  if(gap>0){state.tapGapTotalMs+=gap;state.clockIntervals++;}
  state.clockLastTap=pressedAt;
  state.tapQueue=wzSync.pending(state.mode==="group-reader"?"_group_":state.readerId);state.lastTapAt=Date.now();
+ if(state.mode==="personal-reader"){const liveTask=state.personal.find(item=>item.id===state.readerId);if(liveTask&&isWazifaTwo(liveTask))refreshW2EstimatedDateLive($("#wazaif-root"),liveTask,Math.max(0,Number(liveTask.total)||0)+wzSync.pending(state.readerId));}
  // Trigger the motor on the confirmed tap, before rendering or sound.
  // Even a very brief touch is sufficient; there is no minimum press duration.
  lastTapMotorOutcome="off";
