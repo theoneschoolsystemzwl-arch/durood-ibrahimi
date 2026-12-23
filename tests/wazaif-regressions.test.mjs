@@ -1244,3 +1244,21 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert.equal(painted.at(-1),95511);assert.equal(button.disabled,false);
  console.log("Personal Tasbih: live lifetime/remaining, dated pending balance, confirmed save and offline retention passed");
 }
+
+
+// W2 estimated-date colors: later than the scheduled end is red,
+// equal is green, and earlier is yellow.
+{
+ const a=source.indexOf("function w2EstimatedDateStatus(");
+ const b=source.indexOf("function isWazifaTwo(",a);
+ assert(a>=0&&b>a,"W2 estimated-date comparison helper missing");
+ const ctx=vm.createContext({dayOk:s=>typeof s==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T12:00:00Z")),Date});
+ vm.runInContext(source.slice(a,b),ctx);
+ assert.equal(ctx.w2EstimatedDateStatus("2026-12-29","2026-12-25"),"after");
+ assert.equal(ctx.w2EstimatedDateStatus("2026-12-25","2026-12-25"),"equal");
+ assert.equal(ctx.w2EstimatedDateStatus("2026-12-20","2026-12-25"),"before");
+ assert.equal(ctx.w2EstimatedDateStatus("","2026-12-25"),"");
+ assert(source.includes("w2EstimatedDateStatus(estimated,visible.endDate)"));
+ assert(source.includes("dateBox(\"Estimated تاریخ\",estimated,estimateStatus)"));
+ console.log("W2 estimated date: after/red, equal/green, before/yellow passed");
+}
