@@ -1268,6 +1268,7 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
   fmt:s=>String(s)
  });
  vm.runInContext(source.slice(a,b),ctx);
+ const helpers=vm.runInContext("({w2EstimatedDateStatus,isWazifaTwo,w2EstimatedDateProgress,w2EstimatedDateMarkup})",ctx);
  assert.equal(helpers.w2EstimatedDateStatus("2026-12-29","2026-12-25"),"after");
  assert.equal(helpers.w2EstimatedDateStatus("2026-12-25","2026-12-25"),"equal");
  assert.equal(helpers.w2EstimatedDateStatus("2026-12-20","2026-12-25"),"before");
