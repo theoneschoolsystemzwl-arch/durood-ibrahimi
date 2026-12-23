@@ -1246,19 +1246,40 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
 }
 
 
-// W2 estimated-date colors: later than the scheduled end is green,
-// equal is green, and earlier is yellow.
+// W2 estimated-date colors: later/equal is green, earlier is yellow.
+// Test actual markup too, so a correct comparison cannot pass while the card
+// still renders an uncoloured tile.
 {
  const a=source.indexOf("function w2EstimatedDateStatus(");
- const b=source.indexOf("function isWazifaTwo(",a);
- assert(a>=0&&b>a,"W2 estimated-date comparison helper missing");
- const ctx=vm.createContext({dayOk:s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T12:00:00Z")),Date});
+ const b=source.indexOf("function fixedPlan(",a);
+ assert(a>=0&&b>a,"W2 estimated-date rendering helpers missing");
+ const ctx=vm.createContext({
+  dayOk:s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T12:00:00Z")),
+  esc:s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),
+  Date
+ });
  vm.runInContext(source.slice(a,b),ctx);
  assert.equal(ctx.w2EstimatedDateStatus("2026-12-29","2026-12-25"),"equal");
  assert.equal(ctx.w2EstimatedDateStatus("2026-12-25","2026-12-25"),"equal");
  assert.equal(ctx.w2EstimatedDateStatus("2026-12-20","2026-12-25"),"before");
  assert.equal(ctx.w2EstimatedDateStatus("","2026-12-25"),"");
- assert(source.includes("w2EstimatedDateStatus(estimated,visible.endDate)"));
- assert(source.includes("dateBox(\"Estimated تاریخ\",estimated,estimateStatus)"));
- console.log("W2 estimated date: after/green, equal/green, before/yellow passed");
+ assert.equal(ctx.isWazifaTwo({wNumber:2}),true);
+ assert.equal(ctx.isWazifaTwo({id:"FixedWazifa2"}),true);
+ assert.equal(ctx.isWazifaTwo({title:"آیت الکرسی"}),true);
+ assert.equal(ctx.isWazifaTwo({title:"عام روزانہ وظیفہ"}),false);
+ const later=ctx.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-29","equal","2026-12-25");
+ const equal=ctx.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-25","equal","2026-12-25");
+ const earlier=ctx.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-20","before","2026-12-25");
+ for(const markup of [later,equal]) {
+  assert(markup.includes('data-wz-estimate-status="equal"'));
+  assert(markup.includes("wz-estimate-equal"));
+  assert(markup.includes("#146343 !important"));
+ }
+ assert(earlier.includes('data-wz-estimate-status="before"'));
+ assert(earlier.includes("wz-estimate-before"));
+ assert(earlier.includes("#705719 !important"));
+ assert(source.includes("w2EstimatedDateStatus(estimated,scheduledEndDate)"));
+ assert(source.includes("w2EstimatedDateMarkup(label,date,status,scheduledEndDate)"));
+ assert(source.includes('dateBox("Estimated تاریخ",estimated,estimateStatus)'));
+ console.log("W2 estimated date: comparison, task identification, rendered green/yellow markup passed");
 }
