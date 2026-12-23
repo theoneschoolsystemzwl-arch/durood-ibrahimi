@@ -900,6 +900,7 @@ assert(sharing.includes('tx.set(newItem,{...config,uid,total:0,today:0') && shar
 {
  const a=source.indexOf("function datedProgress(record){"),b=source.indexOf("function historyEditMarkup",a);
  vm.runInContext(source.slice(a,b),ctx);
+ const helpers=vm.runInContext("({w2EstimatedDateStatus,isWazifaTwo,w2EstimatedDateProgress,w2EstimatedDateMarkup})",ctx);
  const fixed={kind:"fixed",startDate:"2026-10-01",endDate:"2026-10-30",goal:125000,total:125000,dailyLedger:{"2026-10-30":{count:125000},"2026-10-31":{count:0}}};
  const rows=ctx.datedProgress(fixed);
  assert.equal(rows.length,30);
@@ -1005,18 +1006,18 @@ assert(sharing.includes('tx.set(newItem,{...config,uid,total:0,today:0') && shar
  const start=source.indexOf("function w2EstimatedDateStatus("),end=source.indexOf("function isWazifaTwo(",start);
  const ctx=vm.createContext({dayOk:s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T12:00:00Z"))});
  vm.runInContext(source.slice(start,end),ctx);
- assert.equal(ctx.w2EstimatedDateStatus("2026-12-29","2026-12-25"),"after");
- assert.equal(ctx.w2EstimatedDateStatus("2026-12-25","2026-12-25"),"equal");
- assert.equal(ctx.w2EstimatedDateStatus("2026-12-24","2026-12-25"),"before");
- assert.equal(ctx.w2EstimatedDateStatus("","2026-12-25"),"");
- const halfway=ctx.w2EstimatedDateProgress(26980,2840);
+ assert.equal(helpers.w2EstimatedDateStatus("2026-12-29","2026-12-25"),"after");
+ assert.equal(helpers.w2EstimatedDateStatus("2026-12-25","2026-12-25"),"equal");
+ assert.equal(helpers.w2EstimatedDateStatus("2026-12-24","2026-12-25"),"before");
+ assert.equal(helpers.w2EstimatedDateStatus("","2026-12-25"),"");
+ const halfway=helpers.w2EstimatedDateProgress(26980,2840);
  assert.equal(halfway.percent,50);
  assert.equal(halfway.needed,1420);
- const reached=ctx.w2EstimatedDateProgress(25560,2840);
+ const reached=helpers.w2EstimatedDateProgress(25560,2840);
  assert.equal(reached.percent,0,"progress resets when estimated date moves back one day");
  assert.equal(reached.needed,2840);
- assert.equal(ctx.w2EstimatedDateProgress(0,2840).percent,100);
- assert.equal(ctx.w2EstimatedDateStatus("2026-12-29",""),"");
+ assert.equal(helpers.w2EstimatedDateProgress(0,2840).percent,100);
+ assert.equal(helpers.w2EstimatedDateStatus("2026-12-29",""),"");
 }
 
 // A fixed personal plan must show the catch-up bar instead of the original
@@ -1267,18 +1268,18 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
   fmt:s=>String(s)
  });
  vm.runInContext(source.slice(a,b),ctx);
- assert.equal(ctx.w2EstimatedDateStatus("2026-12-29","2026-12-25"),"after");
- assert.equal(ctx.w2EstimatedDateStatus("2026-12-25","2026-12-25"),"equal");
- assert.equal(ctx.w2EstimatedDateStatus("2026-12-20","2026-12-25"),"before");
- assert.equal(ctx.w2EstimatedDateStatus("","2026-12-25"),"");
- assert.equal(ctx.isWazifaTwo({wNumber:2}),true);
- assert.equal(ctx.isWazifaTwo({id:"FixedWazifa2"}),true);
- assert.equal(ctx.isWazifaTwo({title:"آیت الکرسی"}),true);
- assert.equal(ctx.isWazifaTwo({title:"عام روزانہ وظیفہ"}),false);
- const later=ctx.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-29","after","2026-12-25");
- const equal=ctx.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-25","equal","2026-12-25");
- const earlier=ctx.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-20","before","2026-12-25");
- const withProgress=ctx.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-29","after","2026-12-25",halfway);
+ assert.equal(helpers.w2EstimatedDateStatus("2026-12-29","2026-12-25"),"after");
+ assert.equal(helpers.w2EstimatedDateStatus("2026-12-25","2026-12-25"),"equal");
+ assert.equal(helpers.w2EstimatedDateStatus("2026-12-20","2026-12-25"),"before");
+ assert.equal(helpers.w2EstimatedDateStatus("","2026-12-25"),"");
+ assert.equal(helpers.isWazifaTwo({wNumber:2}),true);
+ assert.equal(helpers.isWazifaTwo({id:"FixedWazifa2"}),true);
+ assert.equal(helpers.isWazifaTwo({title:"آیت الکرسی"}),true);
+ assert.equal(helpers.isWazifaTwo({title:"عام روزانہ وظیفہ"}),false);
+ const later=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-29","after","2026-12-25");
+ const equal=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-25","equal","2026-12-25");
+ const earlier=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-20","before","2026-12-25");
+ const withProgress=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-29","after","2026-12-25",halfway);
  assert(withProgress.includes('aria-valuenow="50"'));
  assert(withProgress.includes("width:50%"));
  assert(withProgress.includes("اگلے دن کی کمی کے لیے 1420 باقی"));
