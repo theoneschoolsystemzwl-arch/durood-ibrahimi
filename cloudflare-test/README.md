@@ -53,3 +53,19 @@ write/delete semantics, offline replay and conflict handling, group aggregates,
 historic target settlement, W2 regression tests, export, rollback and reconciliation.
 
 Only synthetic test records may be used until these checks pass.
+
+## Personal Wazifa D1 foundation (migration 0002)
+
+Migration `0002_personal_wazifa.sql` adds isolated tables for:
+- `member_wazifa_sequences`: per-member monotonic sequence counter.
+- `personal_wazifa_items`: member-owned Wazifa JSON documents, keyed by member UID and Wazifa ID.
+- `personal_wazifa_sync_receipts`: immutable idempotency receipts, unique per member UID and 32-character lowercase hexadecimal sync ID.
+
+The schema enforces member/Wazifa ID bounds, JSON validity, nonzero amount bounds,
+receipt uniqueness, and foreign-key ownership. It is only a storage foundation:
+there is no public save/read endpoint yet. A future transaction must compare a
+replayed receipt's Wazifa ID, day, amount and delta before returning its stored
+result; a mismatch must be rejected. Synthetic fixtures only.
+
+The CI migration check applies every SQL migration in filename order and checks
+the expected tables, foreign keys and duplicate-receipt rejection.
