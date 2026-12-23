@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS personal_wazifa_sync_receipts (
       AND reading_day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
     ),
   amount INTEGER NOT NULL CHECK (amount BETWEEN 1 AND 1000),
-  delta INTEGER NOT NULL CHECK (delta BETWEEN -1000 AND 1000),
+  delta INTEGER NOT NULL CHECK (delta BETWEEN -1000 AND 1000 AND delta <> 0 AND abs(delta) = amount),
   result_json TEXT NOT NULL CHECK (json_valid(result_json)),
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   PRIMARY KEY (member_uid, sync_id),
