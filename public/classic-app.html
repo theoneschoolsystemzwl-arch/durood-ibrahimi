@@ -2625,7 +2625,7 @@ function memberLoginMarkup(uid,disabled=false) {
   const date=time>0?new Intl.DateTimeFormat(language==='ur'?'ur-PK':language==='id'?'id-ID':'en-PK',{timeZone:'Asia/Karachi',dateStyle:'medium',timeStyle:'short'}).format(new Date(time*1000)):'—';
   return '<span class="member-login-light '+status+'" aria-hidden="true"></span><span>'+
     (presenceKnown||disabled?(online?tr('Online','آن لائن'):tr('Offline','آف لائن')):tr('Presence unknown','آن لائن اسٹیٹس نامعلوم'))+' · '+(known?(loggedIn?tr('Logged in','لاگ اِن'):tr('Logged out','لاگ آؤٹ')):tr('Login unknown','لاگ اِن نامعلوم'))+
-    '</span><span>'+tr('Last login: ','آخری لاگ اِن: ')+'<bdi>'+esc(date)+'</bdi>'+(time?' · '+esc(loginElapsed(time)):'')+'</span>';
+    '</span><span>'+tr('Last login: ','آخری لاگ اِن: ')+'<bdi>'+esc(date)+'</bdi></span>';
 }
 function directory() {
   const members = visibleMembers();
