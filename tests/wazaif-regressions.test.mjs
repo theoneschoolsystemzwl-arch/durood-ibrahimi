@@ -1252,7 +1252,7 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  const a=source.indexOf("function w2EstimatedDateStatus(");
  const b=source.indexOf("function isWazifaTwo(",a);
  assert(a>=0&&b>a,"W2 estimated-date comparison helper missing");
- const ctx=vm.createContext({dayOk:s=>typeof s==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T12:00:00Z")),Date});
+ const ctx=vm.createContext({dayOk:s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T12:00:00Z")),Date});
  vm.runInContext(source.slice(a,b),ctx);
  assert.equal(ctx.w2EstimatedDateStatus("2026-12-29","2026-12-25"),"after");
  assert.equal(ctx.w2EstimatedDateStatus("2026-12-25","2026-12-25"),"equal");
