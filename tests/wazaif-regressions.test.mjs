@@ -1271,15 +1271,15 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert(withProgress.includes("<strong>50%</strong>"));
  assert(later.includes('data-wz-estimate-status="after"'));
  assert(later.includes("wz-estimate-after"));
- assert(later.includes("linear-gradient(145deg,#6b292d,#4b1c24) !important"));
+ assert(later.includes("linear-gradient(145deg,#fff0f3,#ffe0e7) !important"));
  for(const markup of [equal]) {
   assert(markup.includes('data-wz-estimate-status="equal"'));
   assert(markup.includes("wz-estimate-equal"));
-  assert(markup.includes("linear-gradient(145deg,#146343,#0a4935) !important"));
+  assert(markup.includes("linear-gradient(145deg,#effaf2,#ddf2e3) !important"));
  }
  assert(earlier.includes('data-wz-estimate-status="before"'));
  assert(earlier.includes("wz-estimate-before"));
- assert(earlier.includes("linear-gradient(145deg,#705719,#51400f) !important"));
+ assert(earlier.includes("linear-gradient(145deg,#fff9e6,#fff0c2) !important"));
  assert(source.includes("w2EstimatedDateStatus(estimated,scheduledEndDate)"));
  assert(source.includes('function w2EstimatedDateMarkup(label,date,status="",endDate="",progress=null)'));
  assert(source.includes('dateBox("Estimated تاریخ",estimated,estimateStatus,estimateProgress)'));
