@@ -531,6 +531,20 @@
 .wz-fixed-v2 .wz-stat.wz-estimate-before small,
 .wz-fixed-v2 .wz-stat.wz-estimate-before strong{color:#fff3c2!important}
 
+/* W2 estimate: explicit high-priority states, independent of theme styles. */
+.wz-fixed-v2 .wz-estimated-date[data-wz-estimate-status="equal"]{
+ background:linear-gradient(145deg,#146343,#0a4935)!important;
+ border:1px solid #50e59a!important;
+ box-shadow:inset 0 0 0 1px #50e59a44,0 0 9px #35d98733!important;
+}
+.wz-fixed-v2 .wz-estimated-date[data-wz-estimate-status="equal"] :is(small,strong){color:#e0ffed!important}
+.wz-fixed-v2 .wz-estimated-date[data-wz-estimate-status="before"]{
+ background:linear-gradient(145deg,#705719,#51400f)!important;
+ border:1px solid #f4d45f!important;
+ box-shadow:inset 0 0 0 1px #f4d45f44,0 0 9px #f4d45f33!important;
+}
+.wz-fixed-v2 .wz-estimated-date[data-wz-estimate-status="before"] :is(small,strong){color:#fff3c2!important}
+
 /* W2 reader: the three-row fixed-plan board replaces the legacy six-tile reader summary. */
 .wz-session-w2 .wz-hero-six,
 .wz-session-w2 .wz-hero-topstats,
