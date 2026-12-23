@@ -591,3 +591,32 @@
 }
 .wz-fixed-v2 .wz-estimate-progress-head .wz-estimate-progress-count{color:#d5fbe1!important}
 .wz-fixed-v2 .wz-estimate-progress-track{height:5px!important;margin-top:2px!important}
+
+
+/* W2 status tiles: pastel backgrounds with readable black text. */
+.wz-fixed-v2 .wz-stat.wz-estimate-after,
+.wz-fixed-v2 .wz-estimated-date[data-wz-estimate-status="after"]{
+ background:#fce7ec!important;
+ border:1px solid #f3a6b8!important;
+ box-shadow:none!important;
+}
+.wz-fixed-v2 .wz-stat.wz-estimate-equal,
+.wz-fixed-v2 .wz-estimated-date[data-wz-estimate-status="equal"]{
+ background:#dcfce7!important;
+ border:1px solid #86d6a0!important;
+ box-shadow:none!important;
+}
+.wz-fixed-v2 .wz-stat.wz-estimate-before,
+.wz-fixed-v2 .wz-estimated-date[data-wz-estimate-status="before"]{
+ background:#fef3c7!important;
+ border:1px solid #e8cf78!important;
+ box-shadow:none!important;
+}
+.wz-fixed-v2 .wz-stat.wz-estimate-after :is(small,strong),
+.wz-fixed-v2 .wz-stat.wz-estimate-equal :is(small,strong),
+.wz-fixed-v2 .wz-stat.wz-estimate-before :is(small,strong),
+.wz-fixed-v2 .wz-estimated-date[data-wz-estimate-status] :is(small,strong),
+.wz-fixed-v2 .wz-estimate-progress-head strong,
+.wz-fixed-v2 .wz-estimate-progress-head .wz-estimate-progress-count{
+ color:#111111!important;
+}
