@@ -1000,6 +1000,18 @@ assert(sharing.includes('tx.set(newItem,{...config,uid,total:0,today:0') && shar
  assert.equal(context.redistributedDailyTarget({},{}),null);
 }
 
+// W2 estimated-date color compares the estimated completion date with the displayed end date.
+{
+ const start=source.indexOf("function w2EstimatedDateStatus("),end=source.indexOf("function isWazifaTwo(",start);
+ const ctx=vm.createContext({dayOk:s=>typeof s==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T12:00:00Z"))});
+ vm.runInContext(source.slice(start,end),ctx);
+ assert.equal(ctx.w2EstimatedDateStatus("2026-12-29","2026-12-25"),"after");
+ assert.equal(ctx.w2EstimatedDateStatus("2026-12-25","2026-12-25"),"equal");
+ assert.equal(ctx.w2EstimatedDateStatus("2026-12-24","2026-12-25"),"before");
+ assert.equal(ctx.w2EstimatedDateStatus("","2026-12-25"),"");
+ assert.equal(ctx.w2EstimatedDateStatus("2026-12-29",""),"");
+}
+
 // A fixed personal plan must show the catch-up bar instead of the original
 // separate daily bar; all three values share the same header as the percentage.
 assert(source.includes('(catchup?\'hidden\':\'\')'),"Hide the original daily bar when the combined target is available");
