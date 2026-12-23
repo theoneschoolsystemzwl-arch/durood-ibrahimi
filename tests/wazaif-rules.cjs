@@ -91,6 +91,21 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
     tx.set(memberSeq,{next:1,lastItemId:privateRef.id,updatedAt:serverTimestamp()});
   }));
   if((await getDoc(privateRef)).data().wNumber!==1)throw Error("W-1 not assigned");
+  // New fixed Wazifa creation includes the explicitly supported W2 layout version.
+  const fixedCreate=doc(member,"memberWazaif",memberUid,"items","NewFixedWazifa001");
+  console.log("W1_RULE_TEST_FIXED_LAYOUT_CREATE");
+  await assertSucceeds(runTransaction(member,async tx=>{
+    const seq=await tx.get(memberSeq);
+    tx.set(fixedCreate,{...personal,kind:"fixed",goal:1000,startDate:day,
+      endDate:"2027-01-02",durationDays:41,fixedLayoutVersion:2,
+      total:0,today:0,day,wNumber:2,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+    tx.update(memberSeq,{next:seq.data().next+1,lastNumber:2,
+      lastItemId:fixedCreate.id,updatedAt:serverTimestamp()});
+  }));
+  if((await getDoc(fixedCreate)).data().fixedLayoutVersion!==2)
+    throw Error("New fixed Wazifa layout version was not saved");
+  await assertFails(updateDoc(fixedCreate,{fixedLayoutVersion:3,updatedAt:serverTimestamp()}));
+
   await assertFails(updateDoc(privateRef,{wNumber:8,updatedAt:serverTimestamp()}));
   console.log("W1_RULE_TEST_STEP_6");await assertSucceeds(getDoc(privateRef));
   console.log("W1_RULE_TEST_STEP_7");await assertSucceeds(getDocs(query(collection(member,"memberWazaif",memberUid,"items"),limit(100))));
