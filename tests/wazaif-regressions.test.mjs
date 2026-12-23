@@ -1246,7 +1246,7 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
 }
 
 
-// W2 estimated-date colors: later/equal is green, earlier is yellow.
+// W2 estimated-date colors: later is red, equal is green, earlier is yellow.
 // Test actual markup too, so a correct comparison cannot pass while the card
 // still renders an uncoloured tile.
 {
@@ -1259,7 +1259,7 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
   Date
  });
  vm.runInContext(source.slice(a,b),ctx);
- assert.equal(ctx.w2EstimatedDateStatus("2026-12-29","2026-12-25"),"equal");
+ assert.equal(ctx.w2EstimatedDateStatus("2026-12-29","2026-12-25"),"after");
  assert.equal(ctx.w2EstimatedDateStatus("2026-12-25","2026-12-25"),"equal");
  assert.equal(ctx.w2EstimatedDateStatus("2026-12-20","2026-12-25"),"before");
  assert.equal(ctx.w2EstimatedDateStatus("","2026-12-25"),"");
@@ -1267,10 +1267,13 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert.equal(ctx.isWazifaTwo({id:"FixedWazifa2"}),true);
  assert.equal(ctx.isWazifaTwo({title:"آیت الکرسی"}),true);
  assert.equal(ctx.isWazifaTwo({title:"عام روزانہ وظیفہ"}),false);
- const later=ctx.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-29","equal","2026-12-25");
+ const later=ctx.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-29","after","2026-12-25");
  const equal=ctx.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-25","equal","2026-12-25");
  const earlier=ctx.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-20","before","2026-12-25");
- for(const markup of [later,equal]) {
+ assert(later.includes('data-wz-estimate-status="after"'));
+ assert(later.includes("wz-estimate-after"));
+ assert(later.includes("linear-gradient(145deg,#6b292d,#4b1c24) !important"));
+ for(const markup of [equal]) {
   assert(markup.includes('data-wz-estimate-status="equal"'));
   assert(markup.includes("wz-estimate-equal"));
   assert(markup.includes("linear-gradient(145deg,#146343,#0a4935) !important"));
