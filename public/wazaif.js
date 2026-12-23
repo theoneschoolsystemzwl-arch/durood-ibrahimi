@@ -206,11 +206,11 @@ function w2EstimatedDateMarkup(label,date,status="",endDate="",progress=null){
  const styles=palette?
   ' style="background:'+palette[0]+' !important;border:1px solid '+palette[1]+' !important;box-shadow:inset 0 0 0 1px '+palette[1]+'44,0 0 9px '+palette[1]+'33 !important"':
   "";
- const textStyle=palette?' style="color:#111111 !important"':"";
+ const textStyle=palette?' style="color:#000000 !important;-webkit-text-fill-color:#000000 !important"':"";
  const cls=palette?' wz-estimate-'+status+" wz-estimated-date":" wz-estimated-date";
  const progressMarkup=progress?
   '<div class="wz-estimate-progress" role="group" aria-label="Next date reduction progress">'+
-  '<div class="wz-estimate-progress-head"><strong>'+progress.percent+'%</strong><strong class="wz-estimate-progress-count" dir="ltr">'+fmt(progress.needed)+'</strong></div>'+
+  '<div class="wz-estimate-progress-head"><strong style="color:#000000!important;-webkit-text-fill-color:#000000!important">'+progress.percent+'%</strong><strong class="wz-estimate-progress-count" dir="ltr" style="color:#000000!important;-webkit-text-fill-color:#000000!important">'+fmt(progress.needed)+'</strong></div>'+
   '<div class="wz-estimate-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress.percent+'"><span style="width:'+progress.percent+'%"></span></div></div>':"";
  return '<div class="wz-stat'+cls+'" data-wz-estimate-kind="'+(label==="Estimated تاریخ"?"estimated":"scheduled")+'" data-wz-estimate-status="'+status+'" data-wz-estimate-date="'+safeDate+'" data-wz-estimate-end="'+safeEnd+'"'+styles+'><small'+textStyle+'>'+label+'</small><strong dir="ltr"'+textStyle+'>'+safeDate+'</strong>'+progressMarkup+'</div>';
 }
