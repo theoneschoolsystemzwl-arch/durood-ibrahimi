@@ -40,7 +40,9 @@ Royal economy and rewards: `royalPrices`, `royalMarketListings`, `royalMarketSal
 7. Use synthetic test accounts/data first. Compare counts and canonical record hashes before any separately approved production export. No production migration or cutover without explicit owner approval.
 
 ## Current Cloudflare test scaffold
-The branch currently contains only the Worker health route and Firebase ID-token verification route. All data routes intentionally fail closed. D1 has only an empty initial schema and no production data. A D1 database ID and Cloudflare deployment have not been provisioned, so there is no live test URL yet.
+The branch currently contains only the Worker health route and Firebase ID-token verification route. All data routes intentionally fail closed. D1 has only an empty initial schema and no production data. An isolated D1 database has been provisioned and its ID is configured in wrangler.toml.
+The initial schema migration is present but must still be applied. The Worker and
+full browser application have not been deployed, so there is no live test URL yet.
 
 ## CI status observed for PR #111
 - Cloudflare test backend checks: success.
