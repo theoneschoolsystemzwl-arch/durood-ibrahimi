@@ -188,7 +188,15 @@ function isWazifaTwo(task){
   Number(task?.wNumber)===2||Number(task?.wazifaNumber)===2||
   Number(task?.fixedLayoutVersion)===2||id==="W2"||id==="FIXEDWAZIFA2"||ayatTitle;
 }
-function w2EstimatedDateMarkup(label,date,status="",endDate=""){
+function w2EstimatedDateProgress(remaining,dailyTarget){
+ const left=Math.max(0,Number(remaining)||0),daily=Math.max(0,Number(dailyTarget)||0);
+ if(left<=0)return {percent:100,done:true,read:daily,needed:0};
+ if(!daily)return {percent:0,done:false,read:0,needed:0};
+ const currentStep=Math.ceil(left/daily);
+ const read=Math.max(0,Math.min(daily,currentStep*daily-left));
+ return {percent:Math.max(0,Math.min(99,Math.floor(read*100/daily))),done:false,read,needed:daily-read};
+}
+function w2EstimatedDateMarkup(label,date,status="",endDate="",progress=null){
  const palette={
   after:["linear-gradient(145deg,#6b292d,#4b1c24)","#ff777d","#ffe2e2"],
   equal:["linear-gradient(145deg,#146343,#0a4935)","#50e59a","#e0ffed"],
@@ -200,7 +208,12 @@ function w2EstimatedDateMarkup(label,date,status="",endDate=""){
   "";
  const textStyle=palette?' style="color:'+palette[2]+' !important"':"";
  const cls=palette?' wz-estimate-'+status+" wz-estimated-date":" wz-estimated-date";
- return '<div class="wz-stat'+cls+'" data-wz-estimate-status="'+status+'" data-wz-estimate-date="'+safeDate+'" data-wz-estimate-end="'+safeEnd+'"'+styles+'><small'+textStyle+'>'+label+'</small><strong dir="ltr"'+textStyle+'>'+safeDate+'</strong></div>';
+ const progressMarkup=progress?
+  '<div class="wz-estimate-progress" role="group" aria-label="اگلی تاریخ کم ہونے کی پیش رفت">'+
+  '<div class="wz-estimate-progress-head"><small>اگلی تاریخ کم ہونے تک</small><strong>'+progress.percent+'%</strong></div>'+
+  '<div class="wz-estimate-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress.percent+'"><span style="width:'+progress.percent+'%"></span></div>'+
+  '<small class="wz-estimate-progress-foot">'+(progress.done?'ہدف مکمل':('اگلے دن کی کمی کے لیے '+fmt(progress.needed)+' باقی'))+'</small></div>':"";
+ return '<div class="wz-stat'+cls+'" data-wz-estimate-status="'+status+'" data-wz-estimate-date="'+safeDate+'" data-wz-estimate-end="'+safeEnd+'"'+styles+'><small'+textStyle+'>'+label+'</small><strong dir="ltr"'+textStyle+'>'+safeDate+'</strong>'+progressMarkup+'</div>';
 }
 function fixedPlan(task){
  // W2 is the legacy Ayat-ul-Kursi fixed plan; render it by permanent serial too,
@@ -252,11 +265,12 @@ function fixedPlanMarkup(task,reader=false){
   const scheduledEndDate=dayOk(task.endDate)?task.endDate:visible.endDate;
   const estimated=p.remainingCount<=0?readingDay():(scheduledEndDate&&extraDays?addDays(readingDay(),extraDays):"");
   const estimateStatus=w2EstimatedDateStatus(estimated,scheduledEndDate);
-  const dateBox=(label,date,status="")=>w2EstimatedDateMarkup(label,date,status,scheduledEndDate);
+  const estimateProgress=w2EstimatedDateProgress(p.remainingCount,dailyTarget);
+  const dateBox=(label,date,status="",progress=null)=>w2EstimatedDateMarkup(label,date,status,scheduledEndDate,progress);
   const rows='<div class="wz-plan-row wz-plan-row-three">'+
    statTile("کل دن",p.days)+statTile("مکمل دن",p.elapsed)+statTile("باقی دن",p.remaining)+
    '</div><div class="wz-plan-row wz-plan-row-three">'+
-   dateBox("آغاز تاریخ",visible.startDate)+dateBox("اختتام تاریخ",visible.endDate||"جاری")+dateBox("Estimated تاریخ",estimated,estimateStatus)+
+   dateBox("آغاز تاریخ",visible.startDate)+dateBox("اختتام تاریخ",visible.endDate||"جاری")+dateBox("Estimated تاریخ",estimated,estimateStatus,estimateProgress)+
    '</div>'+(reader?'<div class="wz-w2-summary-inline">'+
    '<div class="wz-five-target-row"><span class="wz-five-target-copy"><small>روزانہ ہدف</small><strong id="wz-five-target-detail" dir="ltr">'+fmtSigned(dailyTarget)+'</strong></span></div>'+
    heroStat("مجموعی ہدف",fmt(p.goal),"target","wz-hero-goal")+
