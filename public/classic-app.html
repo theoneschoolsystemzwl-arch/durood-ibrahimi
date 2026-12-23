@@ -3455,18 +3455,7 @@ function legacyRepairTarget(requireDate=true){
  const matches=users.filter(m=>m.uid&&!m.deleted&&!m.isOwner&&m.gender!=="Female"&&serial(m.id)==="M2"&&/wah+a?b|و[ھہه]اب/iu.test(String(m.name||"").normalize("NFKC").replace(/[\u064b-\u065f\u0670\u0640\s-]/gu,"")));
  return matches.length===1?matches[0]:null;
 }
-function readerAuditMarkup(){
- if(!currentUser()?.isOwner)return "";
- const rows=readerListDay===null?todayReaders:previousDayReaders;
- const total=readerListDay===null?readerAuditToday:readerAuditPast;
- if(!Array.isArray(rows)||!Number.isSafeInteger(total)||total<0)return "";
- const listed=rows.reduce((sum,row)=>sum+(Number(row.total)||0)+(Number(row.manualTotal)||0),0);
- const missing=total-listed;
- return '<div class="reader-audit-summary">'+
-   tr("Saved day total: ","تاریخ کا محفوظ کل شمار: ")+displayNumber(total)+' · '+
-   (familyReaderRows.length?tr("Own community count: ","اپنی کمیونٹی کا شمار: "):tr("Listed members: ","فہرست کا شمار: "))+displayNumber(listed)+
-   (missing>0?"":missing<0?'<p style="margin:4px 0;color:#c98b24">'+tr("Totals differ; verify after sync.","شمار میں فرق ہے؛ سنک کے بعد تصدیق کریں۔")+'</p>':"")+'</div>';
-}
+function readerAuditMarkup(){return "";}
 function refreshReaderAudit(){
  const audit=document.getElementById("reader-audit");if(audit)audit.innerHTML=readerAuditMarkup();
 }
