@@ -532,6 +532,12 @@
 .wz-fixed-v2 .wz-stat.wz-estimate-before strong{color:#fff3c2!important}
 
 /* W2 estimate: explicit high-priority states, independent of theme styles. */
+.wz-fixed-v2 .wz-estimated-date[data-wz-estimate-status="after"]{
+ background:linear-gradient(145deg,#6b292d,#4b1c24)!important;
+ border:1px solid #ff777d!important;
+ box-shadow:inset 0 0 0 1px #ff777d44,0 0 9px #ff555533!important;
+}
+.wz-fixed-v2 .wz-estimated-date[data-wz-estimate-status="after"] :is(small,strong){color:#ffe2e2!important}
 .wz-fixed-v2 .wz-estimated-date[data-wz-estimate-status="equal"]{
  background:linear-gradient(145deg,#146343,#0a4935)!important;
  border:1px solid #50e59a!important;
