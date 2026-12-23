@@ -190,6 +190,7 @@ function isWazifaTwo(task){
 }
 function w2EstimatedDateMarkup(label,date,status="",endDate=""){
  const palette={
+  after:["linear-gradient(145deg,#6b292d,#4b1c24)","#ff777d","#ffe2e2"],
   equal:["linear-gradient(145deg,#146343,#0a4935)","#50e59a","#e0ffed"],
   before:["linear-gradient(145deg,#705719,#51400f)","#f4d45f","#fff3c2"]
  }[status];
