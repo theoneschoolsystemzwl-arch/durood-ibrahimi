@@ -1816,7 +1816,7 @@ service cloud.firestore {
       let d=request.resource.data;
       return self(uid) && currentMember() &&
         d.keys().hasOnly(['uid','title','arabic','instructions','purpose','kind',
-          'goal','startDate','endDate','total','day','today','createdAt','updatedAt','wNumber','durationDays','dailyLedger','continueStartDate','continueDailyGoal','continueBaseTotal','continueGoalHistory','continuePeriods','lastReadingDay','lastReadingSource','pausePeriods','extraPhrases','goalSchedule']) &&
+          'goal','startDate','endDate','total','day','today','createdAt','updatedAt','wNumber','durationDays','fixedLayoutVersion','dailyLedger','continueStartDate','continueDailyGoal','continueBaseTotal','continueGoalHistory','continuePeriods','lastReadingDay','lastReadingSource','pausePeriods','extraPhrases','goalSchedule']) &&
         (!('goalSchedule' in d) || (d.goalSchedule is map && d.goalSchedule.size() <= 3660)) &&
         validWzExtraPhrases(d) &&
         d.keys().hasAll(['uid','title','arabic','instructions','purpose','kind',
@@ -1830,6 +1830,7 @@ service cloud.firestore {
         d.total is int && d.total >= 0 &&
         d.today is int && d.today >= 0 &&
         (!('durationDays' in d) || (d.durationDays is int && d.durationDays >= 0 && d.durationDays <= 3650)) &&
+        (!('fixedLayoutVersion' in d) || (d.kind == 'fixed' && d.fixedLayoutVersion == 2)) &&
         (!('dailyLedger' in d) || (d.dailyLedger is map && d.dailyLedger.size() <= 3660)) &&
         (!('lastReadingDay' in d) || wzDate(d.lastReadingDay)) &&
         (!('lastReadingSource' in d) || d.lastReadingSource in ['tasbih','manual']) &&
