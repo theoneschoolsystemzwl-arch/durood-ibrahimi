@@ -965,7 +965,7 @@ assert(sharing.includes('tx.set(newItem,{...config,uid,total:0,today:0') && shar
  const markup=vm.runInContext("readerList()",ctx);
  assert.equal((markup.match(/<ol class="reader-list">/g)||[]).length,1);
  assert(markup.indexOf("Ahad")<markup.indexOf("Native"));
- assert(markup.includes(photo)&&markup.includes("M3 A3")&&markup.includes("Level 2")&&markup.includes("Online · reading")&&markup.includes("Last reading")&&markup.includes("500"));
+ assert(markup.includes(photo)&&markup.includes("M3 A3")&&markup.includes("Level 2")&&!markup.includes("Online · reading")&&!markup.includes("Last reading")&&markup.includes("500"));
  assert(!markup.includes("Family · daily Wazifa"));
 }
 
