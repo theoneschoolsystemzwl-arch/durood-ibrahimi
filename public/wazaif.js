@@ -213,7 +213,7 @@ function w2EstimatedDateMarkup(label,date,status="",endDate="",progress=null){
   '<div class="wz-estimate-progress-head"><strong>'+progress.percent+'%</strong></div>'+
   '<div class="wz-estimate-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress.percent+'"><span style="width:'+progress.percent+'%"></span></div>'+
   '<strong class="wz-estimate-progress-foot" dir="ltr">'+fmt(progress.needed)+'</strong></div>':"";
- return '<div class="wz-stat'+cls+'" data-wz-estimate-status="'+status+'" data-wz-estimate-date="'+safeDate+'" data-wz-estimate-end="'+safeEnd+'"'+styles+'><small'+textStyle+'>'+label+'</small><strong dir="ltr"'+textStyle+'>'+safeDate+'</strong>'+progressMarkup+'</div>';
+ return '<div class="wz-stat'+cls+'" data-wz-estimate-kind="'+(label==="Estimated تاریخ"?"estimated":"scheduled")+'" data-wz-estimate-status="'+status+'" data-wz-estimate-date="'+safeDate+'" data-wz-estimate-end="'+safeEnd+'"'+styles+'><small'+textStyle+'>'+label+'</small><strong dir="ltr"'+textStyle+'>'+safeDate+'</strong>'+progressMarkup+'</div>';
 }
 function fixedPlan(task){
  // W2 is the legacy Ayat-ul-Kursi fixed plan; render it by permanent serial too,
@@ -1727,13 +1727,13 @@ function refreshW2EstimatedDateLive(root,task,projectedTotal){
  if(!root||!isWazifaTwo(task))return;
  const plan=fixedPlan(task);if(!plan||!(plan.days>0)||!(plan.goal>0))return;
  const dailyTarget=Math.ceil(plan.goal/plan.days);
- const estimateRemaining=Math.max(0,plan.goal-Math.max(0,Number(projectedTotal)||0));
+ const estimateRemaining=Math.max(0,plan.remainingCount-plan.todayTotal-Math.max(0,(Number(projectedTotal)||0)-plan.total));
  const extraDays=estimateRemaining<=0?0:(dailyTarget>0?Math.ceil(estimateRemaining/dailyTarget):0);
  const scheduledEndDate=dayOk(task.endDate)?task.endDate:visibleWazifaPeriod(task).endDate;
  const estimated=estimateRemaining<=0?readingDay():(scheduledEndDate&&extraDays?addDays(readingDay(),extraDays):"");
  const status=w2EstimatedDateStatus(estimated,scheduledEndDate);
  const progress=w2EstimatedDateProgress(estimateRemaining,dailyTarget);
- const old=root.querySelector(".wz-estimated-date");
+ const old=root.querySelector('[data-wz-estimate-kind="estimated"]');
  if(!old)return;
  const label=old.querySelector("small")?.textContent||"Estimated تاریخ";
  old.outerHTML=w2EstimatedDateMarkup(label,estimated,status,scheduledEndDate,progress);
