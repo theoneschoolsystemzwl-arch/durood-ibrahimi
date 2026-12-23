@@ -47,6 +47,8 @@ async function verifyFirebaseIdToken(request) {
   const authorization = request.headers.get("authorization") || "";
   const match = authorization.match(/^Bearer\s+([A-Za-z0-9._~-]+)$/i);
   if (!match) throw new Response("Missing bearer token", { status: 401 });
+  // Reject oversized credentials before decoding or fetching signing keys.
+  if (match[1].length > 16_384) throw new Response("Token too large", { status: 401 });
   const parts = match[1].split(".");
   if (parts.length !== 3) throw new Response("Invalid token", { status: 401 });
   let header, claims;
