@@ -423,7 +423,7 @@ function showOriginalDashboardIfReady(){
   // Give the iframe its full viewport layout before hydration, but keep it
   // visually invisible and non-interactive until it signals readiness.
   frame.hidden=false;
-  frame.src="./classic-app.html?release=lazy-daily-progress-reads-20261222-v91";
+  frame.src="./classic-app.html?release=w2-estimated-date-colors-20261223-v11";
 }
 // A ready message can arrive while Firebase briefly reports null during its
 // initial shared-storage handoff. Remember it; reveal only on verified auth.
