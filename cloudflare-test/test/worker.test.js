@@ -34,6 +34,16 @@ test("identity endpoint rejects missing Firebase credentials", async () => {
   assert.equal(response.status, 401);
 });
 
+test("identity endpoint rejects oversized bearer tokens before parsing", async () => {
+  const response = await worker.fetch(
+    new Request("https://test.invalid/api/me", {
+      headers: { authorization: "Bearer " + "a".repeat(16_385) },
+    }),
+    envWithDatabase(),
+  );
+  assert.equal(response.status, 401);
+});
+
 test("unimplemented data endpoints fail closed", async () => {
   const response = await worker.fetch(
     new Request("https://test.invalid/api/member/profile"),
