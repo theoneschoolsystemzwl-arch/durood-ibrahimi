@@ -1298,6 +1298,7 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert(earlier.includes("linear-gradient(145deg,#705719,#51400f) !important"));
  assert(source.includes("w2EstimatedDateStatus(estimated,scheduledEndDate)"));
  assert(source.includes("w2EstimatedDateMarkup(label,date,status,scheduledEndDate)"));
- assert(source.includes('dateBox("Estimated تاریخ",estimated,estimateStatus)'));
+ assert(source.includes('dateBox("Estimated تاریخ",estimated,estimateStatus,estimateProgress)'));
+ assert(source.includes("const estimateRemaining=Math.max(0,p.remainingCount-p.todayTotal);"),"Include live today count before calculating W2 estimate");
  console.log("W2 estimated date: comparison, task identification, colors, next-day progress and reset passed");
 }
