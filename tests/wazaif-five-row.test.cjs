@@ -15,6 +15,9 @@ const sandbox={
  durationText:ms=>String(Math.floor(ms/1000))
 };
 vm.createContext(sandbox);
+const isW2Start=src.indexOf("function isWazifaTwo(task){"),isW2End=src.indexOf("function fixedPlan(task){",isW2Start);
+assert(isW2Start>=0&&isW2End>isW2Start,"W2 identity helper must be present");
+vm.runInContext(src.slice(isW2Start,isW2End),sandbox);
 vm.runInContext(src.slice(start,end),sandbox);
 const compactStart=src.indexOf("function compactTasbihClock(ms){");
 assert(compactStart>=0&&compactStart<start,"compact Tasbih dial timer must exist");
