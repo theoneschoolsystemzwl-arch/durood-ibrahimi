@@ -1265,7 +1265,7 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  const withProgress=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-29","after","2026-12-25",halfway);
  assert(withProgress.includes('aria-valuenow="50"'));
  assert(withProgress.includes("width:50%"));
- assert(withProgress.includes('<strong class="wz-estimate-progress-foot" dir="ltr">1420</strong>'));
+ assert(withProgress.includes('<strong class="wz-estimate-progress-count" dir="ltr">1420</strong>'));
  assert(!withProgress.includes("اگلے دن کی کمی"));
  assert(!withProgress.includes("باقی"));
  assert(withProgress.includes("<strong>50%</strong>"));
