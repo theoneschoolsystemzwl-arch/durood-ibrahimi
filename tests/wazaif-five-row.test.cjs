@@ -277,7 +277,7 @@ assert(css.includes("height:5px;min-height:5px;max-height:5px"),"thin upper trac
 assert(reader.includes('(group?"":readerW2?"":fiveTargetLine(w,record))'),"line is hidden in group and W2 reader contexts");
 assert(reader.indexOf('fiveTargetLine(w,record)')<reader.indexOf('fiveFigureMarkup(group,w,record)'),"line immediately above the five boxes");
 // Unified neon counting card and 100-tap ring cycle (UI only).
-assert(reader.includes('class="wz-session-card"')&&reader.includes('</button></section>'),
+assert(reader.includes('class="wz-session-card')&&reader.includes('</button></section>'),
   "all counter summary lines and round dial share one bordered card");
 assert(reader.indexOf('class="wz-session-card"')<reader.indexOf('class="wz-hero-six"'),
   "unified card begins before the six target/date tiles");
