@@ -210,9 +210,8 @@ function w2EstimatedDateMarkup(label,date,status="",endDate="",progress=null){
  const cls=palette?' wz-estimate-'+status+" wz-estimated-date":" wz-estimated-date";
  const progressMarkup=progress?
   '<div class="wz-estimate-progress" role="group" aria-label="Next date reduction progress">'+
-  '<div class="wz-estimate-progress-head"><strong>'+progress.percent+'%</strong></div>'+
-  '<div class="wz-estimate-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress.percent+'"><span style="width:'+progress.percent+'%"></span></div>'+
-  '<strong class="wz-estimate-progress-foot" dir="ltr">'+fmt(progress.needed)+'</strong></div>':"";
+  '<div class="wz-estimate-progress-head"><strong>'+progress.percent+'%</strong><strong class="wz-estimate-progress-count" dir="ltr">'+fmt(progress.needed)+'</strong></div>'+
+  '<div class="wz-estimate-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress.percent+'"><span style="width:'+progress.percent+'%"></span></div></div>':"";
  return '<div class="wz-stat'+cls+'" data-wz-estimate-kind="'+(label==="Estimated تاریخ"?"estimated":"scheduled")+'" data-wz-estimate-status="'+status+'" data-wz-estimate-date="'+safeDate+'" data-wz-estimate-end="'+safeEnd+'"'+styles+'><small'+textStyle+'>'+label+'</small><strong dir="ltr"'+textStyle+'>'+safeDate+'</strong>'+progressMarkup+'</div>';
 }
 function fixedPlan(task){
