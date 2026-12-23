@@ -272,7 +272,7 @@ assert.equal(dayFiguresContext.fiveTargetProgress({goal:18084,read:3596}).toFixe
 assert.equal(dayFiguresContext.fiveTargetDetail({goal:100,read:110}),"100 − 110 = -10");
 assert(src.includes('id="wz-five-target-detail"')&&src.includes('id="wz-five-target-percent"'));
 assert(src.includes('set("wz-five-target-detail",fmtSigned(d.dailyGoal))'),"daily target detail refreshes from the current daily goal");
-assert(src.includes('set("wz-five-target-percent",next.toFixed(2)+"%")'));
+assert(src.includes('set("wz-five-target-percent",targetPercent.toFixed(2)+"%")'),"daily target percentage refreshes from the computed target percentage");
 assert(css.includes("height:5px;min-height:5px;max-height:5px"),"thin upper tracks");
 assert(reader.includes('(group?"":fiveTargetLine(w,record))'),"line only in personal reader");
 assert(reader.indexOf('fiveTargetLine(w,record)')<reader.indexOf('fiveFigureMarkup(group,w,record)'),"line immediately above the five boxes");
