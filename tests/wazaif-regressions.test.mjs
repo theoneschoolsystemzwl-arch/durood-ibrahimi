@@ -1273,11 +1273,11 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  for(const markup of [later,equal]) {
   assert(markup.includes('data-wz-estimate-status="equal"'));
   assert(markup.includes("wz-estimate-equal"));
-  assert(markup.includes("#146343 !important"));
+  assert(markup.includes("linear-gradient(145deg,#146343,#0a4935) !important"));
  }
  assert(earlier.includes('data-wz-estimate-status="before"'));
  assert(earlier.includes("wz-estimate-before"));
- assert(earlier.includes("#705719 !important"));
+ assert(earlier.includes("linear-gradient(145deg,#705719,#51400f) !important"));
  assert(source.includes("w2EstimatedDateStatus(estimated,scheduledEndDate)"));
  assert(source.includes("w2EstimatedDateMarkup(label,date,status,scheduledEndDate)"));
  assert(source.includes('dateBox("Estimated تاریخ",estimated,estimateStatus)'));
