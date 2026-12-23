@@ -1320,6 +1320,9 @@ body {background:linear-gradient(155deg,hsl(var(--theme-hue) 33% 88%),hsl(var(--
 .app-head .profile-card>.profile-card-foot{display:flex;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px;padding-top:0;min-width:0}
 .profile-card-foot .royal-rs-label{margin:0 auto;gap:3px;padding:4px 6px;justify-content:center;font-size:clamp(10px,2.7vw,14px)}
 .profile-card-foot .royal-rs-label bdi{white-space:nowrap}
+/* Keep the earning/profile card green; achievement colors are separate. */
+.app-head .profile-card{background:linear-gradient(145deg,#0b503d,#073729 62%,#05291f)!important;border-color:#3d8a70!important}
+.app-head .profile-card::before{display:none!important}
 @media(max-width:350px){
   .app-head .profile-card{padding-inline:8px}
   .app-head .profile-card>.profile-greeting{gap:8px}
