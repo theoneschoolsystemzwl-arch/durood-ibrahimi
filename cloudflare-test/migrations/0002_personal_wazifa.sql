@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS personal_wazifa_sync_receipts (
     CHECK (
       length(reading_day) = 10
       AND reading_day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+      AND date(reading_day) = reading_day
     ),
   amount INTEGER NOT NULL CHECK (amount BETWEEN 1 AND 1000),
   delta INTEGER NOT NULL CHECK (delta BETWEEN -1000 AND 1000 AND delta <> 0 AND abs(delta) = amount),
