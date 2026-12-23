@@ -2946,7 +2946,7 @@ function profileCard(person) {
     '<small class="muted">'+tr("Login ID","لاگ اِن آئی ڈی")+' <bdi>'+esc(person.username)+'</bdi></small>' +
     ur(tr("Member since <bdi>", 'رکنیت کی تاریخ <bdi>') + esc(membershipDateLabel(person)) + '</bdi>','small','join-date') + '</div></div>' +
     tr("<div class=\"profile-card-foot\"><span class=\"profile-logout-controls\"><button class=\"button secondary logout\" data-action=\"logout\">Log out</button>", '<div class="profile-card-foot"><span class="profile-logout-controls"><button class="button secondary logout" data-action="logout">لاگ آؤٹ</button>') + pendingBellMarkup() + (person.isOwner ? "" : onlineBadge()) + '</span>' +
-    '<span class="royal-rs-label" dir="ltr">My Earning: <bdi data-royal-rs aria-live="polite">—</bdi> RS</span>' + '<span class="pill account-id">' + displayId(person.id) + '<span aria-hidden="true">·</span>' + role +
+    '<span class="pill account-id">' + displayId(person.id) + '<span aria-hidden="true">·</span>' + role +
     '<span aria-hidden="true">·</span>' + tr('Level','لیول') + ' <bdi data-profile-member-level>' + formatNumber(memberLevel(person)) + '</bdi>' +
     '</span></div></section></header>';
 }
