@@ -1268,7 +1268,7 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert(withProgress.includes('<strong class="wz-estimate-progress-count" dir="ltr" style="color:#000000!important;-webkit-text-fill-color:#000000!important">1420</strong>'));
  assert(!withProgress.includes("اگلے دن کی کمی"));
  assert(!withProgress.includes("باقی"));
- assert(withProgress.includes("<strong>50%</strong>"));
+ assert(withProgress.includes('<strong style="color:#000000!important;-webkit-text-fill-color:#000000!important">50%</strong>'));
  assert(later.includes('data-wz-estimate-status="after"'));
  assert(later.includes("wz-estimate-after"));
  assert(later.includes("linear-gradient(145deg,#fff0f3,#ffe0e7) !important"));
