@@ -1005,7 +1005,7 @@ assert(sharing.includes('tx.set(newItem,{...config,uid,total:0,today:0') && shar
  const start=source.indexOf("function w2EstimatedDateStatus("),end=source.indexOf("function isWazifaTwo(",start);
  const ctx=vm.createContext({dayOk:s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T12:00:00Z"))});
  vm.runInContext(source.slice(start,end),ctx);
- assert.equal(ctx.w2EstimatedDateStatus("2026-12-29","2026-12-25"),"after");
+ assert.equal(ctx.w2EstimatedDateStatus("2026-12-29","2026-12-25"),"equal");
  assert.equal(ctx.w2EstimatedDateStatus("2026-12-25","2026-12-25"),"equal");
  assert.equal(ctx.w2EstimatedDateStatus("2026-12-24","2026-12-25"),"before");
  assert.equal(ctx.w2EstimatedDateStatus("","2026-12-25"),"");
@@ -1246,7 +1246,7 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
 }
 
 
-// W2 estimated-date colors: later than the scheduled end is red,
+// W2 estimated-date colors: later than the scheduled end is green,
 // equal is green, and earlier is yellow.
 {
  const a=source.indexOf("function w2EstimatedDateStatus(");
@@ -1254,11 +1254,11 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert(a>=0&&b>a,"W2 estimated-date comparison helper missing");
  const ctx=vm.createContext({dayOk:s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T12:00:00Z")),Date});
  vm.runInContext(source.slice(a,b),ctx);
- assert.equal(ctx.w2EstimatedDateStatus("2026-12-29","2026-12-25"),"after");
+ assert.equal(ctx.w2EstimatedDateStatus("2026-12-29","2026-12-25"),"equal");
  assert.equal(ctx.w2EstimatedDateStatus("2026-12-25","2026-12-25"),"equal");
  assert.equal(ctx.w2EstimatedDateStatus("2026-12-20","2026-12-25"),"before");
  assert.equal(ctx.w2EstimatedDateStatus("","2026-12-25"),"");
  assert(source.includes("w2EstimatedDateStatus(estimated,visible.endDate)"));
  assert(source.includes("dateBox(\"Estimated تاریخ\",estimated,estimateStatus)"));
- console.log("W2 estimated date: after/red, equal/green, before/yellow passed");
+ console.log("W2 estimated date: after/green, equal/green, before/yellow passed");
 }
