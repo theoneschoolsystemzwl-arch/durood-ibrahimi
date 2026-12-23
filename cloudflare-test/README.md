@@ -24,13 +24,18 @@ workflow can be considered migrated.
 
 ## D1 setup
 
-1. Create a NEW D1 database named durood-cloudflare-test.
-2. Put its database ID into wrangler.toml.
-3. From this directory, apply the migrations with Wrangler.
+1. The isolated D1 database has already been created:
+   - Name: durood-sharif-cloudflare-test
+   - ID: 9281c1ef-3860-417d-b229-b87c69290ff3
+2. Its ID is configured in wrangler.toml.
+3. Apply the migrations from this directory with Wrangler.
 4. Deploy this Worker as a separate test service.
 5. Check GET /api/health.
 6. After sign-in with the existing Firebase Auth client, request GET /api/me
    with Authorization: Bearer followed by the Firebase ID token.
+
+Deployment is not yet complete, so there is no verified test URL. The current
+worker is API-only and does not host the full browser application.
 
 Never put an API token, service-account key, password, or production secret in Git.
 
