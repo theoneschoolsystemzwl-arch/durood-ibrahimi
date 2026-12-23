@@ -206,7 +206,7 @@ function w2EstimatedDateMarkup(label,date,status="",endDate="",progress=null){
  const styles=palette?
   ' style="background:'+palette[0]+' !important;border:1px solid '+palette[1]+' !important;box-shadow:inset 0 0 0 1px '+palette[1]+'44,0 0 9px '+palette[1]+'33 !important"':
   "";
- const textStyle=palette?' style="color:'+palette[2]+' !important"':"";
+ const textStyle=palette?' style="color:#111111 !important"':"";
  const cls=palette?' wz-estimate-'+status+" wz-estimated-date":" wz-estimated-date";
  const progressMarkup=progress?
   '<div class="wz-estimate-progress" role="group" aria-label="Next date reduction progress">'+
