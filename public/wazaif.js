@@ -179,10 +179,10 @@ function w2EstimatedDateStatus(estimated,endDate){
 }
 function isWazifaTwo(task){
  const serials=[task?.wNumber,task?.wazifaNumber,task?.wazifaSerial,task?.serial]
-  .map(value=>String(value??"").trim().toUpperCase().replace(/[\\s_-]/g,""));
- const id=String(task?.id??"").trim().toUpperCase().replace(/[\\s_-]/g,"");
+  .map(value=>String(value??"").trim().toUpperCase().replace(/[\s_-]/g,""));
+ const id=String(task?.id??"").trim().toUpperCase().replace(/[\s_-]/g,"");
  const title=String(task?.title??task?.name??task?.wazifaName??"")
-  .replace(/[\\u064B-\\u065F\\u0670]/g,"").replace(/\\s+/g," ").trim().toLowerCase();
+  .replace(/[\u064B-\u065F\u0670]/g,"").replace(/\s+/g," ").trim().toLowerCase();
  const ayatTitle=/^(?:آیت الکرسی|ayat(?:-ul)? kursi|ayatul kursi)$/.test(title);
  return serials.includes("2")||serials.includes("W2")||
   Number(task?.wNumber)===2||Number(task?.wazifaNumber)===2||
