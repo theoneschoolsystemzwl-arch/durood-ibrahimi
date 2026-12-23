@@ -240,10 +240,10 @@ async function achievementEntry(app,owner=false){
  assert.equal(board.querySelectorAll(".royal-shop-grid svg").length,101);
  assert([...board.querySelectorAll(".royal-shop-grid .royal-tile")].some(x=>x.textContent.includes("1,000,000 RS")));assert(board.querySelector(".royal-shop-grid .royal-tile:first-child").textContent.includes("8 RZ"));
  assert.equal(board.querySelector("[data-royal-rs]").textContent,"1,000,014.95");
- assert.equal(profile.querySelector(".royal-rs-label").textContent,"My Earning: 1,000,014.95 RS");
+ assert(!profile.querySelector(".royal-rs-label"),"My Earning must remain removed from the profile header after wallet updates");
  app.window.duroodRoyalSavedGroup(app.document.querySelector(".app-head [data-avatar-uid]").dataset.avatarUid,103);
  assert.equal(board.querySelector("[data-royal-rs]").textContent,"1,000,015.25");
- assert.equal(profile.querySelector(".royal-rs-label").textContent,"My Earning: 1,000,015.25 RS");
+ assert(!profile.querySelector(".royal-rs-label"),"My Earning must remain removed from the profile header after group earnings");
  assert.equal(app.window.getComputedStyle(board.querySelector(".royal-shop-grid")).gridTemplateColumns,"repeat(4,minmax(0,1fr))");
  click(app,".royal-close");
  assert(!app.document.querySelector(".royal-dashboard"));
