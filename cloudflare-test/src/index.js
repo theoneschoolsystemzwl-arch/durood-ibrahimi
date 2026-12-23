@@ -27,7 +27,18 @@ async function signingKey(kid) {
     if (!Array.isArray(body.keys)) throw new Error("Invalid Firebase signing keys");
     jwksCache = { keys: body.keys, expiresAt: now + 50 * 60 * 1000 };
   }
-  const jwk = jwksCache.keys.find((item) => item.kid === kid);
+  let jwk = jwksCache.keys.find((item) => item.kid === kid);
+  // Firebase may rotate signing keys before the local cache expires.
+  // Refresh once on an unknown kid rather than rejecting valid new tokens
+  // for the remainder of the cache window.
+  if (!jwk) {
+    const response = await fetch(FIREBASE_CERTS_URL, { headers: { accept: "application/json" } });
+    if (!response.ok) throw new Error("Firebase signing keys unavailable");
+    const body = await response.json();
+    if (!Array.isArray(body.keys)) throw new Error("Invalid Firebase signing keys");
+    jwksCache = { keys: body.keys, expiresAt: Date.now() + 50 * 60 * 1000 };
+    jwk = jwksCache.keys.find((item) => item.kid === kid);
+  }
   if (!jwk) throw new Error("Unknown Firebase signing key");
   return crypto.subtle.importKey("jwk", jwk,
     { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
