@@ -1009,6 +1009,13 @@ assert(sharing.includes('tx.set(newItem,{...config,uid,total:0,today:0') && shar
  assert.equal(ctx.w2EstimatedDateStatus("2026-12-25","2026-12-25"),"equal");
  assert.equal(ctx.w2EstimatedDateStatus("2026-12-24","2026-12-25"),"before");
  assert.equal(ctx.w2EstimatedDateStatus("","2026-12-25"),"");
+ const halfway=ctx.w2EstimatedDateProgress(26980,2840);
+ assert.equal(halfway.percent,50);
+ assert.equal(halfway.needed,1420);
+ const reached=ctx.w2EstimatedDateProgress(25560,2840);
+ assert.equal(reached.percent,0,"progress resets when estimated date moves back one day");
+ assert.equal(reached.needed,2840);
+ assert.equal(ctx.w2EstimatedDateProgress(0,2840).percent,100);
  assert.equal(ctx.w2EstimatedDateStatus("2026-12-29",""),"");
 }
 
@@ -1256,7 +1263,8 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  const ctx=vm.createContext({
   dayOk:s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T12:00:00Z")),
   esc:s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),
-  Date
+  Date,
+  fmt:s=>String(s)
  });
  vm.runInContext(source.slice(a,b),ctx);
  assert.equal(ctx.w2EstimatedDateStatus("2026-12-29","2026-12-25"),"after");
@@ -1270,6 +1278,10 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  const later=ctx.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-29","after","2026-12-25");
  const equal=ctx.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-25","equal","2026-12-25");
  const earlier=ctx.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-20","before","2026-12-25");
+ const withProgress=ctx.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-29","after","2026-12-25",halfway);
+ assert(withProgress.includes('aria-valuenow="50"'));
+ assert(withProgress.includes("width:50%"));
+ assert(withProgress.includes("اگلے دن کی کمی کے لیے 1420 باقی"));
  assert(later.includes('data-wz-estimate-status="after"'));
  assert(later.includes("wz-estimate-after"));
  assert(later.includes("linear-gradient(145deg,#6b292d,#4b1c24) !important"));
@@ -1284,5 +1296,5 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert(source.includes("w2EstimatedDateStatus(estimated,scheduledEndDate)"));
  assert(source.includes("w2EstimatedDateMarkup(label,date,status,scheduledEndDate)"));
  assert(source.includes('dateBox("Estimated تاریخ",estimated,estimateStatus)'));
- console.log("W2 estimated date: comparison, task identification, rendered green/yellow markup passed");
+ console.log("W2 estimated date: comparison, task identification, colors, next-day progress and reset passed");
 }
