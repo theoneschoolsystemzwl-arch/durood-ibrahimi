@@ -174,7 +174,8 @@ function visibleWazifaPeriod(task,today=readingDay()){
 }
 function w2EstimatedDateStatus(estimated,endDate){
  if(!dayOk(estimated)||!dayOk(endDate))return "";
- return estimated>endDate?"after":estimated===endDate?"equal":"before";
+ // W2 rule: earlier than deadline is yellow; equal to or later is green.
+ return estimated<endDate?"before":"equal";
 }
 function isWazifaTwo(task){
  const serial=String(task?.wNumber??"").trim().toUpperCase();
