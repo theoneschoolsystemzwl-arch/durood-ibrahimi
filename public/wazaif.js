@@ -172,6 +172,10 @@ function visibleWazifaPeriod(task,today=readingDay()){
  const elapsed=mode==="fixed"?Math.min(days,Math.max(0,dayDistance(start,today)+1)):days;
  return {startDate:start,endDate:end,mode,days,elapsed,remaining:mode==="fixed"?Math.max(0,days-elapsed):0};
 }
+function w2EstimatedDateStatus(estimated,endDate){
+ if(!dayOk(estimated)||!dayOk(endDate))return "";
+ return estimated>endDate?"after":estimated===endDate?"equal":"before";
+}
 function isWazifaTwo(task){
  const serial=String(task?.wNumber??"").trim().toUpperCase();
  return Number(task?.wNumber)===2||serial==="W-2"||serial==="W2"||Number(task?.fixedLayoutVersion)===2;
@@ -221,7 +225,7 @@ function fixedPlanMarkup(task,reader=false){
   const dailyTarget=p.days>0?Math.ceil(p.goal/p.days):0;
   const extraDays=p.remainingCount<=0?0:(dailyTarget>0?Math.ceil(p.remainingCount/dailyTarget):0);
   const estimated=p.remainingCount<=0?readingDay():(visible.endDate&&extraDays?addDays(readingDay(),extraDays):"");
-  const estimateStatus=estimated&&visible.endDate?(estimated>visible.endDate?"after":estimated===visible.endDate?"equal":"before"):"";
+  const estimateStatus=w2EstimatedDateStatus(estimated,visible.endDate);
   const dateBox=(label,date,status="")=>{const palette={after:["linear-gradient(145deg,#6b292d,#4b1c24)","#ff777d","#ffe2e2"],equal:["linear-gradient(145deg,#146343,#0a4935)","#50e59a","#e0ffed"],before:["linear-gradient(145deg,#705719,#51400f)","#f4d45f","#fff3c2"]}[status];const inline=palette?' style="background:'+palette[0]+';border:1px solid '+palette[1]+';box-shadow:inset 0 0 0 1px '+palette[1]+'44,0 0 9px '+palette[1]+'33" class="wz-stat wz-estimate-'+status+'"':' class="wz-stat"';return '<div'+inline+'><small'+(palette?' style="color:'+palette[2]+'"':'')+' >'+label+'</small><strong dir="ltr"'+(palette?' style="color:'+palette[2]+'"':'')+' >'+esc(date||"—")+'</strong></div>';};
   const rows='<div class="wz-plan-row wz-plan-row-three">'+
    statTile("کل دن",p.days)+statTile("مکمل دن",p.elapsed)+statTile("باقی دن",p.remaining)+
