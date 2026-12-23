@@ -566,3 +566,28 @@
 .wz-fixed-v2 .wz-estimate-progress-track{height:7px;width:100%;overflow:hidden;border-radius:999px;background:#163c2b;border:1px solid #3ca96b66;margin-top:4px}
 .wz-fixed-v2 .wz-estimate-progress-track span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#16a34a,#4ade80);box-shadow:0 0 7px #22c55e88;transition:width .25s ease}
 .wz-fixed-v2 .wz-estimate-progress-foot{display:block;margin-top:3px;text-align:center;font-size:11px;line-height:1.35;font-weight:800;color:#d5fbe1!important;opacity:.98}
+
+
+/* Compact only the three W2 date tiles; keep all other plan tiles unchanged. */
+.wz-fixed-v2 .wz-plan-row-three .wz-stat[data-wz-estimate-kind]{
+ padding:2px 1px!important;
+ min-height:0!important;
+ gap:0!important;
+}
+.wz-fixed-v2 .wz-plan-row-three .wz-stat[data-wz-estimate-kind] small{
+ font-size:clamp(.54rem,1.9vw,.68rem)!important;
+ line-height:1.05!important;
+}
+.wz-fixed-v2 .wz-plan-row-three .wz-stat[data-wz-estimate-kind] > strong{
+ font-size:clamp(.62rem,2.35vw,.82rem)!important;
+ line-height:1.08!important;
+}
+.wz-fixed-v2 .wz-estimate-progress{margin-top:2px!important}
+.wz-fixed-v2 .wz-estimate-progress-head{justify-content:space-between!important;gap:4px!important;line-height:1!important}
+.wz-fixed-v2 .wz-estimate-progress-head strong,
+.wz-fixed-v2 .wz-estimate-progress-head .wz-estimate-progress-count{
+ font-size:clamp(.55rem,1.9vw,.68rem)!important;
+ line-height:1!important;
+}
+.wz-fixed-v2 .wz-estimate-progress-head .wz-estimate-progress-count{color:#d5fbe1!important}
+.wz-fixed-v2 .wz-estimate-progress-track{height:5px!important;margin-top:2px!important}
