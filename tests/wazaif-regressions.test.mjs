@@ -1265,7 +1265,10 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  const withProgress=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-29","after","2026-12-25",halfway);
  assert(withProgress.includes('aria-valuenow="50"'));
  assert(withProgress.includes("width:50%"));
- assert(withProgress.includes("اگلے دن کی کمی کے لیے 1420 باقی"));
+ assert(withProgress.includes('<strong class="wz-estimate-progress-foot" dir="ltr">1420</strong>'));
+ assert(!withProgress.includes("اگلے دن کی کمی"));
+ assert(!withProgress.includes("باقی"));
+ assert(withProgress.includes("<strong>50%</strong>"));
  assert(later.includes('data-wz-estimate-status="after"'));
  assert(later.includes("wz-estimate-after"));
  assert(later.includes("linear-gradient(145deg,#6b292d,#4b1c24) !important"));
