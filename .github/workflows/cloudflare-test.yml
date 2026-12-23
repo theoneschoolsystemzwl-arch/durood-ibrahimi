@@ -60,13 +60,19 @@ jobs:
               raise AssertionError("duplicate sync receipt was accepted")
           except sqlite3.IntegrityError:
               pass
-          try:
-              db.execute(
-                  "INSERT INTO personal_wazifa_sync_receipts(member_uid, sync_id, wazifa_id, reading_day, amount, delta, result_json) VALUES (?, ?, ?, ?, ?, ?, json(?))",
-                  ("synthetic-member", "b" * 32, "ABCDEFGHIJ", "2026-12-23", -1, -1, '{"ok":true}')
-              )
-              raise AssertionError("negative receipt magnitude was accepted")
-          except sqlite3.IntegrityError:
-              pass
+          for bad_receipt in [
+              ("b" * 32, "2026-12-23", 1, -1, '{"ok":true}'),
+              ("c" * 32, "2026-12-23", 1, 0, '{"ok":true}'),
+              ("d" * 32, "2026-12-23", 2, 1, '{"ok":true}'),
+              ("e" * 32, "2026-02-30", 1, 1, '{"ok":true}'),
+          ]:
+              try:
+                  db.execute(
+                      "INSERT INTO personal_wazifa_sync_receipts(member_uid, sync_id, wazifa_id, reading_day, amount, delta, result_json) VALUES (?, ?, ?, ?, ?, ?, json(?))",
+                      ("synthetic-member", bad_receipt[0], "ABCDEFGHIJ", bad_receipt[1], bad_receipt[2], bad_receipt[3], bad_receipt[4])
+                  )
+                  raise AssertionError(f"invalid sync receipt was accepted: {bad_receipt}")
+              except sqlite3.IntegrityError:
+                  pass
           print("All D1 migrations and synthetic Wazifa constraints passed.")
           PY
