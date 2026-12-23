@@ -1257,7 +1257,7 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
 // Test actual markup too, so a correct comparison cannot pass while the card
 // still renders an uncoloured tile.
 {
- const a=source.indexOf("function w2EstimatedDateStatus(");
+ const a=Math.min(source.indexOf("function w2EstimatedDateStatus("),source.indexOf("function w2EstimatedDateProgress("));
  const b=source.indexOf("function fixedPlan(",a);
  assert(a>=0&&b>a,"W2 estimated-date rendering helpers missing");
  const ctx=vm.createContext({
