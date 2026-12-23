@@ -209,10 +209,10 @@ function w2EstimatedDateMarkup(label,date,status="",endDate="",progress=null){
  const textStyle=palette?' style="color:'+palette[2]+' !important"':"";
  const cls=palette?' wz-estimate-'+status+" wz-estimated-date":" wz-estimated-date";
  const progressMarkup=progress?
-  '<div class="wz-estimate-progress" role="group" aria-label="اگلی تاریخ کم ہونے کی پیش رفت">'+
-  '<div class="wz-estimate-progress-head"><small>اگلی تاریخ کم ہونے تک</small><strong>'+progress.percent+'%</strong></div>'+
+  '<div class="wz-estimate-progress" role="group" aria-label="Next date reduction progress">'+
+  '<div class="wz-estimate-progress-head"><strong>'+progress.percent+'%</strong></div>'+
   '<div class="wz-estimate-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress.percent+'"><span style="width:'+progress.percent+'%"></span></div>'+
-  '<small class="wz-estimate-progress-foot">'+(progress.done?'ہدف مکمل':('اگلے دن کی کمی کے لیے '+fmt(progress.needed)+' باقی'))+'</small></div>':"";
+  '<strong class="wz-estimate-progress-foot" dir="ltr">'+fmt(progress.needed)+'</strong></div>':"";
  return '<div class="wz-stat'+cls+'" data-wz-estimate-status="'+status+'" data-wz-estimate-date="'+safeDate+'" data-wz-estimate-end="'+safeEnd+'"'+styles+'><small'+textStyle+'>'+label+'</small><strong dir="ltr"'+textStyle+'>'+safeDate+'</strong>'+progressMarkup+'</div>';
 }
 function fixedPlan(task){
