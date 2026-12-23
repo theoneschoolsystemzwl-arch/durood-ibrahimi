@@ -7595,7 +7595,19 @@ function observeCounters(side){
         await Promise.all(tasks.slice(i,i+6).map(async ({gender,day,key})=>{
           try{
             const ref=doc(db,"genderStats",gender,"days",day);
-            const snap=await getDocsFromServer(collection(ref,"readers"));
+            let snap;
+            if(currentProfile?.role==="owner"){
+              // Owner dashboard needs every reader for the side-wide directory.
+              snap=await getDocsFromServer(collection(ref,"readers"));
+            }else{
+              // A regular member only needs their own row. Do not download every
+              // other member's reader document for every historical date.
+              const own=await getDocFromServer(doc(ref,"readers",observedUid));
+              snap={
+                metadata:own.metadata,
+                docs:own.exists()?[{id:own.id,data:()=>own.data()}]:[]
+              };
+            }
             let repair=null;
             if(currentProfile?.role==="owner"&&gender==="male"&&day===legacyRepairDay){
               const marker=await getDocFromServer(doc(ref,"legacyAttribution","DI-2"));
