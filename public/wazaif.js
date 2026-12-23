@@ -178,8 +178,28 @@ function w2EstimatedDateStatus(estimated,endDate){
  return estimated<endDate?"before":"equal";
 }
 function isWazifaTwo(task){
- const serial=String(task?.wNumber??"").trim().toUpperCase();
- return Number(task?.wNumber)===2||serial==="W-2"||serial==="W2"||Number(task?.fixedLayoutVersion)===2;
+ const serials=[task?.wNumber,task?.wazifaNumber,task?.wazifaSerial,task?.serial]
+  .map(value=>String(value??"").trim().toUpperCase().replace(/[\\s_-]/g,""));
+ const id=String(task?.id??"").trim().toUpperCase().replace(/[\\s_-]/g,"");
+ const title=String(task?.title??task?.name??task?.wazifaName??"")
+  .replace(/[\\u064B-\\u065F\\u0670]/g,"").replace(/\\s+/g," ").trim().toLowerCase();
+ const ayatTitle=/^(?:آیت الکرسی|ayat(?:-ul)? kursi|ayatul kursi)$/.test(title);
+ return serials.includes("2")||serials.includes("W2")||
+  Number(task?.wNumber)===2||Number(task?.wazifaNumber)===2||
+  Number(task?.fixedLayoutVersion)===2||id==="W2"||id==="FIXEDWAZIFA2"||ayatTitle;
+}
+function w2EstimatedDateMarkup(label,date,status="",endDate=""){
+ const palette={
+  equal:["linear-gradient(145deg,#146343,#0a4935)","#50e59a","#e0ffed"],
+  before:["linear-gradient(145deg,#705719,#51400f)","#f4d45f","#fff3c2"]
+ }[status];
+ const safeDate=esc(date||"—"),safeEnd=esc(endDate||"");
+ const styles=palette?
+  ' style="background:'+palette[0]+' !important;border:1px solid '+palette[1]+' !important;box-shadow:inset 0 0 0 1px '+palette[1]+'44,0 0 9px '+palette[1]+'33 !important"':
+  "";
+ const textStyle=palette?' style="color:'+palette[2]+' !important"':"";
+ const cls=palette?' wz-estimate-'+status+" wz-estimated-date":" wz-estimated-date";
+ return '<div class="wz-stat'+cls+'" data-wz-estimate-status="'+status+'" data-wz-estimate-date="'+safeDate+'" data-wz-estimate-end="'+safeEnd+'"'+styles+'><small'+textStyle+'>'+label+'</small><strong dir="ltr"'+textStyle+'>'+safeDate+'</strong></div>';
 }
 function fixedPlan(task){
  // W2 is the legacy Ayat-ul-Kursi fixed plan; render it by permanent serial too,
@@ -231,7 +251,7 @@ function fixedPlanMarkup(task,reader=false){
   const scheduledEndDate=dayOk(task.endDate)?task.endDate:visible.endDate;
   const estimated=p.remainingCount<=0?readingDay():(scheduledEndDate&&extraDays?addDays(readingDay(),extraDays):"");
   const estimateStatus=w2EstimatedDateStatus(estimated,scheduledEndDate);
-  const dateBox=(label,date,status="")=>{const palette={after:["linear-gradient(145deg,#6b292d,#4b1c24)","#ff777d","#ffe2e2"],equal:["linear-gradient(145deg,#146343,#0a4935)","#50e59a","#e0ffed"],before:["linear-gradient(145deg,#705719,#51400f)","#f4d45f","#fff3c2"]}[status];const inline=palette?' style="background:'+palette[0]+';border:1px solid '+palette[1]+';box-shadow:inset 0 0 0 1px '+palette[1]+'44,0 0 9px '+palette[1]+'33" class="wz-stat wz-estimate-'+status+'"':' class="wz-stat"';return '<div'+inline+'><small'+(palette?' style="color:'+palette[2]+'"':'')+' >'+label+'</small><strong dir="ltr"'+(palette?' style="color:'+palette[2]+'"':'')+' >'+esc(date||"—")+'</strong></div>';};
+  const dateBox=(label,date,status="")=>w2EstimatedDateMarkup(label,date,status,scheduledEndDate);
   const rows='<div class="wz-plan-row wz-plan-row-three">'+
    statTile("کل دن",p.days)+statTile("مکمل دن",p.elapsed)+statTile("باقی دن",p.remaining)+
    '</div><div class="wz-plan-row wz-plan-row-three">'+
