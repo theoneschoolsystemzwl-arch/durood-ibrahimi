@@ -51,7 +51,7 @@ async function achievementEntry(app,owner=false){
  assert(app.document.querySelector("#profile-form"));
  assert.equal(app.document.querySelectorAll("#main-content [data-royal-entry]").length,1);
  const profile=app.document.querySelector(".app-head .profile-card");
- assert(profile.querySelector(".profile-card-foot .royal-rs-label"),"Earning must be in the prior section-switch position");
+ assert(!profile.querySelector(".profile-card-foot .royal-rs-label"),"My Earning must not appear in the profile header");
  assert.equal(!!profile.querySelector(".top-corners > [data-action=\"switch-side\"]"),owner);
  assert(!profile.querySelector(".profile-card-foot [data-action=\"switch-side\"]"));
  click(app,"#main-content [data-royal-entry]");
