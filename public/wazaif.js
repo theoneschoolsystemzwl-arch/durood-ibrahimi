@@ -198,9 +198,9 @@ function w2EstimatedDateProgress(remaining,dailyTarget){
 }
 function w2EstimatedDateMarkup(label,date,status="",endDate="",progress=null){
  const palette={
-  after:["linear-gradient(145deg,#6b292d,#4b1c24)","#ff777d","#ffe2e2"],
-  equal:["linear-gradient(145deg,#146343,#0a4935)","#50e59a","#e0ffed"],
-  before:["linear-gradient(145deg,#705719,#51400f)","#f4d45f","#fff3c2"]
+  after:["linear-gradient(145deg,#fff0f3,#ffe0e7)","#e9a6b5","#783746"],
+  equal:["linear-gradient(145deg,#effaf2,#ddf2e3)","#9bcdaa","#245c3b"],
+  before:["linear-gradient(145deg,#fff9e6,#fff0c2)","#e5ca78","#70571c"]
  }[status];
  const safeDate=esc(date||"—"),safeEnd=esc(endDate||"");
  const styles=palette?
