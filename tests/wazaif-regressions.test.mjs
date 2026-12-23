@@ -1280,6 +1280,7 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  const later=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-29","after","2026-12-25");
  const equal=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-25","equal","2026-12-25");
  const earlier=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-20","before","2026-12-25");
+ const halfway=helpers.w2EstimatedDateProgress(26980,2840);
  const withProgress=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-29","after","2026-12-25",halfway);
  assert(withProgress.includes('aria-valuenow="50"'));
  assert(withProgress.includes("width:50%"));
