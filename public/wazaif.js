@@ -210,7 +210,7 @@ function w2EstimatedDateMarkup(label,date,status="",endDate="",progress=null){
  const cls=palette?' wz-estimate-'+status+" wz-estimated-date":" wz-estimated-date";
  const progressMarkup=progress?
   '<div class="wz-estimate-progress" role="group" aria-label="Next date reduction progress">'+
-  '<div class="wz-estimate-progress-head"><strong style="color:#000000!important;-webkit-text-fill-color:#000000!important">'+progress.percent+'%</strong><strong class="wz-estimate-progress-count" dir="ltr" style="color:#000000!important;-webkit-text-fill-color:#000000!important">'+fmt(progress.needed)+'</strong></div>'+
+  '<div class="wz-estimate-progress-head"><strong style="color:#000000!important;-webkit-text-fill-color:#000000!important">'+progress.percent+'%</strong><strong class="wz-estimate-progress-count" dir="ltr" style="color:#000000!important;-webkit-text-fill-color:#000000!important">'+fmt(progress.days)+' '+(Number(progress.days)===1?'Day':'Days')+'</strong></div>'+
   '<div class="wz-estimate-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress.percent+'"><span style="width:'+progress.percent+'%"></span></div></div>':"";
  return '<div class="wz-stat'+cls+'" data-wz-estimate-kind="'+(label==="Estimated تاریخ"?"estimated":"scheduled")+'" data-wz-estimate-status="'+status+'" data-wz-estimate-date="'+safeDate+'" data-wz-estimate-end="'+safeEnd+'"'+styles+'>'+(label==="Estimated تاریخ"?"":'<small'+textStyle+'>'+label+'</small>')+'<strong dir="ltr"'+textStyle+'>'+safeDate+'</strong>'+progressMarkup+'</div>';
 }
@@ -265,7 +265,7 @@ function fixedPlanMarkup(task,reader=false){
   const scheduledEndDate=dayOk(task.endDate)?task.endDate:visible.endDate;
   const estimated=estimateRemaining<=0?readingDay():(scheduledEndDate&&extraDays?addDays(scheduledEndDate,extraDays):"");
   const estimateStatus=w2EstimatedDateStatus(estimated,scheduledEndDate);
-  const estimateProgress=w2EstimatedDateProgress(estimateRemaining,dailyTarget);
+  const estimateProgress={...w2EstimatedDateProgress(estimateRemaining,dailyTarget),days:extraDays};
   const dateBox=(label,date,status="",progress=null)=>w2EstimatedDateMarkup(label,date,status,scheduledEndDate,progress);
   const rows='<div class="wz-plan-row wz-plan-row-three">'+
    statTile("کل دن",p.days)+statTile("مکمل دن",p.elapsed)+statTile("باقی دن",p.remaining)+
