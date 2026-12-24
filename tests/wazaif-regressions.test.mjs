@@ -1288,7 +1288,9 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert(source.includes("function refreshW2EstimatedDateLive(root,task,projectedTotal)"),"Live W2 estimate updater exists");
  assert(source.includes("refreshW2EstimatedDateLive(root,w,total);"),"Refresh W2 estimate after reader totals update");
  assert(source.includes("Number(liveTask.total)||0)+wzSync.pending(state.readerId)"),"Include unsaved live taps in W2 estimate");
- assert(source.includes("const estimateRemaining=Math.max(0,plan.remainingCount-plan.todayTotal-Math.max(0,(Number(projectedTotal)||0)-plan.total));"),"Calculate estimate from saved remaining balance plus live tap delta");
+ assert(source.includes("const estimateRemaining=Math.max(0,plan.remainingCount-Math.max(0,(Number(projectedTotal)||0)-plan.total));"),"Subtract only unsaved live taps from saved remaining balance; never subtract today's saved total twice");
+  assert(source.includes("addDays(scheduledEndDate,extraDays)"),"Extend the scheduled end date by the required extra days");
+  assert(source.includes("const estimateRemaining=Math.max(0,p.remainingCount);"),"Static estimate starts from the already-calculated remaining balance");
   assert(source.includes("root.querySelector('[data-wz-estimate-kind=\"estimated\"]')"),"Live refresh targets only Estimated date tile");
   assert(source.includes('data-wz-estimate-kind="estimated"'),"Estimated date tile has a unique target marker");
  console.log("W2 estimated date: comparison, task identification, colors, next-day progress and reset passed");
