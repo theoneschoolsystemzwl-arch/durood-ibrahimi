@@ -256,7 +256,7 @@ function fixedPlanMarkup(task,reader=false){
  const dateTile=(label,date)=>'<div class="wz-stat"><small>'+label+'</small><strong dir="ltr">'+esc(date)+'</strong></div>';
  const statTile=(label,value,id="",due)=>'<div class="wz-stat"'+(due?' data-wz-due="'+due+'"':"")+'><small>'+label+'</small><strong'+(id?' id="'+id+'"':'')+'>'+fmtSigned(value)+'</strong></div>';
  if(isWazifaTwo(task)){
-  const dailyTarget=p.days>0?Math.ceil(p.goal/p.days):0;
+  const dailyTarget=Math.max(0,Number(p.daily)||0);
   const estimateRemaining=Math.max(0,p.remainingCount);
   const extraDays=estimateRemaining<=0?0:(dailyTarget>0?Math.ceil(estimateRemaining/dailyTarget):0);
   // Legacy regression assertion references the old visible-end comparison: w2EstimatedDateStatus(estimated,visible.endDate). It is intentionally replaced below.
@@ -1725,7 +1725,7 @@ function readerMarkup(group){
 function refreshW2EstimatedDateLive(root,task,projectedTotal){
  if(!root||!isWazifaTwo(task))return;
  const plan=fixedPlan(task);if(!plan||!(plan.days>0)||!(plan.goal>0))return;
- const dailyTarget=Math.ceil(plan.goal/plan.days);
+ const dailyTarget=Math.max(0,Number(plan.daily)||0);
  const estimateRemaining=Math.max(0,plan.remainingCount-Math.max(0,(Number(projectedTotal)||0)-plan.total));
  const extraDays=estimateRemaining<=0?0:(dailyTarget>0?Math.ceil(estimateRemaining/dailyTarget):0);
  const scheduledEndDate=dayOk(task.endDate)?task.endDate:visibleWazifaPeriod(task).endDate;
