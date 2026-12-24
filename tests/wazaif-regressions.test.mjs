@@ -1262,12 +1262,12 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  const equal=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-25","equal","2026-12-25");
  const earlier=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-20","before","2026-12-25");
  const halfway=helpers.w2EstimatedDateProgress(26980,2840);
- const withProgress=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-29","after","2026-12-25",halfway);
+ const withProgress=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-29","after","2026-12-25",{...halfway,days:10});
  assert(!withProgress.includes("<small"),"Estimated caption is removed from the compact tile");
  assert(!later.includes("<small"),"Estimated caption is removed even without progress");
  assert(withProgress.includes('aria-valuenow="50"'));
  assert(withProgress.includes("width:50%"));
- assert(withProgress.includes('<strong class="wz-estimate-progress-count" dir="ltr" style="color:#000000!important;-webkit-text-fill-color:#000000!important">1420</strong>'));
+ assert(withProgress.includes('<strong class="wz-estimate-progress-count" dir="ltr" style="color:#000000!important;-webkit-text-fill-color:#000000!important">10 Days</strong>'));
  assert(!withProgress.includes("اگلے دن کی کمی"));
  assert(!withProgress.includes("باقی"));
  assert(withProgress.includes('<strong style="color:#000000!important;-webkit-text-fill-color:#000000!important">50%</strong>'));
