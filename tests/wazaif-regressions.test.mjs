@@ -1290,6 +1290,8 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert(source.includes("Number(liveTask.total)||0)+wzSync.pending(state.readerId)"),"Include unsaved live taps in W2 estimate");
  assert(source.includes("addDays(readingDay(),extraDays-1)"),"Count today as day one when estimating the finish date");
  assert(source.includes("const estimateRemaining=Math.max(0,plan.remainingCount-Math.max(0,(Number(projectedTotal)||0)-plan.total));"),"Calculate estimate from remaining balance without subtracting today twice");
+ assert(source.includes("const dailyTarget=Math.max(0,Number(p.daily)||0);"),"Use the configured daily target for the initial remaining-days estimate");
+ assert(source.includes("const dailyTarget=Math.max(0,Number(plan.daily)||0);"),"Use the configured daily target when refreshing the estimate live");
   assert(source.includes("root.querySelector('[data-wz-estimate-kind=\"estimated\"]')"),"Live refresh targets only Estimated date tile");
   assert(source.includes('data-wz-estimate-kind="estimated"'),"Estimated date tile has a unique target marker");
  console.log("W2 estimated date: comparison, task identification, colors, next-day progress and reset passed");
