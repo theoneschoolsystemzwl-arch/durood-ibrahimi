@@ -263,7 +263,7 @@ function fixedPlanMarkup(task,reader=false){
 // Always compare against the saved scheduled end date. A daily continuation
   // intentionally hides visible.endDate, but must not erase the original deadline.
   const scheduledEndDate=dayOk(task.endDate)?task.endDate:visible.endDate;
-  const estimated=estimateRemaining<=0?readingDay():(scheduledEndDate&&extraDays?addDays(scheduledEndDate,extraDays):"");
+  const estimated=estimateRemaining<=0?readingDay():(extraDays?addDays(readingDay(),extraDays-1):"");
   const estimateStatus=w2EstimatedDateStatus(estimated,scheduledEndDate);
   const estimateProgress=w2EstimatedDateProgress(estimateRemaining,dailyTarget);
   const dateBox=(label,date,status="",progress=null)=>w2EstimatedDateMarkup(label,date,status,scheduledEndDate,progress);
@@ -1729,7 +1729,7 @@ function refreshW2EstimatedDateLive(root,task,projectedTotal){
  const estimateRemaining=Math.max(0,plan.remainingCount-Math.max(0,(Number(projectedTotal)||0)-plan.total));
  const extraDays=estimateRemaining<=0?0:(dailyTarget>0?Math.ceil(estimateRemaining/dailyTarget):0);
  const scheduledEndDate=dayOk(task.endDate)?task.endDate:visibleWazifaPeriod(task).endDate;
- const estimated=estimateRemaining<=0?readingDay():(scheduledEndDate&&extraDays?addDays(scheduledEndDate,extraDays):"");
+ const estimated=estimateRemaining<=0?readingDay():(extraDays?addDays(readingDay(),extraDays-1):"");
  const status=w2EstimatedDateStatus(estimated,scheduledEndDate);
  const progress=w2EstimatedDateProgress(estimateRemaining,dailyTarget);
  const old=root.querySelector('[data-wz-estimate-kind="estimated"]');
