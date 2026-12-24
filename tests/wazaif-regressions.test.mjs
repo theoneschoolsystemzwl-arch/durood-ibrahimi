@@ -1261,16 +1261,18 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  const later=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-29","after","2026-12-25");
  const equal=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-25","equal","2026-12-25");
  const earlier=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-20","before","2026-12-25");
- const halfway=helpers.w2EstimatedDateProgress(26980,2840);
- const withProgress=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-29","after","2026-12-25",{...halfway,days:10});
+ const remainingExample=helpers.w2EstimatedDateProgress(9000,125000,4);
+ assert.equal(remainingExample.percent,7,"Show remaining count as a whole percentage of the total goal");
+ assert.equal(remainingExample.days,4,"Show four days for 9,000 remaining at a daily target of 2,800");
+ const withProgress=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-29","after","2026-12-25",remainingExample);
  assert(!withProgress.includes("<small"),"Estimated caption is removed from the compact tile");
  assert(!later.includes("<small"),"Estimated caption is removed even without progress");
- assert(withProgress.includes('aria-valuenow="50"'));
- assert(withProgress.includes("width:50%"));
- assert(withProgress.includes('<strong class="wz-estimate-progress-count" dir="ltr" style="color:#000000!important;-webkit-text-fill-color:#000000!important">10 Days</strong>'));
+ assert(withProgress.includes('aria-valuenow="7"'));
+ assert(withProgress.includes("width:7%"));
+ assert(withProgress.includes('<strong class="wz-estimate-progress-count" dir="ltr" style="color:#000000!important;-webkit-text-fill-color:#000000!important">4 Days</strong>'));
  assert(!withProgress.includes("اگلے دن کی کمی"));
  assert(!withProgress.includes("باقی"));
- assert(withProgress.includes('<strong style="color:#000000!important;-webkit-text-fill-color:#000000!important">50%</strong>'));
+ assert(withProgress.includes('<strong style="color:#000000!important;-webkit-text-fill-color:#000000!important">7%</strong>'));
  assert(later.includes('data-wz-estimate-status="after"'));
  assert(later.includes("wz-estimate-after"));
  assert(later.includes("linear-gradient(145deg,#fff0f3,#ffe0e7) !important"));
@@ -1294,5 +1296,5 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert(source.includes("const dailyTarget=Math.max(0,Number(plan.daily)||0);"),"Use the configured daily target when refreshing the estimate live");
   assert(source.includes("root.querySelector('[data-wz-estimate-kind=\"estimated\"]')"),"Live refresh targets only Estimated date tile");
   assert(source.includes('data-wz-estimate-kind="estimated"'),"Estimated date tile has a unique target marker");
- console.log("W2 estimated date: comparison, task identification, colors, next-day progress and reset passed");
+ console.log("W2 estimated date: comparison, remaining percentage, days, colors and live refresh passed");
 }
