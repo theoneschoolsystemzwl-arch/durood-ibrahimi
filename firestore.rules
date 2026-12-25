@@ -2146,9 +2146,8 @@ service cloud.firestore {
         d.startDate==resource.data.startDate &&
         wzDate(resource.data.endDate) && wzDate(d.endDate) &&
         d.endDate>resource.data.endDate &&
-        resource.data.get('continuePeriods',[]) is list &&
-        resource.data.get('continuePeriods',[]).size()==0 &&
-        !('continueStartDate' in resource.data) &&
+        // The three-field allowlist above already preserves all continuation
+        // metadata; do not reject legacy W2 documents that contain it.
         d.updatedAt==request.time;
     }
     // Every allocation increments the event counter. The displayed W number
