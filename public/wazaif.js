@@ -231,11 +231,11 @@ function w2EstimateDailyTarget(task,today=readingDay()){
 }
 function w2CompletionEstimate(remaining,dailyTarget,today=readingDay()){
  const left=Math.max(0,Number(remaining)||0),daily=Math.max(0,Number(dailyTarget)||0);
- if(!daily)return {date:today,count:left,target:left,percent:0};
- if(!left)return {date:today,count:0,target:daily,percent:100};
+ if(!daily)return {date:today,count:left,target:left,percent:0,days:0};
+ if(!left)return {date:today,count:0,target:daily,percent:100,days:0};
  const days=Math.ceil(left/daily),count=left%daily||daily;
  const percent=Math.min(100,Math.max(0,(daily-count)*100/daily));
- return {date:addDays(today,Math.max(0,days-1)),count,target:daily,percent};
+ return {date:addDays(today,Math.max(0,days-1)),count,target:daily,percent,days};
 }
 function w2EstimateDateStatus(estimatedDate,endDate){
  if(!dayOk(estimatedDate)||!dayOk(endDate))return "";
@@ -251,7 +251,8 @@ function w2EstimateMarkup(remaining,dailyTarget,endDate=""){
  return '<div class="wz-stat wz-w2-estimate'+boxClass+'" data-wz-estimate-box>'+
   '<strong id="wz-estimate-date" data-wz-estimate-date dir="ltr">'+esc(e.date||"—")+'</strong>'+
   '<div class="wz-w2-estimate-reading"><bdi id="wz-estimate-count" class="wz-w2-estimate-count">'+fmt(e.count)+'</bdi>'+
-  '<span id="wz-estimate-percent" class="wz-w2-estimate-percent">'+Math.floor(percent)+'%</span></div>'+
+  '<span id="wz-estimate-percent" class="wz-w2-estimate-percent">'+Math.floor(percent)+'%</span>'+
+  '<small id="wz-estimate-days" class="wz-w2-estimate-days">'+fmt(e.days)+' دن</small></div>'+
   '<progress id="wz-estimate-bar" max="100" value="'+percent+'" aria-label="موجودہ مرحلے کی پیش رفت"></progress></div>';
 }
 function fixedPlanMarkup(task,reader=false){
@@ -1761,6 +1762,7 @@ function refreshHeroReader(){
   const estimatePercent=estimate.target?Math.min(100,Math.max(0,(estimate.target-estimate.count)*100/estimate.target)):100;
   const estimateBar=root.querySelector("#wz-estimate-bar");if(estimateBar&&estimateBar.value!==estimatePercent)estimateBar.value=estimatePercent;
   set("wz-estimate-percent",Math.floor(estimatePercent)+"%");
+  set("wz-estimate-days",fmt(estimate.days)+" دن");
   const fixedBar=root.querySelector("#wz-fixed-progress");if(fixedBar&&fixedBar.value!==percent)fixedBar.value=percent;
   const fixedDays=root.querySelector("#wz-fixed-days-progress");if(fixedDays&&s.plan&&fixedDays.value!==s.plan.elapsed)fixedDays.value=s.plan.elapsed;
  }
