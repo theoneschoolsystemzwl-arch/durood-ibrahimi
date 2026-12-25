@@ -2274,9 +2274,20 @@ service cloud.firestore {
         wzAllocated(uid,wazifaId,request.resource.data.wNumber) &&
         request.resource.data.total == 0 && request.resource.data.today == 0 &&
         request.resource.data.createdAt == request.time;
-      allow update: if validWzFastCount(uid) || validWzFastPeriod(uid) || validWzFastLegacyGoal(uid) ||
-        (validWzPrivate(uid) &&
-         (validWzPrivateChange() || wzLegacySerialAssignment(uid,wazifaId)));
+      // Route by the changed fields before running expensive validators.
+      // This keeps unrelated Wazifa edits (especially W-number allocation)
+      // from evaluating the full counter/period rules and exhausting the
+      // Firestore 1,000-expression budget.
+      allow update: if
+        (request.resource.data.diff(resource.data).affectedKeys().hasAny(['wNumber']) &&
+          wzLegacySerialAssignment(uid,wazifaId)) ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasAny(['total','today']) &&
+          validWzFastCount(uid)) ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasAny(['continuePeriods']) &&
+          validWzFastPeriod(uid)) ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasAny(['continueDailyGoal','continueGoalHistory']) &&
+          validWzFastLegacyGoal(uid)) ||
+        (validWzPrivate(uid) && validWzPrivateChange());
       allow delete: if self(uid) && currentMember();
     }
 
