@@ -532,3 +532,8 @@
 .wz-fixed-v2 #wz-estimate-date.wz-estimate-date-late{color:#dc2626}
 .wz-fixed-v2 #wz-estimate-date.wz-estimate-date-on-time{color:#16a34a}
 .wz-fixed-v2 #wz-estimate-date.wz-estimate-date-early{color:#d6a20b}
+
+/* W2 estimate date status colors must work in both dashboard cards and reader cards. */
+#wz-estimate-date.wz-estimate-date-late{color:#dc2626!important}
+#wz-estimate-date.wz-estimate-date-on-time{color:#16a34a!important}
+#wz-estimate-date.wz-estimate-date-early{color:#d6a20b!important}
