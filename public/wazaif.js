@@ -552,7 +552,8 @@ const currentGroup=()=>state.group||defaultGroup();
 // Count only outstanding daily-plan days. Occasional/fixed one-off plans stay
 // in the lower W-number section; this is presentation-only and never mutates records.
 function personalArrearsDays(task){
- if(!isDailyPlan(task)||!pendingPersonalTask(task))return 0;
+ // Fixed-duration plans are also daily reading plans while they have arrears.
+ if(!pendingPersonalTask(task))return 0;
  return datedProgress(task).filter(row=>row.remaining>0).length;
 }
 const personalList=()=>state.personal.slice().sort((a,b)=>{
