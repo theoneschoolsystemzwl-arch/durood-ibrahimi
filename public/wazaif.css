@@ -570,3 +570,20 @@
 @keyframes wz-today-remaining-blink{50%{opacity:.12}}
 @media(prefers-reduced-motion:reduce){.wz-today-remaining i{animation:none}}
 .wz-accordion-heading{user-select:none;-webkit-user-select:none}
+
+
+/* Compact personal-wazifa tabs: reduce collapsed card height and place today's balance under the title. */
+.wz-card.wz-personal{padding:6px 8px;margin:5px 0;border-radius:13px}
+.wz-card.wz-personal>.wz-accordion>.wz-accordion-heading{min-height:0;padding:5px 8px;gap:7px}
+.wz-card.wz-personal .wz-accordion-name{gap:0}
+.wz-card.wz-personal .wz-accordion-name small{font-size:.72rem;line-height:1.35}
+.wz-card.wz-personal .wz-accordion-name h3{font-size:clamp(1rem,3.8vw,1.25rem);line-height:1.5;margin:0}
+.wz-today-under-title{display:block;min-height:0;line-height:1}
+.wz-card.wz-personal .wz-today-remaining{margin-top:1px;padding:1px 6px;gap:4px;font-size:.58rem;line-height:1.25}
+.wz-card.wz-personal .wz-today-remaining i{width:6px;height:6px;flex-basis:6px}
+.wz-card.wz-personal .wz-today-remaining bdi{font-size:.66rem}
+.wz-card.wz-personal .wz-accordion-meta{gap:5px}
+.wz-card.wz-personal .wz-state{padding:3px 6px;font-size:.68rem;gap:4px}
+.wz-card.wz-personal .wz-led{width:7px;height:7px}
+.wz-card.wz-personal .wz-arrears-circle{display:grid;place-items:center;flex:none;width:25px;height:25px;min-width:25px;border:1.5px solid #d7b65b;border-radius:50%;background:#073e32;color:#fff4c7;font:800 11px/1 system-ui;font-variant-numeric:tabular-nums}
+.wz-card.wz-personal .wz-accordion-chevron{width:25px;height:25px}
