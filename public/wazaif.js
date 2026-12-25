@@ -220,17 +220,25 @@ function fixedPlan(task){
   remainingCount:Math.max(0,goal-total),todayLeft:daily-todayTotal,
   progress:goal?Math.min(100,Math.floor(total*100/goal)):0};
 }
+function w2EstimateDailyTarget(task,today=readingDay()){
+ // Use the scheduled daily quota, not the accumulated arrears balance.
+ const scheduled=Math.max(0,Number(targetForDay(task,today))||0);
+ if(scheduled)return scheduled;
+ // When the original fixed period has ended, retain its daily pace for the estimate.
+ const days=spanDays(task?.startDate,task?.endDate),goal=Math.max(0,Number(task?.goal)||0);
+ return days>0&&goal>0?Math.ceil(goal/days):0;
+}
 function w2CompletionEstimate(remaining,dailyTarget,today=readingDay()){
  const left=Math.max(0,Number(remaining)||0),daily=Math.max(0,Number(dailyTarget)||0);
  if(!daily)return {date:today,count:left,target:left,percent:0};
  if(!left)return {date:today,count:0,target:daily,percent:100};
  const days=Math.ceil(left/daily),count=left%daily||daily;
- return {date:addDays(today,Math.max(0,days-1)),count,target:count,
-  percent:Math.min(100,Math.max(0,(count-count)*100/count))};
+ const percent=Math.min(100,Math.max(0,(daily-count)*100/daily));
+ return {date:addDays(today,Math.max(0,days-1)),count,target:daily,percent};
 }
 function w2EstimateMarkup(remaining,dailyTarget){
  const e=w2CompletionEstimate(remaining,dailyTarget);
- const consumed=Math.max(0,e.target-e.count),percent=e.target?consumed*100/e.target:100;
+ const percent=e.percent;
  return '<div class="wz-stat wz-w2-estimate"><small>متوقع تکمیل</small>'+
   '<strong id="wz-estimate-date" dir="ltr">'+esc(e.date||"—")+'</strong>'+
   '<bdi id="wz-estimate-count" class="wz-w2-estimate-count">'+fmt(e.count)+'</bdi>'+
@@ -243,7 +251,7 @@ function fixedPlanMarkup(task,reader=false){
  const dateTile=(label,date)=>'<div class="wz-stat"><small>'+label+'</small><strong dir="ltr">'+esc(date)+'</strong></div>';
  const statTile=(label,value,id="",due)=>'<div class="wz-stat"'+(due?' data-wz-due="'+due+'"':"")+'><small>'+label+'</small><strong'+(id?' id="'+id+'"':'')+'>'+fmtSigned(value)+'</strong></div>';
  if(isWazifaTwo(task)){
-  const dailyTarget=Math.max(0,Number(p.daily)||0);
+  const dailyTarget=w2EstimateDailyTarget(task);
   const rows='<div class="wz-plan-row wz-plan-row-three">'+
    statTile("کل دن",p.days)+statTile("مکمل دن",p.elapsed)+statTile("باقی دن",p.remaining)+
    '</div><div class="wz-plan-row wz-plan-row-two">'+
@@ -1729,7 +1737,7 @@ function refreshHeroReader(){
  set("wz-hero-total",fmt(total));set("wz-hero-left",fmt(left));set("wz-hero-goal",fmt(s.totalGoal));
  if(!group&&(Number(w?.wNumber)===2||["W-2","W2"].includes(String(w?.wNumber??"").trim().toUpperCase())||Number(w?.fixedLayoutVersion)===2)){
   set("wz-fixed-total",fmt(total));set("wz-fixed-left",fmt(left));set("wz-fixed-percent",Math.floor(percent)+"%");
-  const estimate=w2CompletionEstimate(left,s.dailyGoal||s.plan?.daily||0);
+  const estimate=w2CompletionEstimate(left,w2EstimateDailyTarget(w));
   set("wz-estimate-date",estimate.date||"—");set("wz-estimate-count",fmt(estimate.count));
   const estimatePercent=estimate.target?Math.min(100,Math.max(0,(estimate.target-estimate.count)*100/estimate.target)):100;
   const estimateBar=root.querySelector("#wz-estimate-bar");if(estimateBar&&estimateBar.value!==estimatePercent)estimateBar.value=estimatePercent;
