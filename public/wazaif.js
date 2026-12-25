@@ -549,10 +549,20 @@ function playWazifaFeedback(){
 }
 
 const currentGroup=()=>state.group||defaultGroup();
-const personalList=()=>state.personal.slice().sort((a,b)=>
- (Number(a.wNumber)||9999999999)-(Number(b.wNumber)||9999999999) ||
- (Number(a.createdAt?.seconds)||0)-(Number(b.createdAt?.seconds)||0) ||
- a.id.localeCompare(b.id));
+// Count only outstanding daily-plan days. Occasional/fixed one-off plans stay
+// in the lower W-number section; this is presentation-only and never mutates records.
+function personalArrearsDays(task){
+ if(!isDailyPlan(task)||!pendingPersonalTask(task))return 0;
+ return datedProgress(task).filter(row=>row.remaining>0).length;
+}
+const personalList=()=>state.personal.slice().sort((a,b)=>{
+ const aDays=personalArrearsDays(a),bDays=personalArrearsDays(b);
+ if((aDays>0)!==(bDays>0))return aDays>0?-1:1;
+ if(aDays>0&&bDays>0&&aDays!==bDays)return aDays-bDays;
+ return (Number(a.wNumber)||9999999999)-(Number(b.wNumber)||9999999999) ||
+  (Number(a.createdAt?.seconds)||0)-(Number(b.createdAt?.seconds)||0) ||
+  a.id.localeCompare(b.id);
+});
 async function reconcileLegacySerials(){
  if(state.migrating||!auth.currentUser||state.profile?.uid!==auth.currentUser.uid)return state.migrationPromise;
  const legacy=state.personal.filter(item=>!Number.isSafeInteger(item.wNumber)||item.wNumber<1)
