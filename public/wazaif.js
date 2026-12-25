@@ -239,11 +239,11 @@ function w2CompletionEstimate(remaining,dailyTarget,today=readingDay()){
 function w2EstimateMarkup(remaining,dailyTarget){
  const e=w2CompletionEstimate(remaining,dailyTarget);
  const percent=e.percent;
- return '<div class="wz-stat wz-w2-estimate"><small>متوقع تکمیل</small>'+
+ return '<div class="wz-stat wz-w2-estimate">'+
   '<strong id="wz-estimate-date" dir="ltr">'+esc(e.date||"—")+'</strong>'+
-  '<bdi id="wz-estimate-count" class="wz-w2-estimate-count">'+fmt(e.count)+'</bdi>'+
-  '<progress id="wz-estimate-bar" max="100" value="'+percent+'" aria-label="موجودہ مرحلے کی پیش رفت"></progress>'+
-  '<span id="wz-estimate-percent" class="wz-w2-estimate-percent">'+Math.floor(percent)+'%</span></div>';
+  '<div class="wz-w2-estimate-reading"><bdi id="wz-estimate-count" class="wz-w2-estimate-count">'+fmt(e.count)+'</bdi>'+
+  '<span id="wz-estimate-percent" class="wz-w2-estimate-percent">'+Math.floor(percent)+'%</span></div>'+
+  '<progress id="wz-estimate-bar" max="100" value="'+percent+'" aria-label="موجودہ مرحلے کی پیش رفت"></progress></div>';
 }
 function fixedPlanMarkup(task,reader=false){
  const p=fixedPlan(task);if(!p)return "";
