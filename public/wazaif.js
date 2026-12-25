@@ -2449,7 +2449,7 @@ async function saveForm(form){
          title,arabic,instructions:common.instructions,purpose:common.purpose,updatedAt:serverTimestamp()
        });
      }else if(state.editId&&Number(existing?.wNumber)===2){
-       // W2 fixed-plan extension: write only the two permitted plan fields.
+       // W2-only duration extension: preserve all personal content and reading history.
        // Keep its title, text, start date, goals, counters and history untouched.
        if(kind!=="fixed"||startDate!==existing.startDate||
           endDate<existing.endDate||durationDays<Number(existing.durationDays||1)){
