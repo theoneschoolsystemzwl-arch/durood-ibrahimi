@@ -58,7 +58,7 @@ jobs:
       - name: Install and smoke-test Firebase Functions
         run: |
           npm install --prefix functions --no-audit --no-fund
-          node -e "const f=require('./functions'); const names=['registerMember','createInvitation','setMemberActive','updateMyProfile','recordRecitations','savePrayerDay','getPrayerMonth','getLeaderboard','getMyReferrals','getCommunitySummary']; for(const name of names){if(typeof f[name]!=='function') throw new Error('Missing callable: '+name);} console.log('All Firebase callable exports load successfully.')"
+          node -e "const f=require('./functions'); const names=['registerMember','createInvitation','setMemberActive','updateMyProfile','updateWazifaTwoPlan','recordRecitations','savePrayerDay','getPrayerMonth','getLeaderboard','getMyReferrals','getCommunitySummary']; for(const name of names){if(typeof f[name]!=='function') throw new Error('Missing callable: '+name);} console.log('All Firebase callable exports load successfully.')"
       - name: Check application contracts
         run: |
           node tests/member-side-serial.test.mjs
