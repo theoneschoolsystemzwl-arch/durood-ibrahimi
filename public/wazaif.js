@@ -178,8 +178,9 @@ function isWazifaTwo(task){
   .map(value=>String(value??"").trim().toUpperCase().replace(/[\s_-]/g,""));
  const id=String(task?.id??"").trim().toUpperCase().replace(/[\s_-]/g,"");
  const title=String(task?.title??task?.name??task?.wazifaName??"")
-  .replace(/[\u064B-\u065F\u0670]/g,"").replace(/\s+/g," ").trim().toLowerCase();
- const ayatTitle=/^(?:آیت الکرسی|ayat(?:-ul)? kursi|ayatul kursi)$/.test(title);
+  .replace(/[\u064B-\u065F\u0670]/g,"").replace(/[\s_-]+/g,"").replace(/[()]/g,"").trim().toLowerCase();
+ // Match common Urdu/Arabic spellings and both Ayat-ul-Kursi / Ayatul Kursi forms.
+ const ayatTitle=/^(?:آيتالكرسي|آيةالكرسي|آیتالکرسی|ayatulkursi)$/.test(title);
  return serials.includes("2")||serials.includes("W2")||
   Number(task?.wNumber)===2||Number(task?.wazifaNumber)===2||
   Number(task?.fixedLayoutVersion)===2||id==="W2"||id==="FIXEDWAZIFA2"||ayatTitle;
