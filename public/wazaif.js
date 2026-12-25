@@ -243,17 +243,12 @@ function w2EstimateDateStatus(estimatedDate,endDate){
  if(estimatedDate===endDate)return "on-time";
  return "early";
 }
-function w2EstimateDateColor(status){
- return status==="late"?"#dc2626":status==="on-time"?"#16a34a":status==="early"?"#d6a20b":"";
-}
 function w2EstimateMarkup(remaining,dailyTarget,endDate=""){
  const e=w2CompletionEstimate(remaining,dailyTarget);
  const status=w2EstimateDateStatus(e.date,endDate);
- const dateClass=status?" class=\"wz-estimate-date-"+status+"\"":"";
- const dateColor=w2EstimateDateColor(status);
- const dateStyle=dateColor?' style="color:'+dateColor+' !important"':"";
+ const boxClass=status?" wz-w2-estimate-"+status:"";
  const percent=e.percent;
- return '<div class="wz-stat wz-w2-estimate">'+
+ return '<div class="wz-stat wz-w2-estimate'+boxClass+'" data-wz-estimate-box>'+
   '<strong id="wz-estimate-date" data-wz-estimate-date'+dateClass+dateStyle+' dir="ltr">'+esc(e.date||"—")+'</strong>'+
   '<div class="wz-w2-estimate-reading"><bdi id="wz-estimate-count" class="wz-w2-estimate-count">'+fmt(e.count)+'</bdi>'+
   '<span id="wz-estimate-percent" class="wz-w2-estimate-percent">'+Math.floor(percent)+'%</span></div>'+
@@ -1754,18 +1749,14 @@ function refreshHeroReader(){
   const estimate=w2CompletionEstimate(left,w2EstimateDailyTarget(w));
   set("wz-estimate-date",estimate.date||"—");set("wz-estimate-count",fmt(estimate.count));
    const estimateDateNode=root.querySelector("[data-wz-estimate-date]");
+   const estimateBoxNode=root.querySelector("[data-wz-estimate-box]");
    const visibleEndDateNode=root.querySelector("[data-wz-visible-end-date]");
-   if(estimateDateNode){
-    // Compare the actual dates rendered in the two adjacent W2 date boxes.
+   if(estimateDateNode&&estimateBoxNode){
+    // Compare the estimate with the visible end-date tile; recolor every font in the estimate tile.
     const displayedEstimateDate=estimateDateNode.textContent.trim();
     const displayedEndDate=visibleEndDateNode?.textContent.trim()||"";
     const status=w2EstimateDateStatus(displayedEstimateDate,displayedEndDate);
-    for(const name of ["late","on-time","early"])estimateDateNode.classList.toggle("wz-estimate-date-"+name,status===name);
-    const color=w2EstimateDateColor(status);
-    if(color)estimateDateNode.style.setProperty("color",color,"important");
-    else estimateDateNode.style.removeProperty("color");
-    if(status)estimateDateNode.dataset.wzEstimateStatus=status;
-    else delete estimateDateNode.dataset.wzEstimateStatus;
+    for(const name of ["late","on-time","early"])estimateBoxNode.classList.toggle("wz-w2-estimate-"+name,status===name);
    }
   const estimatePercent=estimate.target?Math.min(100,Math.max(0,(estimate.target-estimate.count)*100/estimate.target)):100;
   const estimateBar=root.querySelector("#wz-estimate-bar");if(estimateBar&&estimateBar.value!==estimatePercent)estimateBar.value=estimatePercent;
