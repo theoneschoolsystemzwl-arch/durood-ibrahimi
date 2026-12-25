@@ -212,8 +212,7 @@ exports.updateWazifaTwoPlan = onCall({region,maxInstances:10}, async request => 
   const snap = await ref.get();
   if (!snap.exists) throw new HttpsError("not-found","W2 plan was not found.");
   const current = snap.data();
-  if (current.uid !== uid || current.wNumber !== 2 || current.fixedLayoutVersion !== 2 ||
-      current.kind !== "fixed" || current.continuePeriods?.length ||
+  if (current.uid !== uid || current.wNumber !== 2 || current.kind !== "fixed" || current.continuePeriods?.length ||
       current.continueStartDate) {
     throw new HttpsError("failed-precondition","This is not an editable W2 fixed plan.");
   }
