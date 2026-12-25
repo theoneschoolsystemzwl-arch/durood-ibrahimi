@@ -2081,21 +2081,6 @@ service cloud.firestore {
              changed.hasAny(['continueStartDate','continueDailyGoal','continueGoalHistory','continueBaseTotal']) ?
              validWzContinuingEdit(d,changed) : validWzRegularEdit(d,changed)));
     }
-    // W2 fixed-plan extension: the document was validated on creation.
-    // Limit the top-level patch to endDate, durationDays and updatedAt.
-    function validWzFastW2Plan(uid) {
-      let d=request.resource.data;
-      return self(uid) && currentMember() &&
-        d.get('wNumber',0) == 2 &&
-        d.get('fixedLayoutVersion',0) == 2 &&
-        d.kind == 'fixed' && d.uid == uid &&
-        d.updatedAt == request.time &&
-        d.diff(resource.data).affectedKeys().hasOnly(['endDate','durationDays','updatedAt']) &&
-        d.durationDays is int && d.durationDays >= 1 && d.durationDays <= 3650 &&
-        d.durationDays >= resource.data.get('durationDays',1) &&
-        wzDate(d.startDate) && wzDate(d.endDate) &&
-        d.endDate >= resource.data.endDate;
-    }
     // A count-only patch cannot alter the immutable, already validated
     // Wazifa text, plan, dates, membership or ownership. Check its compact
     // write shape first to stay below Firestore's 1,000-expression limit
@@ -2295,10 +2280,10 @@ service cloud.firestore {
         wzAllocated(uid,wazifaId,request.resource.data.wNumber) &&
         request.resource.data.total == 0 && request.resource.data.today == 0 &&
         request.resource.data.createdAt == request.time;
-      // Keep the W2-only plan branch completely outside the W1/W8 rule path.
-      // A ternary avoids charging every large historical ledger for the W2 checks.
+      // W2 plan edits are handled by the authenticated callable using Admin SDK.
+      // No browser-side update is allowed for W2; W1/W8 retain their existing rule path.
       allow update: if resource.data.get('wNumber',0) == 2 ?
-        validWzFastW2Plan(uid) :
+        false :
         (wzLegacySerialAssignment(uid,wazifaId) ||
          validWzFastCount(uid) || validWzFastPeriod(uid) || validWzFastLegacyGoal(uid) ||
          (validWzPrivate(uid) && validWzPrivateChange()));
