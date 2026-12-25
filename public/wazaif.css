@@ -525,6 +525,7 @@
 .wz-fixed-v2 .wz-plan-row .wz-w2-estimate{min-height:41px;padding:5px 2px;gap:1px}
 .wz-fixed-v2 .wz-w2-estimate-reading{display:flex;align-items:center;justify-content:center;gap:7px;line-height:1.1}
 .wz-fixed-v2 .wz-w2-estimate-percent{font-size:.68rem;font-weight:800;line-height:1;color:var(--wz-muted,#aaa)}
+.wz-fixed-v2 .wz-w2-estimate-days{font:700 .62rem/1.1 system-ui,sans-serif;color:inherit;white-space:nowrap}
 .wz-fixed-v2 .wz-w2-estimate progress{margin:2px 0 0}
 
 
