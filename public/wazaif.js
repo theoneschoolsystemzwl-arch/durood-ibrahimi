@@ -236,11 +236,19 @@ function w2CompletionEstimate(remaining,dailyTarget,today=readingDay()){
  const percent=Math.min(100,Math.max(0,(daily-count)*100/daily));
  return {date:addDays(today,Math.max(0,days-1)),count,target:daily,percent};
 }
-function w2EstimateMarkup(remaining,dailyTarget){
+function w2EstimateDateStatus(estimatedDate,endDate){
+ if(!dayOk(estimatedDate)||!dayOk(endDate))return "";
+ if(estimatedDate>endDate)return "late";
+ if(estimatedDate===endDate)return "on-time";
+ return "early";
+}
+function w2EstimateMarkup(remaining,dailyTarget,endDate=""){
  const e=w2CompletionEstimate(remaining,dailyTarget);
+ const status=w2EstimateDateStatus(e.date,endDate);
+ const dateClass=status?" class=\"wz-estimate-date-"+status+"\"":"";
  const percent=e.percent;
  return '<div class="wz-stat wz-w2-estimate">'+
-  '<strong id="wz-estimate-date" dir="ltr">'+esc(e.date||"—")+'</strong>'+
+  '<strong id="wz-estimate-date"'+dateClass+' dir="ltr">'+esc(e.date||"—")+'</strong>'+
   '<div class="wz-w2-estimate-reading"><bdi id="wz-estimate-count" class="wz-w2-estimate-count">'+fmt(e.count)+'</bdi>'+
   '<span id="wz-estimate-percent" class="wz-w2-estimate-percent">'+Math.floor(percent)+'%</span></div>'+
   '<progress id="wz-estimate-bar" max="100" value="'+percent+'" aria-label="موجودہ مرحلے کی پیش رفت"></progress></div>';
@@ -255,7 +263,7 @@ function fixedPlanMarkup(task,reader=false){
   const rows='<div class="wz-plan-row wz-plan-row-three">'+
    statTile("کل دن",p.days)+statTile("مکمل دن",p.elapsed)+statTile("باقی دن",p.remaining)+
    '</div><div class="wz-plan-row wz-plan-row-two">'+
-   dateTile("آغاز تاریخ",visible.startDate)+dateTile("اختتام تاریخ",visible.endDate||"جاری")+w2EstimateMarkup(p.remainingCount,dailyTarget)+
+   dateTile("آغاز تاریخ",visible.startDate)+dateTile("اختتام تاریخ",visible.endDate||"جاری")+w2EstimateMarkup(p.remainingCount,dailyTarget,visible.endDate)+
    '</div>'+(reader?'<div class="wz-w2-summary-inline">'+
    '<div class="wz-five-target-row"><span class="wz-five-target-copy"><small>روزانہ ہدف</small><strong id="wz-five-target-detail" dir="ltr">'+fmtSigned(dailyTarget)+'</strong></span></div>'+
    heroStat("مجموعی ہدف",fmt(p.goal),"target","wz-hero-goal")+
@@ -1739,6 +1747,11 @@ function refreshHeroReader(){
   set("wz-fixed-total",fmt(total));set("wz-fixed-left",fmt(left));set("wz-fixed-percent",Math.floor(percent)+"%");
   const estimate=w2CompletionEstimate(left,w2EstimateDailyTarget(w));
   set("wz-estimate-date",estimate.date||"—");set("wz-estimate-count",fmt(estimate.count));
+  const estimateDateNode=root.querySelector("#wz-estimate-date");
+  if(estimateDateNode){
+   const status=w2EstimateDateStatus(estimate.date,visibleWazifaPeriod(w).endDate);
+   for(const name of ["late","on-time","early"])estimateDateNode.classList.toggle("wz-estimate-date-"+name,status===name);
+  }
   const estimatePercent=estimate.target?Math.min(100,Math.max(0,(estimate.target-estimate.count)*100/estimate.target)):100;
   const estimateBar=root.querySelector("#wz-estimate-bar");if(estimateBar&&estimateBar.value!==estimatePercent)estimateBar.value=estimatePercent;
   set("wz-estimate-percent",Math.floor(estimatePercent)+"%");
