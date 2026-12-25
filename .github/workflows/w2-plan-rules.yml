@@ -5,6 +5,7 @@ on:
       - 'firestore.rules'
       - 'tests/w2-plan-rules.cjs'
       - 'firebase.json'
+      - '.github/workflows/w2-plan-rules.yml'
   workflow_dispatch:
 jobs:
   w2-duration-rules:
