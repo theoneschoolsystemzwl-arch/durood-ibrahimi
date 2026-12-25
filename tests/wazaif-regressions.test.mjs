@@ -1310,3 +1310,20 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert.deepEqual(JSON.parse(JSON.stringify(ctx.w2CompletionEstimate(8519,2840))),{date:"2026-12-27",count:2839,target:2840,percent:0.035211267605633804,days:3});
  console.log("W2 completion estimate: 28th/517 rolls to 27th/2840 as live remaining count falls");
 }
+
+/* Outer Wazifa tab navigation and live remaining badges stay presentation-only. */
+const outerTabSource=source.slice(source.indexOf("function todayRemainingMarkup("));
+const personalOuterCard=source.slice(source.indexOf("function personalCard(task)"),source.indexOf("function inboxMarkup("));
+const groupOuterCard=source.slice(source.indexOf("function groupCard()"),source.indexOf("function taskStatus("));
+assert(outerTabSource.includes("wazifaOuterTabTap={summary:null,at:0}"));
+assert(outerTabSource.includes("now-wazifaOuterTabTap.at<=700"));
+assert(outerTabSource.includes("details.open=true"));
+assert(outerTabSource.includes("launch.click()"));
+assert(personalOuterCard.includes("todayRemainingMarkup(personalTodayLeft(task))"));
+assert(groupOuterCard.includes("todayRemainingMarkup(remaining)"));
+assert(personalOuterCard.includes('hidden data-wazifa-action="read-personal"'));
+assert(groupOuterCard.includes('hidden data-wazifa-action="read-group"'));
+assert(!personalOuterCard.includes("wz-tasbih-cta"));
+assert(!groupOuterCard.includes("wz-tasbih-cta"));
+assert(wazifaCss.includes(".wz-today-remaining i"));
+assert(wazifaCss.includes("@keyframes wz-today-remaining-blink"));
