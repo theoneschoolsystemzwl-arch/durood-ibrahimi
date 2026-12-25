@@ -535,3 +535,18 @@
 .wz-w2-estimate.wz-w2-estimate-on-time *{color:#16a34a!important}
 .wz-w2-estimate.wz-w2-estimate-early,
 .wz-w2-estimate.wz-w2-estimate-early *{color:#d6a20b!important}
+
+
+/* W2 only: blink every text value in the Estimated Date tile while it is late/red. */
+@keyframes wz-w2-estimate-red-blink{
+  0%,49%{opacity:1}
+  50%,100%{opacity:.22}
+}
+.wz-fixed-v2 .wz-w2-estimate.wz-w2-estimate-late :is(strong,bdi,span,small){
+  animation:wz-w2-estimate-red-blink 1s steps(1,end) infinite;
+}
+@media(prefers-reduced-motion:reduce){
+  .wz-fixed-v2 .wz-w2-estimate.wz-w2-estimate-late :is(strong,bdi,span,small){
+    animation:none;
+  }
+}
