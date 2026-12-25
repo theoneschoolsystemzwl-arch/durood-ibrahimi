@@ -1315,8 +1315,10 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
 const outerTabSource=source.slice(source.indexOf("function todayRemainingMarkup("));
 const personalOuterCard=source.slice(source.indexOf("function personalCard(task)"),source.indexOf("function inboxMarkup("));
 const groupOuterCard=source.slice(source.indexOf("function groupCard()"),source.indexOf("function taskStatus("));
-assert(outerTabSource.includes("wazifaOuterTabTap={summary:null,at:0}"));
-assert(outerTabSource.includes("now-wazifaOuterTabTap.at<=700"));
+assert(outerTabSource.includes("wazifaOuterTabTap={summary:null}"));
+assert(outerTabSource.includes("const second=wazifaOuterTabTap.summary===summary&&details.open"));
+assert(!outerTabSource.includes("700"));
+assert(outerTabSource.includes("wazifaOuterTabTap={summary}"));
 assert(outerTabSource.includes("details.open=true"));
 assert(outerTabSource.includes("launch.click()"));
 assert(personalOuterCard.includes("todayRemainingMarkup(personalTodayLeft(task))"));
