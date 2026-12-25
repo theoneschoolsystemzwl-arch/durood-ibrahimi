@@ -2304,10 +2304,13 @@ service cloud.firestore {
         wzAllocated(uid,wazifaId,request.resource.data.wNumber) &&
         request.resource.data.total == 0 && request.resource.data.today == 0 &&
         request.resource.data.createdAt == request.time;
-      allow update: if wzLegacySerialAssignment(uid,wazifaId) ||
-        (resource.data.get('wNumber',0) == 2 && validWzFastW2Plan(uid)) ||
-        validWzFastCount(uid) || validWzFastPeriod(uid) || validWzFastLegacyGoal(uid) ||
-        (validWzPrivate(uid) && validWzPrivateChange());
+      // Keep the W2-only plan branch completely outside the W1/W8 rule path.
+      // A ternary avoids charging every large historical ledger for the W2 checks.
+      allow update: if resource.data.get('wNumber',0) == 2 ?
+        validWzFastW2Plan(uid) :
+        (validWzFastCount(uid) || validWzFastPeriod(uid) || validWzFastLegacyGoal(uid) ||
+         (validWzPrivate(uid) &&
+          (validWzPrivateChange() || wzLegacySerialAssignment(uid,wazifaId))));
       allow delete: if self(uid) && currentMember();
     }
 
