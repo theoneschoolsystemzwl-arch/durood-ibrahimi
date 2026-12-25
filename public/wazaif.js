@@ -188,13 +188,10 @@ function isWazifaTwo(task){
   Number(task?.wNumber)===2||Number(task?.wazifaNumber)===2||
   Number(task?.fixedLayoutVersion)===2||id==="W2"||id==="FIXEDWAZIFA2"||ayatTitle;
 }
-function w2EstimatedDateProgress(remaining,dailyTarget){
- const left=Math.max(0,Number(remaining)||0),daily=Math.max(0,Number(dailyTarget)||0);
- if(left<=0)return {percent:100,done:true,read:daily,needed:0};
- if(!daily)return {percent:0,done:false,read:0,needed:0};
- const currentStep=Math.ceil(left/daily);
- const read=Math.max(0,Math.min(daily,currentStep*daily-left));
- return {percent:Math.max(0,Math.min(99,Math.floor(read*100/daily))),done:false,read,needed:daily-read};
+function w2EstimatedDateProgress(remaining,totalGoal,days=0){
+ const left=Math.max(0,Number(remaining)||0),total=Math.max(0,Number(totalGoal)||0);
+ const percent=total>0?Math.max(0,Math.min(100,Math.floor(left*100/total))):0;
+ return {percent,done:left<=0,read:0,needed:0,days:Math.max(0,Number(days)||0)};
 }
 function w2EstimatedDateMarkup(label,date,status="",endDate="",progress=null){
  const palette={
