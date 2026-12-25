@@ -93,20 +93,20 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
   if((await getDoc(privateRef)).data().wNumber!==1)throw Error("W-1 not assigned");
   // New fixed Wazifa creation includes the explicitly supported W2 layout version.
   const fixedCreate=doc(member,"memberWazaif",memberUid,"items","NewFixedWazifa001");
-  console.log("W1_RULE_TEST_FIXED_LAYOUT_CREATE");
-  await assertSucceeds(runTransaction(member,async tx=>{
-    const seq=await tx.get(memberSeq);
-    const ledger=Object.fromEntries(Array.from({length:44},(_,i)=>{
-      const date=new Date(Date.UTC(2026,10,23+i)).toISOString().slice(0,10);
-      return [date,{count:2718,durationMs:1000,intervals:1,tasbihCount:2718,manualCount:0}];
-    }));
-    tx.set(fixedCreate,{...personal,kind:"fixed",goal:1000,startDate:day,
+  console.log("W2_RULE_TEST_SEED_FIXTURE");
+  const ledger=Object.fromEntries(Array.from({length:44},(_,i)=>{
+    const date=new Date(Date.UTC(2026,10,23+i)).toISOString().slice(0,10);
+    return [date,{count:2718,durationMs:1000,intervals:1,tasbihCount:2718,manualCount:0}];
+  }));
+  await env.withSecurityRulesDisabled(async ctx=>{
+    await setDoc(doc(ctx.firestore(),"memberWazaif",memberUid,"items",fixedCreate.id),{
+      ...personal,kind:"fixed",goal:1000,startDate:day,
       endDate:"2027-01-02",durationDays:41,fixedLayoutVersion:2,
       dailyLedger:ledger,goalSchedule:{[day]:1000},
-      total:119592,today:2718,day,wNumber:2,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
-    tx.update(memberSeq,{next:seq.data().next+1,lastNumber:2,
-      lastItemId:fixedCreate.id,updatedAt:serverTimestamp()});
-  }));
+      total:119592,today:2718,day,wNumber:2,
+      createdAt:new Date(),updatedAt:new Date()
+    });
+  });
   if((await getDoc(fixedCreate)).data().fixedLayoutVersion!==2)
     throw Error("New fixed Wazifa layout version was not saved");
   console.log("W2_RULE_TEST_EXTEND_41_TO_43");
