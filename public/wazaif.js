@@ -1,7 +1,8 @@
 // W2 estimate date colors compare with the same visible end date shown in the W2 card/reader.
 // Authenticated Wazaif: one owner-controlled group task and private member tasks.
 // No personal task is ever stored in another member's browser or Firestore path.
-import {auth,db} from "./firebase-client.js";
+import {app,auth,db} from "./firebase-client.js";
+import {getFunctions,httpsCallable} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-functions.js";
 import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=manual-save-only-20261222-v68";
 import {readingDay,groupReadingDay,recordPersonalWazifa,recordGroupWazifaOnly} from "./wazaif-counter.js?v=receipt-day-balances-20261215-v80";
 import {collection,doc,onSnapshot,query,limit,serverTimestamp,setDoc,updateDoc,deleteDoc,runTransaction,getDocFromServer,getDocsFromServer,where,startAfter,orderBy}
@@ -2455,9 +2456,8 @@ async function saveForm(form){
           endDate<existing.endDate||durationDays<Number(existing.durationDays||1)){
          throw Error("W2 میں صرف مدت بڑھائی جا سکتی ہے؛ آغاز اور سابقہ ریکارڈ تبدیل نہیں ہوں گے۔");
        }
-       await updateDoc(doc(db,"memberWazaif",uid,"items",state.editId),{
-         endDate,durationDays,updatedAt:serverTimestamp()
-       });
+       const updateW2Plan=httpsCallable(getFunctions(app,"asia-southeast2"),"updateWazifaTwoPlan");
+       await updateW2Plan({id:state.editId,durationDays,endDate});
      }else if(state.editId)await updateDoc(doc(db,"memberWazaif",uid,"items",state.editId),config);
      else {
        await reconcileLegacySerials();
