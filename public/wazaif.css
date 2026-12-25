@@ -551,3 +551,22 @@
     animation:none;
   }
 }
+
+/* Single outer Wazifa tab: a positive daily balance is clearly flagged. */
+.wz-accordion-name .wz-today-remaining{
+ display:flex;align-items:center;justify-content:flex-start;gap:5px;flex-wrap:wrap;
+ width:max-content;max-width:100%;margin-top:2px;padding:2px 8px;
+ border:1px solid rgba(255,105,105,.62);border-radius:8px;
+ background:rgba(110,18,24,.22);color:#ff7777;
+ font:800 .68rem/1.5 system-ui,sans-serif;letter-spacing:.025em;
+ direction:ltr;text-align:left;
+}
+.wz-today-remaining i{
+ display:inline-block;flex:0 0 8px;width:8px;height:8px;border-radius:50%;
+ background:#ff3b45;box-shadow:0 0 0 3px rgba(255,59,69,.18),0 0 10px rgba(255,59,69,.8);
+ animation:wz-today-remaining-blink .8s steps(1,end) infinite;
+}
+.wz-today-remaining bdi{font:900 .76rem/1.4 system-ui,sans-serif;color:#ff7777}
+@keyframes wz-today-remaining-blink{50%{opacity:.12}}
+@media(prefers-reduced-motion:reduce){.wz-today-remaining i{animation:none}}
+.wz-accordion-heading{user-select:none;-webkit-user-select:none}

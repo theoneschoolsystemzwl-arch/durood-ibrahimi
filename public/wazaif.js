@@ -834,6 +834,10 @@ function personalTodayLeft(task){
  // The list, fixed-plan card and reader share the same accrued balance.
  return selectedDayFigures(false,task,task,day,task.id).pending;
 }
+function todayRemainingMarkup(left){
+ if(!Number.isFinite(left)||left<=0)return "";
+ return '<span class="wz-today-remaining" role="status" aria-label="TODAY REMAINING '+esc(fmt(left))+'"><i aria-hidden="true"></i><span>TODAY REMAINING</span> <bdi dir="ltr">'+esc(fmt(left))+'</bdi></span>';
+}
 function wazifaLaunchLight(task,left){
  // Green means today's target is complete; red means the whole fixed task is complete;
  // yellow marks an open-ended task that has no numeric target.
@@ -862,10 +866,10 @@ function groupCard(){
  const goal=window.duroodMemberGroupTargets?.(today)?.dailyGoal;
  const remaining=enabled&&ready&&goal>0&&todayCount!==null?Math.max(0,goal-todayCount-wzSync.pending("_group_",today)):null;
  return '<article class="wz-card wz-group '+(enabled?'is-live':'is-off')+'"><details class="wz-accordion">'+
- '<summary class="wz-accordion-heading"><span class="wz-accordion-name"><small>گروپ وظیفہ</small><strong>'+esc(g.title)+'</strong></span>'+
+ '<summary class="wz-accordion-heading"><span class="wz-accordion-name"><small>گروپ وظیفہ</small><strong>'+esc(g.title)+'</strong>'+todayRemainingMarkup(remaining)+'</span>'+
  '<span class="wz-accordion-meta"><span class="wz-state '+(enabled?'on':'')+'"><i class="wz-led"></i>'+(enabled?'جاری ہے':'بند ہے')+'</span><span class="wz-accordion-chevron" aria-hidden="true">⌄</span></span></summary>'+
  '<div class="wz-accordion-body">'+
- '<div class="wz-tasbih-top"><button type="button" class="wz-button wz-primary wz-tasbih-cta" data-wazifa-action="read-group" '+(!enabled||!ready?'disabled':'')+' aria-label="'+esc(tasbihTabLabel(g.title))+' کھولیں">'+wazifaLaunchTitle(g.title,"G1",remaining)+'</button></div>'+
+ '<button type="button" hidden data-wazifa-action="read-group" '+(!enabled||!ready?'disabled':'')+' aria-label="'+esc(tasbihTabLabel(g.title))+' کھولیں">'+wazifaLaunchTitle(g.title,"G1",remaining)+'</button>'+
  arabicOrPdf(g.arabic,"group")+
  groupCardPlan(g,today,todayCount,all,remaining)+
  (asDurood&&state.groupMember!==null?'<p class="wz-help">صرف گروپ وظیفے میں درج شمار: '+fmt(Number(stats.total||0))+'</p>':"")+groupSessionInfo(g)+
@@ -943,10 +947,10 @@ function personalCardArabic(task){
 function personalCard(task){
  const stateText=taskStatus(task);
  return '<article class="wz-card wz-personal"><details class="wz-accordion">'+
- '<summary class="wz-accordion-heading"><span class="wz-accordion-name"><small>ذاتی وظیفہ · '+esc((periodOnDay(task)?.mode==="daily"||legacyContinuation(task))?"ڈیلی":({daily:"ڈیلی",fixed:"فکس",open:"اوپن"}[task.kind]||""))+'</small><h3><bdi dir="ltr" class="wz-serial">'+esc(wazifaSerial(task))+'</bdi> · '+esc(task.title)+'</h3></span>'+
+ '<summary class="wz-accordion-heading"><span class="wz-accordion-name"><small>ذاتی وظیفہ · '+esc((periodOnDay(task)?.mode==="daily"||legacyContinuation(task))?"ڈیلی":({daily:"ڈیلی",fixed:"فکس",open:"اوپن"}[task.kind]||""))+'</small><h3><bdi dir="ltr" class="wz-serial">'+esc(wazifaSerial(task))+'</bdi> · '+esc(task.title)+'</h3>'+todayRemainingMarkup(personalTodayLeft(task))+'</span>'+
  '<span class="wz-accordion-meta"><span class="wz-state">'+stateText+'</span><span class="wz-accordion-chevron" aria-hidden="true">⌄</span></span></summary>'+
  '<div class="wz-accordion-body">'+
- '<div class="wz-tasbih-top"><button type="button" class="wz-button wz-primary wz-tasbih-cta" data-wazifa-action="read-personal" data-wazifa-id="'+esc(task.id)+'" '+(stateText==="شروع نہیں ہوا"?'disabled':'')+' aria-label="'+esc(tasbihTabLabel(task.title))+' کھولیں">'+wazifaLaunchTitle(task.title,wazifaSerial(task),personalTodayLeft(task))+'</button></div>'+
+ '<button type="button" hidden data-wazifa-action="read-personal" data-wazifa-id="'+esc(task.id)+'" '+(stateText==="شروع نہیں ہوا"?'disabled':'')+' aria-label="'+esc(tasbihTabLabel(task.title))+' کھولیں">'+wazifaLaunchTitle(task.title,wazifaSerial(task),personalTodayLeft(task))+'</button>'+
  personalCardArabic(task)+personalCardSummary(task)+
  '<p class="wz-help" data-no-translate>'+esc(localizeBuiltin(task.instructions))+'</p>'+
  '<div class="wz-actions"><button type="button" class="wz-button" data-wazifa-action="edit-personal" data-wazifa-id="'+esc(task.id)+'">سیٹنگ</button>'+
@@ -3339,3 +3343,24 @@ window.duroodWazaif={
  activeGroup:()=>state.groupExists&&currentGroup().active===true,
  groupCountsAsDurood:()=>currentGroup().countAsDurood!==false
 };
+
+/* One outer Wazifa tab: first tap reveals its details; a quick second tap
+   opens the existing reader through its original action handler. */
+let wazifaOuterTabTap={summary:null,at:0};
+document.addEventListener("click",event=>{
+ const summary=event.target?.closest?.("#wazaif-root .wz-accordion-heading");
+ if(!summary)return;
+ const card=summary.closest(".wz-card.wz-personal,.wz-card.wz-group");
+ const details=summary.closest("details.wz-accordion");
+ if(!card||!details||state.mode!=="list")return;
+ event.preventDefault();
+ event.stopPropagation();
+ if(event.detail===0){details.open=true;wazifaOuterTabTap={summary:null,at:0};return;}
+ const now=Date.now();
+ const second=wazifaOuterTabTap.summary===summary&&now>=wazifaOuterTabTap.at&&now-wazifaOuterTabTap.at<=700;
+ details.open=true;
+ if(!second){wazifaOuterTabTap={summary,at:now};return;}
+ wazifaOuterTabTap={summary:null,at:0};
+ const launch=card.querySelector('[data-wazifa-action="read-personal"],[data-wazifa-action="read-group"]');
+ if(launch&&!launch.disabled)launch.click();
+},true);
