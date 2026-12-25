@@ -2087,10 +2087,7 @@ service cloud.firestore {
     function validWzFastW2Plan(uid) {
       let d=request.resource.data;
       // Reject every non-W2 document before diffing its potentially large ledger.
-      return resource.data.get('wNumber',0) == 2 &&
-        resource.data.get('fixedLayoutVersion',0) == 2 &&
-        resource.data.kind == 'fixed' &&
-        d.get('wNumber',0) == 2 &&
+      return d.get('wNumber',0) == 2 &&
         d.get('fixedLayoutVersion',0) == 2 &&
         d.kind == 'fixed' &&
         self(uid) && currentMember() &&
@@ -2308,7 +2305,8 @@ service cloud.firestore {
         request.resource.data.total == 0 && request.resource.data.today == 0 &&
         request.resource.data.createdAt == request.time;
       allow update: if wzLegacySerialAssignment(uid,wazifaId) ||
-        validWzFastW2Plan(uid) || validWzFastCount(uid) || validWzFastPeriod(uid) || validWzFastLegacyGoal(uid) ||
+        (resource.data.get('wNumber',0) == 2 && validWzFastW2Plan(uid)) ||
+        validWzFastCount(uid) || validWzFastPeriod(uid) || validWzFastLegacyGoal(uid) ||
         (validWzPrivate(uid) && validWzPrivateChange());
       allow delete: if self(uid) && currentMember();
     }
