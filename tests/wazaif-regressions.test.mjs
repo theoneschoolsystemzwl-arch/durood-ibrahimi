@@ -1235,15 +1235,17 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
 }
 
 
-// W2 dashboard: Estimated Date box and all related calculation/refresh code are removed.
+// W2 completion estimate: finish date/count segment is derived from the live remaining balance.
 {
- assert(!source.includes("w2EstimatedDate"),"W2 Estimated Date calculation helpers must be removed");
- assert(!source.includes("refreshW2EstimatedDateLive"),"W2 Estimated Date live updater must be removed");
- assert(!source.includes("Estimated تاریخ"),"W2 Estimated Date tile must be removed");
- assert(!source.includes("data-wz-estimate-kind"),"W2 Estimated Date DOM hooks must be removed");
- assert(source.includes('dateTile("آغاز تاریخ",visible.startDate)+dateTile("اختتام تاریخ",visible.endDate||"جاری")'),
-  "W2 start and end date tiles remain available");
- assert(fs.readFileSync("public/wazaif.css","utf8").includes(".wz-fixed-v2 .wz-plan-row-two{grid-template-columns:repeat(2,minmax(0,1fr))}"),
-  "W2 date row remains balanced after removing the third tile");
- console.log("W2 Estimated Date: box, calculation, live refresh and styling removed; start/end dates retained");
+ assert(source.includes("function w2CompletionEstimate("));
+ assert(source.includes('w2EstimateMarkup(p.remainingCount,dailyTarget)'));
+ assert(source.includes('set("wz-estimate-count",fmt(estimate.count))'));
+ assert(source.includes('root.querySelector("#wz-estimate-bar")'));
+ assert(fs.readFileSync("public/wazaif.css","utf8").includes(".wz-fixed-v2 .wz-plan-row-two{grid-template-columns:repeat(3,minmax(0,1fr))}"));
+ const ctx=vm.createContext({readingDay:()=>"2026-12-25",addDays:(d,n)=>new Date(Date.parse(d+"T12:00:00Z")+n*86400000).toISOString().slice(0,10),Math,Number});
+ vm.runInContext(source.slice(source.indexOf("function w2CompletionEstimate("),source.indexOf("function w2EstimateMarkup(")),ctx);
+ assert.deepEqual(JSON.parse(JSON.stringify(ctx.w2CompletionEstimate(9037,2840))),{date:"2026-12-28",count:517,target:517,percent:0});
+ assert.deepEqual(JSON.parse(JSON.stringify(ctx.w2CompletionEstimate(8520,2840))),{date:"2026-12-27",count:2840,target:2840,percent:0});
+ assert.deepEqual(JSON.parse(JSON.stringify(ctx.w2CompletionEstimate(8519,2840))),{date:"2026-12-27",count:2839,target:2839,percent:0});
+ console.log("W2 completion estimate: 28th/517 rolls to 27th/2840 as live remaining count falls");
 }
