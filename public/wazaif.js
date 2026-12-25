@@ -3344,9 +3344,9 @@ window.duroodWazaif={
  groupCountsAsDurood:()=>currentGroup().countAsDurood!==false
 };
 
-/* One outer Wazifa tab: first tap reveals its details; a quick second tap
-   opens the existing reader through its original action handler. */
-let wazifaOuterTabTap={summary:null,at:0};
+/* One outer Wazifa tab: first tap reveals its details; the very next tap
+   on that same tab opens its existing reader, with no timing requirement. */
+let wazifaOuterTabTap={summary:null};
 document.addEventListener("click",event=>{
  const summary=event.target?.closest?.("#wazaif-root .wz-accordion-heading");
  if(!summary)return;
@@ -3355,12 +3355,11 @@ document.addEventListener("click",event=>{
  if(!card||!details||state.mode!=="list")return;
  event.preventDefault();
  event.stopPropagation();
- if(event.detail===0){details.open=true;wazifaOuterTabTap={summary:null,at:0};return;}
- const now=Date.now();
- const second=wazifaOuterTabTap.summary===summary&&now>=wazifaOuterTabTap.at&&now-wazifaOuterTabTap.at<=700;
+ if(event.detail===0){details.open=true;wazifaOuterTabTap={summary:null};return;}
+ const second=wazifaOuterTabTap.summary===summary&&details.open;
  details.open=true;
- if(!second){wazifaOuterTabTap={summary,at:now};return;}
- wazifaOuterTabTap={summary:null,at:0};
+ if(!second){wazifaOuterTabTap={summary};return;}
+ wazifaOuterTabTap={summary:null};
  const launch=card.querySelector('[data-wazifa-action="read-personal"],[data-wazifa-action="read-group"]');
  if(launch&&!launch.disabled)launch.click();
 },true);
