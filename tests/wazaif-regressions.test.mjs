@@ -291,9 +291,11 @@ assert(rules.includes("wzAllowedContinuedDay"));
 assert(rules.includes("lastNumber"));
 assert(!rules.includes("getAfter(wzSequencePath(uid)).data.next == number"),
   "Reused W slots must not be denied just because the allocation event counter is higher");
-assert(rules.includes("getAfter(wzSequencePath(uid)).data.next == wzOldSequence(uid) + 1"),
+assert(rules.includes("let path=wzSequencePath(uid)") && rules.includes("let after=getAfter(path).data"),
+  "W slot allocation must reuse one sequence snapshot to stay within the Firestore expression budget");
+assert(rules.includes("after.next == previous + 1"),
   "Every W slot allocation must still advance the immutable event counter");
-assert(rules.includes("number == getAfter(wzSequencePath(uid)).data.get('lastNumber'"),
+assert(rules.includes("number == after.get('lastNumber',after.next)"),
   "The W number must match the serial explicitly assigned in the transaction");
 console.log("Wazifa regression checks passed (numbering, fixed continuation, dated totals, retry receipts).");
 
