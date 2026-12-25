@@ -109,18 +109,17 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
   });
   if((await getDoc(fixedCreate)).data().fixedLayoutVersion!==2)
     throw Error("New fixed Wazifa layout version was not saved");
-  console.log("W2_RULE_TEST_CLIENT_WRITES_DENIED_CALLABLE_ONLY");
-  // W2 edits must go through the authenticated callable; direct client patches,
-  // including a seemingly safe date/duration patch, are denied by Firestore.
-  await assertFails(updateDoc(fixedCreate,{endDate:"2027-01-04",durationDays:43,updatedAt:serverTimestamp()}));
-  await assertFails(updateDoc(fixedCreate,{startDate:"2026-11-24",endDate:"2027-01-05",durationDays:43,updatedAt:serverTimestamp()}));
+  console.log("W2_RULE_TEST_MINIMAL_DURATION_PATCH");
+  // Only the duration, end date and server timestamp can change on W2.
+  await assertSucceeds(updateDoc(fixedCreate,{endDate:"2027-01-04",durationDays:43,updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(fixedCreate,{startDate:"2026-11-24",endDate:"2027-01-05",durationDays:44,updatedAt:serverTimestamp()}));
   await assertFails(updateDoc(fixedCreate,{dailyLedger:{},endDate:"2027-01-05",durationDays:44,updatedAt:serverTimestamp()}));
   await assertFails(updateDoc(fixedCreate,{fixedLayoutVersion:3,updatedAt:serverTimestamp()}));
   const protectedW2=(await getDoc(fixedCreate)).data();
-  if(protectedW2.endDate!=="2027-01-02"||protectedW2.durationDays!==41||
+  if(protectedW2.endDate!=="2027-01-04"||protectedW2.durationDays!==43||
      protectedW2.total!==119592||protectedW2.dailyLedger[day].count!==2718||
      protectedW2.startDate!==day||protectedW2.goalSchedule[day]!==1000)
-    throw Error("Denied W2 browser write changed protected history or counters");
+    throw Error("W2 duration patch changed protected history or counters");
 
   await assertFails(updateDoc(privateRef,{wNumber:8,updatedAt:serverTimestamp()}));
   console.log("W1_RULE_TEST_STEP_6");await assertSucceeds(getDoc(privateRef));
