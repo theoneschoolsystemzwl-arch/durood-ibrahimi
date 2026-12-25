@@ -2204,7 +2204,13 @@ service cloud.firestore {
     }
     function wzLegacySerialAssignment(uid,wazifaId) {
       let d=request.resource.data;
-      return !('wNumber' in resource.data) &&
+      // This is a one-time metadata-only repair on a previously valid private
+      // document. Keep it ahead of the full ledger validator so large ledgers
+      // do not exhaust the Firestore expression budget.
+      return self(uid) && currentMember() && d.uid == uid &&
+        !('wNumber' in resource.data) &&
+        d.createdAt == resource.data.createdAt &&
+        d.updatedAt == request.time &&
         d.diff(resource.data).affectedKeys().hasOnly(['wNumber','updatedAt']) &&
         d.wNumber is int && wzAllocated(uid,wazifaId,d.wNumber);
     }
@@ -2301,9 +2307,9 @@ service cloud.firestore {
         wzAllocated(uid,wazifaId,request.resource.data.wNumber) &&
         request.resource.data.total == 0 && request.resource.data.today == 0 &&
         request.resource.data.createdAt == request.time;
-      allow update: if validWzFastW2Plan(uid) || validWzFastCount(uid) || validWzFastPeriod(uid) || validWzFastLegacyGoal(uid) ||
-        (validWzPrivate(uid) &&
-         (validWzPrivateChange() || wzLegacySerialAssignment(uid,wazifaId)));
+      allow update: if wzLegacySerialAssignment(uid,wazifaId) ||
+        validWzFastW2Plan(uid) || validWzFastCount(uid) || validWzFastPeriod(uid) || validWzFastLegacyGoal(uid) ||
+        (validWzPrivate(uid) && validWzPrivateChange());
       allow delete: if self(uid) && currentMember();
     }
 
