@@ -1726,7 +1726,7 @@ function refreshW2EstimatedDateLive(root,task,projectedTotal){
  const estimateRemaining=Math.max(0,plan.remainingCount-Math.max(0,(Number(projectedTotal)||0)-plan.total));
  const extraDays=estimateRemaining<=0?0:(dailyTarget>0?Math.ceil(estimateRemaining/dailyTarget):0);
  const scheduledEndDate=dayOk(task.endDate)?task.endDate:visibleWazifaPeriod(task).endDate;
- const estimated=estimateRemaining<=0?readingDay():(extraDays?addDays(readingDay(),extraDays):"");
+ const estimated=estimateRemaining<=0?readingDay():(extraDays?addDays(readingDay(),Math.max(0,extraDays-1)):"");
  const status=w2EstimatedDateStatus(estimated,scheduledEndDate);
  const progress=w2EstimatedDateProgress(estimateRemaining,plan.goal,extraDays);
  const old=root.querySelector('[data-wz-estimate-kind="estimated"]');
