@@ -254,7 +254,7 @@ function w2EstimateMarkup(remaining,dailyTarget,endDate=""){
  const dateStyle=dateColor?' style="color:'+dateColor+' !important"':"";
  const percent=e.percent;
  return '<div class="wz-stat wz-w2-estimate">'+
-  '<strong id="wz-estimate-date"'+dateClass+dateStyle+' dir="ltr">'+esc(e.date||"—")+'</strong>'+
+  '<strong id="wz-estimate-date" data-wz-estimate-date'+dateClass+dateStyle+' dir="ltr">'+esc(e.date||"—")+'</strong>'+
   '<div class="wz-w2-estimate-reading"><bdi id="wz-estimate-count" class="wz-w2-estimate-count">'+fmt(e.count)+'</bdi>'+
   '<span id="wz-estimate-percent" class="wz-w2-estimate-percent">'+Math.floor(percent)+'%</span></div>'+
   '<progress id="wz-estimate-bar" max="100" value="'+percent+'" aria-label="موجودہ مرحلے کی پیش رفت"></progress></div>';
@@ -262,14 +262,14 @@ function w2EstimateMarkup(remaining,dailyTarget,endDate=""){
 function fixedPlanMarkup(task,reader=false){
  const p=fixedPlan(task);if(!p)return "";
  const visible=visibleWazifaPeriod(task);
- const dateTile=(label,date)=>'<div class="wz-stat"><small>'+label+'</small><strong dir="ltr">'+esc(date)+'</strong></div>';
+ const dateTile=(label,date,attr="")=>'<div class="wz-stat"><small>'+label+'</small><strong dir="ltr"'+(attr?' '+attr:"")+'>'+esc(date)+'</strong></div>';
  const statTile=(label,value,id="",due)=>'<div class="wz-stat"'+(due?' data-wz-due="'+due+'"':"")+'><small>'+label+'</small><strong'+(id?' id="'+id+'"':'')+'>'+fmtSigned(value)+'</strong></div>';
  if(isWazifaTwo(task)){
   const dailyTarget=w2EstimateDailyTarget(task);
   const rows='<div class="wz-plan-row wz-plan-row-three">'+
    statTile("کل دن",p.days)+statTile("مکمل دن",p.elapsed)+statTile("باقی دن",p.remaining)+
    '</div><div class="wz-plan-row wz-plan-row-two">'+
-   dateTile("آغاز تاریخ",visible.startDate)+dateTile("اختتام تاریخ",visible.endDate||"جاری")+w2EstimateMarkup(p.remainingCount,dailyTarget,visible.endDate)+
+   dateTile("آغاز تاریخ",visible.startDate)+dateTile("اختتام تاریخ",visible.endDate||"جاری","data-wz-visible-end-date")+w2EstimateMarkup(p.remainingCount,dailyTarget,visible.endDate)+
    '</div>'+(reader?'<div class="wz-w2-summary-inline">'+
    '<div class="wz-five-target-row"><span class="wz-five-target-copy"><small>روزانہ ہدف</small><strong id="wz-five-target-detail" dir="ltr">'+fmtSigned(dailyTarget)+'</strong></span></div>'+
    heroStat("مجموعی ہدف",fmt(p.goal),"target","wz-hero-goal")+
@@ -1753,14 +1753,20 @@ function refreshHeroReader(){
   set("wz-fixed-total",fmt(total));set("wz-fixed-left",fmt(left));set("wz-fixed-percent",Math.floor(percent)+"%");
   const estimate=w2CompletionEstimate(left,w2EstimateDailyTarget(w));
   set("wz-estimate-date",estimate.date||"—");set("wz-estimate-count",fmt(estimate.count));
-  const estimateDateNode=root.querySelector("#wz-estimate-date");
-  if(estimateDateNode){
-   const status=w2EstimateDateStatus(estimate.date,visibleWazifaPeriod(w).endDate);
-   for(const name of ["late","on-time","early"])estimateDateNode.classList.toggle("wz-estimate-date-"+name,status===name);
-   const color=w2EstimateDateColor(status);
-   if(color)estimateDateNode.style.setProperty("color",color,"important");
-   else estimateDateNode.style.removeProperty("color");
-  }
+   const estimateDateNode=root.querySelector("[data-wz-estimate-date]");
+   const visibleEndDateNode=root.querySelector("[data-wz-visible-end-date]");
+   if(estimateDateNode){
+    // Compare the actual dates rendered in the two adjacent W2 date boxes.
+    const displayedEstimateDate=estimateDateNode.textContent.trim();
+    const displayedEndDate=visibleEndDateNode?.textContent.trim()||"";
+    const status=w2EstimateDateStatus(displayedEstimateDate,displayedEndDate);
+    for(const name of ["late","on-time","early"])estimateDateNode.classList.toggle("wz-estimate-date-"+name,status===name);
+    const color=w2EstimateDateColor(status);
+    if(color)estimateDateNode.style.setProperty("color",color,"important");
+    else estimateDateNode.style.removeProperty("color");
+    if(status)estimateDateNode.dataset.wzEstimateStatus=status;
+    else delete estimateDateNode.dataset.wzEstimateStatus;
+   }
   const estimatePercent=estimate.target?Math.min(100,Math.max(0,(estimate.target-estimate.count)*100/estimate.target)):100;
   const estimateBar=root.querySelector("#wz-estimate-bar");if(estimateBar&&estimateBar.value!==estimatePercent)estimateBar.value=estimatePercent;
   set("wz-estimate-percent",Math.floor(estimatePercent)+"%");
