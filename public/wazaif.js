@@ -1,4 +1,4 @@
-// W2 estimate date colors compare the calculated finish date directly with the task endDate.
+// W2 estimate date colors compare with the same visible end date shown in the W2 card/reader.
 // Authenticated Wazaif: one owner-controlled group task and private member tasks.
 // No personal task is ever stored in another member's browser or Firestore path.
 import {auth,db} from "./firebase-client.js";
@@ -268,7 +268,7 @@ function fixedPlanMarkup(task,reader=false){
   const rows='<div class="wz-plan-row wz-plan-row-three">'+
    statTile("کل دن",p.days)+statTile("مکمل دن",p.elapsed)+statTile("باقی دن",p.remaining)+
    '</div><div class="wz-plan-row wz-plan-row-two">'+
-   dateTile("آغاز تاریخ",visible.startDate)+dateTile("اختتام تاریخ",visible.endDate||"جاری")+w2EstimateMarkup(p.remainingCount,dailyTarget,task.endDate)+
+   dateTile("آغاز تاریخ",visible.startDate)+dateTile("اختتام تاریخ",visible.endDate||"جاری")+w2EstimateMarkup(p.remainingCount,dailyTarget,visible.endDate)+
    '</div>'+(reader?'<div class="wz-w2-summary-inline">'+
    '<div class="wz-five-target-row"><span class="wz-five-target-copy"><small>روزانہ ہدف</small><strong id="wz-five-target-detail" dir="ltr">'+fmtSigned(dailyTarget)+'</strong></span></div>'+
    heroStat("مجموعی ہدف",fmt(p.goal),"target","wz-hero-goal")+
@@ -1748,13 +1748,13 @@ function refreshHeroReader(){
  const save=root.querySelector('[data-wazifa-action="save-taps"]');
  if(save)save.disabled=state.tapBusy||state.tapQueue===0;
  set("wz-hero-total",fmt(total));set("wz-hero-left",fmt(left));set("wz-hero-goal",fmt(s.totalGoal));
- if(!group&&(Number(w?.wNumber)===2||["W-2","W2"].includes(String(w?.wNumber??"").trim().toUpperCase())||Number(w?.fixedLayoutVersion)===2)){
+ if(!group&&isWazifaTwo(w)){
   set("wz-fixed-total",fmt(total));set("wz-fixed-left",fmt(left));set("wz-fixed-percent",Math.floor(percent)+"%");
   const estimate=w2CompletionEstimate(left,w2EstimateDailyTarget(w));
   set("wz-estimate-date",estimate.date||"—");set("wz-estimate-count",fmt(estimate.count));
   const estimateDateNode=root.querySelector("#wz-estimate-date");
   if(estimateDateNode){
-   const status=w2EstimateDateStatus(estimate.date,w.endDate);
+   const status=w2EstimateDateStatus(estimate.date,visibleWazifaPeriod(w).endDate);
    for(const name of ["late","on-time","early"])estimateDateNode.classList.toggle("wz-estimate-date-"+name,status===name);
    const color=w2EstimateDateColor(status);
    if(color)estimateDateNode.style.setProperty("color",color,"important");
