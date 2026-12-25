@@ -1248,6 +1248,20 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  console.log("W2 estimate date colors: late/red, equal/green, early/yellow passed");
 }
 
+// W2 identification: recognize the common hyphenated English title as W2.
+{
+ const start=source.indexOf("function isWazifaTwo("),end=source.indexOf("function fixedPlan(",start);
+ assert(start>=0&&end>start);
+ const ctx=vm.createContext({});
+ vm.runInContext(source.slice(start,end),ctx);
+ assert.equal(ctx.isWazifaTwo({title:"Ayat-ul-Kursi"}),true);
+ assert.equal(ctx.isWazifaTwo({title:"Ayatul Kursi"}),true);
+ assert.equal(ctx.isWazifaTwo({title:"آیت الکرسی"}),true);
+ assert.equal(ctx.isWazifaTwo({title:"آية الكرسي"}),true);
+ assert.equal(ctx.isWazifaTwo({title:"Other Wazifa"}),false);
+ console.log("W2 identity: common Ayat-ul-Kursi title variants passed");
+}
+
 // W2 completion estimate: finish date/count segment is derived from the live remaining balance.
 {
  assert(source.includes("function w2EstimateDailyTarget("));
