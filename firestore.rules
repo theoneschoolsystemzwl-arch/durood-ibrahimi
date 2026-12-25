@@ -2086,16 +2086,15 @@ service cloud.firestore {
     // end date and duration. All counters, dates of origin, goal and history stay fixed.
     function validWzFastW2Plan(uid) {
       let d=request.resource.data;
-      let changed=d.diff(resource.data).affectedKeys();
-      return changed.hasAny(['endDate','durationDays']) &&
-        changed.hasOnly(['endDate','durationDays','updatedAt']) &&
-        self(uid) && currentMember() &&
-        d.uid == uid && d.updatedAt == request.time &&
-        resource.data.kind == 'fixed' && d.kind == 'fixed' &&
-        resource.data.get('wNumber',0) == 2 &&
+      // Reject every non-W2 document before diffing its potentially large ledger.
+      return resource.data.get('wNumber',0) == 2 &&
         resource.data.get('fixedLayoutVersion',0) == 2 &&
+        resource.data.kind == 'fixed' &&
         d.get('wNumber',0) == 2 &&
         d.get('fixedLayoutVersion',0) == 2 &&
+        d.kind == 'fixed' &&
+        self(uid) && currentMember() &&
+        d.uid == uid && d.updatedAt == request.time &&
         d.createdAt == resource.data.createdAt &&
         d.startDate == resource.data.startDate &&
         d.goal == resource.data.goal &&
@@ -2105,7 +2104,9 @@ service cloud.firestore {
         d.durationDays is int && d.durationDays >= 1 && d.durationDays <= 3650 &&
         wzDate(d.startDate) && wzDate(d.endDate) &&
         d.endDate >= resource.data.endDate &&
-        d.durationDays >= resource.data.get('durationDays',1);
+        d.durationDays >= resource.data.get('durationDays',1) &&
+        d.diff(resource.data).affectedKeys().hasAny(['endDate','durationDays']) &&
+        d.diff(resource.data).affectedKeys().hasOnly(['endDate','durationDays','updatedAt']);
     }
     // A count-only patch cannot alter the immutable, already validated
     // Wazifa text, plan, dates, membership or ownership. Check its compact
