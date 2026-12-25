@@ -249,7 +249,7 @@ function w2EstimateMarkup(remaining,dailyTarget,endDate=""){
  const boxClass=status?" wz-w2-estimate-"+status:"";
  const percent=e.percent;
  return '<div class="wz-stat wz-w2-estimate'+boxClass+'" data-wz-estimate-box>'+
-  '<strong id="wz-estimate-date" data-wz-estimate-date'+dateClass+dateStyle+' dir="ltr">'+esc(e.date||"—")+'</strong>'+
+  '<strong id="wz-estimate-date" data-wz-estimate-date dir="ltr">'+esc(e.date||"—")+'</strong>'+
   '<div class="wz-w2-estimate-reading"><bdi id="wz-estimate-count" class="wz-w2-estimate-count">'+fmt(e.count)+'</bdi>'+
   '<span id="wz-estimate-percent" class="wz-w2-estimate-percent">'+Math.floor(percent)+'%</span></div>'+
   '<progress id="wz-estimate-bar" max="100" value="'+percent+'" aria-label="موجودہ مرحلے کی پیش رفت"></progress></div>';
