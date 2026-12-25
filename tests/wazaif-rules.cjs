@@ -96,14 +96,28 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
   console.log("W1_RULE_TEST_FIXED_LAYOUT_CREATE");
   await assertSucceeds(runTransaction(member,async tx=>{
     const seq=await tx.get(memberSeq);
+    const ledger=Object.fromEntries(Array.from({length:44},(_,i)=>{
+      const date=new Date(Date.UTC(2026,10,23+i)).toISOString().slice(0,10);
+      return [date,{count:2718,durationMs:1000,intervals:1,tasbihCount:2718,manualCount:0}];
+    }));
     tx.set(fixedCreate,{...personal,kind:"fixed",goal:1000,startDate:day,
       endDate:"2027-01-02",durationDays:41,fixedLayoutVersion:2,
-      total:0,today:0,day,wNumber:2,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+      dailyLedger:ledger,goalSchedule:{[day]:1000},
+      total:119592,today:2718,day,wNumber:2,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
     tx.update(memberSeq,{next:seq.data().next+1,lastNumber:2,
       lastItemId:fixedCreate.id,updatedAt:serverTimestamp()});
   }));
   if((await getDoc(fixedCreate)).data().fixedLayoutVersion!==2)
     throw Error("New fixed Wazifa layout version was not saved");
+  console.log("W2_RULE_TEST_EXTEND_41_TO_43");
+  await assertSucceeds(updateDoc(fixedCreate,{endDate:"2027-01-04",durationDays:43,updatedAt:serverTimestamp()}));
+  const extended=(await getDoc(fixedCreate)).data();
+  if(extended.endDate!=="2027-01-04"||extended.durationDays!==43||
+     extended.total!==119592||extended.dailyLedger[day].count!==2718||
+     extended.startDate!==day||extended.goalSchedule[day]!==1000)
+    throw Error("W2 plan extension changed protected history or counters");
+  await assertFails(updateDoc(fixedCreate,{startDate:"2026-11-24",endDate:"2027-01-05",durationDays:43,updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(fixedCreate,{dailyLedger:{},endDate:"2027-01-05",durationDays:44,updatedAt:serverTimestamp()}));
   await assertFails(updateDoc(fixedCreate,{fixedLayoutVersion:3,updatedAt:serverTimestamp()}));
 
   await assertFails(updateDoc(privateRef,{wNumber:8,updatedAt:serverTimestamp()}));
