@@ -242,13 +242,18 @@ function w2EstimateDateStatus(estimatedDate,endDate){
  if(estimatedDate===endDate)return "on-time";
  return "early";
 }
+function w2EstimateDateColor(status){
+ return status==="late"?"#dc2626":status==="on-time"?"#16a34a":status==="early"?"#d6a20b":"";
+}
 function w2EstimateMarkup(remaining,dailyTarget,endDate=""){
  const e=w2CompletionEstimate(remaining,dailyTarget);
  const status=w2EstimateDateStatus(e.date,endDate);
  const dateClass=status?" class=\"wz-estimate-date-"+status+"\"":"";
+ const dateColor=w2EstimateDateColor(status);
+ const dateStyle=dateColor?' style="color:'+dateColor+' !important"':"";
  const percent=e.percent;
  return '<div class="wz-stat wz-w2-estimate">'+
-  '<strong id="wz-estimate-date"'+dateClass+' dir="ltr">'+esc(e.date||"—")+'</strong>'+
+  '<strong id="wz-estimate-date"'+dateClass+dateStyle+' dir="ltr">'+esc(e.date||"—")+'</strong>'+
   '<div class="wz-w2-estimate-reading"><bdi id="wz-estimate-count" class="wz-w2-estimate-count">'+fmt(e.count)+'</bdi>'+
   '<span id="wz-estimate-percent" class="wz-w2-estimate-percent">'+Math.floor(percent)+'%</span></div>'+
   '<progress id="wz-estimate-bar" max="100" value="'+percent+'" aria-label="موجودہ مرحلے کی پیش رفت"></progress></div>';
@@ -1751,6 +1756,9 @@ function refreshHeroReader(){
   if(estimateDateNode){
    const status=w2EstimateDateStatus(estimate.date,visibleWazifaPeriod(w).endDate);
    for(const name of ["late","on-time","early"])estimateDateNode.classList.toggle("wz-estimate-date-"+name,status===name);
+   const color=w2EstimateDateColor(status);
+   if(color)estimateDateNode.style.setProperty("color",color,"important");
+   else estimateDateNode.style.removeProperty("color");
   }
   const estimatePercent=estimate.target?Math.min(100,Math.max(0,(estimate.target-estimate.count)*100/estimate.target)):100;
   const estimateBar=root.querySelector("#wz-estimate-bar");if(estimateBar&&estimateBar.value!==estimatePercent)estimateBar.value=estimatePercent;
