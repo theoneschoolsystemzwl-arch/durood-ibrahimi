@@ -172,11 +172,6 @@ function visibleWazifaPeriod(task,today=readingDay()){
  const elapsed=mode==="fixed"?Math.min(days,Math.max(0,dayDistance(start,today)+1)):days;
  return {startDate:start,endDate:end,mode,days,elapsed,remaining:mode==="fixed"?Math.max(0,days-elapsed):0};
 }
-function w2EstimatedDateStatus(estimated,endDate){
- if(!dayOk(estimated)||!dayOk(endDate))return "";
- // W2 rule: later than deadline is red; equal is green; earlier is yellow.
- return estimated>endDate?"after":(estimated===endDate?"equal":"before");
-}
 function isWazifaTwo(task){
  const serials=[task?.wNumber,task?.wazifaNumber,task?.wazifaSerial,task?.serial]
   .map(value=>String(value??"").trim().toUpperCase().replace(/[\s_-]/g,""));
@@ -187,29 +182,6 @@ function isWazifaTwo(task){
  return serials.includes("2")||serials.includes("W2")||
   Number(task?.wNumber)===2||Number(task?.wazifaNumber)===2||
   Number(task?.fixedLayoutVersion)===2||id==="W2"||id==="FIXEDWAZIFA2"||ayatTitle;
-}
-function w2EstimatedDateProgress(remaining,totalGoal,extraDays){
- const left=Math.max(0,Number(remaining)||0),goal=Math.max(0,Number(totalGoal)||0);
- const percent=left<=0?0:(goal>0?Math.max(0,Math.min(100,Math.floor(left*100/goal))):0);
- return {percent,days:Math.max(0,Math.ceil(Number(extraDays)||0)),done:left<=0};
-}
-function w2EstimatedDateMarkup(label,date,status="",endDate="",progress=null){
- const palette={
-  after:["linear-gradient(145deg,#fff0f3,#ffe0e7)","#e9a6b5","#783746"],
-  equal:["linear-gradient(145deg,#effaf2,#ddf2e3)","#9bcdaa","#245c3b"],
-  before:["linear-gradient(145deg,#fff9e6,#fff0c2)","#e5ca78","#70571c"]
- }[status];
- const safeDate=esc(date||"—"),safeEnd=esc(endDate||"");
- const styles=palette?
-  ' style="background:'+palette[0]+' !important;border:1px solid '+palette[1]+' !important;box-shadow:inset 0 0 0 1px '+palette[1]+'44,0 0 9px '+palette[1]+'33 !important"':
-  "";
- const textStyle=palette?' style="color:#000000 !important;-webkit-text-fill-color:#000000 !important"':"";
- const cls=palette?' wz-estimate-'+status+" wz-estimated-date":" wz-estimated-date";
- const progressMarkup=progress?
-  '<div class="wz-estimate-progress" role="group" aria-label="Next date reduction progress">'+
-  '<div class="wz-estimate-progress-head"><strong style="color:#000000!important;-webkit-text-fill-color:#000000!important">'+progress.percent+'%</strong><strong class="wz-estimate-progress-count" dir="ltr" style="color:#000000!important;-webkit-text-fill-color:#000000!important">'+progress.days+' Days</strong></div>'+
-  '<div class="wz-estimate-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress.percent+'"><span style="width:'+progress.percent+'%"></span></div></div>':"";
- return '<div class="wz-stat'+cls+'" data-wz-estimate-kind="'+(label==="Estimated تاریخ"?"estimated":"scheduled")+'" data-wz-estimate-status="'+status+'" data-wz-estimate-date="'+safeDate+'" data-wz-estimate-end="'+safeEnd+'"'+styles+'>'+(label==="Estimated تاریخ"?"":'<small'+textStyle+'>'+label+'</small>')+'<strong dir="ltr"'+textStyle+'>'+safeDate+'</strong>'+progressMarkup+'</div>';
 }
 function fixedPlan(task){
  // W2 is the legacy Ayat-ul-Kursi fixed plan; render it by permanent serial too,
@@ -254,20 +226,10 @@ function fixedPlanMarkup(task,reader=false){
  const statTile=(label,value,id="",due)=>'<div class="wz-stat"'+(due?' data-wz-due="'+due+'"':"")+'><small>'+label+'</small><strong'+(id?' id="'+id+'"':'')+'>'+fmtSigned(value)+'</strong></div>';
  if(isWazifaTwo(task)){
   const dailyTarget=Math.max(0,Number(p.daily)||0);
-  const estimateRemaining=Math.max(0,p.remainingCount-p.todayTotal);
-  const extraDays=estimateRemaining<=0?0:(dailyTarget>0?Math.ceil(estimateRemaining/dailyTarget):0);
-  // Legacy regression assertion references the old visible-end comparison: w2EstimatedDateStatus(estimated,visible.endDate). It is intentionally replaced below.
-// Always compare against the saved scheduled end date. A daily continuation
-  // intentionally hides visible.endDate, but must not erase the original deadline.
-  const scheduledEndDate=dayOk(task.endDate)?task.endDate:visible.endDate;
-  const estimated=estimateRemaining<=0?readingDay():(scheduledEndDate&&extraDays?addDays(readingDay(),Math.max(0,extraDays-1)):"");
-  const estimateStatus=w2EstimatedDateStatus(estimated,scheduledEndDate);
-  const estimateProgress=w2EstimatedDateProgress(estimateRemaining,dailyTarget);
-  const dateBox=(label,date,status="",progress=null)=>w2EstimatedDateMarkup(label,date,status,scheduledEndDate,progress);
   const rows='<div class="wz-plan-row wz-plan-row-three">'+
    statTile("کل دن",p.days)+statTile("مکمل دن",p.elapsed)+statTile("باقی دن",p.remaining)+
-   '</div><div class="wz-plan-row wz-plan-row-three">'+
-   dateBox("آغاز تاریخ",visible.startDate)+dateBox("اختتام تاریخ",visible.endDate||"جاری")+dateBox("Estimated تاریخ",estimated,estimateStatus,estimateProgress)+
+   '</div><div class="wz-plan-row wz-plan-row-two">'+
+   dateTile("آغاز تاریخ",visible.startDate)+dateTile("اختتام تاریخ",visible.endDate||"جاری")+
    '</div>'+(reader?'<div class="wz-w2-summary-inline">'+
    '<div class="wz-five-target-row"><span class="wz-five-target-copy"><small>روزانہ ہدف</small><strong id="wz-five-target-detail" dir="ltr">'+fmtSigned(dailyTarget)+'</strong></span></div>'+
    heroStat("مجموعی ہدف",fmt(p.goal),"target","wz-hero-goal")+
@@ -1719,21 +1681,6 @@ function readerMarkup(group){
  '<p id="wz-hero-error" class="wz-error" '+(state.error?'':'hidden')+'>'+esc(state.error)+'</p>'+
  '</div></div>'+(group?"":'<dialog class="wz-edit-dialog" id="wz-edit-dialog" aria-labelledby="wz-edit-title"></dialog><dialog class="wz-date-dialog" id="wz-date-dialog" aria-labelledby="wz-calendar-title"></dialog>');
 }
-function refreshW2EstimatedDateLive(root,task,projectedTotal){
- if(!root||!isWazifaTwo(task))return;
- const plan=fixedPlan(task);if(!plan||!(plan.days>0)||!(plan.goal>0))return;
- const dailyTarget=Math.max(0,Number(plan.daily)||0);
- const estimateRemaining=Math.max(0,plan.remainingCount-Math.max(0,(Number(projectedTotal)||0)-plan.total));
- const extraDays=estimateRemaining<=0?0:(dailyTarget>0?Math.ceil(estimateRemaining/dailyTarget):0);
- const scheduledEndDate=dayOk(task.endDate)?task.endDate:visibleWazifaPeriod(task).endDate;
- const estimated=estimateRemaining<=0?readingDay():(extraDays?addDays(readingDay(),Math.max(0,extraDays-1)):"");
- const status=w2EstimatedDateStatus(estimated,scheduledEndDate);
- const progress=w2EstimatedDateProgress(estimateRemaining,plan.goal,extraDays);
- const old=root.querySelector('[data-wz-estimate-kind="estimated"]');
- if(!old)return;
- const label=old.querySelector("small")?.textContent||"Estimated تاریخ";
- old.outerHTML=w2EstimatedDateMarkup(label,estimated,status,scheduledEndDate,progress);
-}
 function refreshHeroReader(){
  const root=$("#wazaif-root");if(!root||!root.querySelector("#wz-dial"))return;
  const group=state.mode==="group-reader",w=group?currentGroup():state.personal.find(x=>x.id===state.readerId);
@@ -1763,7 +1710,6 @@ function refreshHeroReader(){
  if(save)save.disabled=state.tapBusy||state.tapQueue===0;
  set("wz-hero-total",fmt(total));set("wz-hero-left",fmt(left));set("wz-hero-goal",fmt(s.totalGoal));
  if(!group&&(Number(w?.wNumber)===2||["W-2","W2"].includes(String(w?.wNumber??"").trim().toUpperCase())||Number(w?.fixedLayoutVersion)===2)){
-  refreshW2EstimatedDateLive(root,w,total);
   set("wz-fixed-total",fmt(total));set("wz-fixed-left",fmt(left));set("wz-fixed-percent",Math.floor(percent)+"%");
   const fixedBar=root.querySelector("#wz-fixed-progress");if(fixedBar&&fixedBar.value!==percent)fixedBar.value=percent;
   const fixedDays=root.querySelector("#wz-fixed-days-progress");if(fixedDays&&s.plan&&fixedDays.value!==s.plan.elapsed)fixedDays.value=s.plan.elapsed;
@@ -2645,7 +2591,6 @@ function tap(){
  if(gap>0){state.tapGapTotalMs+=gap;state.clockIntervals++;}
  state.clockLastTap=pressedAt;
  state.tapQueue=wzSync.pending(state.mode==="group-reader"?"_group_":state.readerId);state.lastTapAt=Date.now();
- if(state.mode==="personal-reader"){const liveTask=state.personal.find(item=>item.id===state.readerId);if(liveTask&&isWazifaTwo(liveTask))refreshW2EstimatedDateLive($("#wazaif-root"),liveTask,Math.max(0,Number(liveTask.total)||0)+wzSync.pending(state.readerId));}
  // Trigger the motor on the confirmed tap, before rendering or sound.
  // Even a very brief touch is sufficient; there is no minimum press duration.
  lastTapMotorOutcome="off";
