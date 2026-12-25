@@ -1298,12 +1298,15 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
 
  assert(!wazifaCss.includes("#wz-estimate-date.wz-estimate-date-late"));
  assert(source.includes('set("wz-estimate-count",fmt(estimate.count))'));
+ assert(source.includes('set("wz-estimate-days",fmt(estimate.days)+" دن")'));
+ assert(source.includes('id="wz-estimate-days" class="wz-w2-estimate-days"'));
+ assert(wazifaCss.includes(".wz-fixed-v2 .wz-w2-estimate-days{"));
  assert(source.includes('root.querySelector("#wz-estimate-bar")'));
  assert(fs.readFileSync("public/wazaif.css","utf8").includes(".wz-fixed-v2 .wz-plan-row-two{grid-template-columns:repeat(3,minmax(0,1fr))}"));
  const ctx=vm.createContext({readingDay:()=>"2026-12-25",addDays:(d,n)=>new Date(Date.parse(d+"T12:00:00Z")+n*86400000).toISOString().slice(0,10),Math,Number});
  vm.runInContext(source.slice(source.indexOf("function w2CompletionEstimate("),source.indexOf("function w2EstimateMarkup(")),ctx);
- assert.deepEqual(JSON.parse(JSON.stringify(ctx.w2CompletionEstimate(9037,2840))),{date:"2026-12-28",count:517,target:2840,percent:81.79577464788733});
- assert.deepEqual(JSON.parse(JSON.stringify(ctx.w2CompletionEstimate(8520,2840))),{date:"2026-12-27",count:2840,target:2840,percent:0});
- assert.deepEqual(JSON.parse(JSON.stringify(ctx.w2CompletionEstimate(8519,2840))),{date:"2026-12-27",count:2839,target:2840,percent:0.035211267605633804});
+ assert.deepEqual(JSON.parse(JSON.stringify(ctx.w2CompletionEstimate(9037,2840))),{date:"2026-12-28",count:517,target:2840,percent:81.79577464788733,days:4});
+ assert.deepEqual(JSON.parse(JSON.stringify(ctx.w2CompletionEstimate(8520,2840))),{date:"2026-12-27",count:2840,target:2840,percent:0,days:3});
+ assert.deepEqual(JSON.parse(JSON.stringify(ctx.w2CompletionEstimate(8519,2840))),{date:"2026-12-27",count:2839,target:2840,percent:0.035211267605633804,days:3});
  console.log("W2 completion estimate: 28th/517 rolls to 27th/2840 as live remaining count falls");
 }
