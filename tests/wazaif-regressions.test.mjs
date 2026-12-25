@@ -1290,6 +1290,12 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert(wazifaCss.includes(".wz-w2-estimate.wz-w2-estimate-late *{color:#dc2626!important}"));
  assert(wazifaCss.includes(".wz-w2-estimate.wz-w2-estimate-on-time *{color:#16a34a!important}"));
  assert(wazifaCss.includes(".wz-w2-estimate.wz-w2-estimate-early *{color:#d6a20b!important}"));
+ assert(wazifaCss.includes("@keyframes wz-w2-estimate-red-blink"));
+ assert(wazifaCss.includes(".wz-fixed-v2 .wz-w2-estimate.wz-w2-estimate-late :is(strong,bdi,span,small)"));
+ assert(wazifaCss.includes("animation:wz-w2-estimate-red-blink 1s steps(1,end) infinite"));
+ assert(wazifaCss.includes("@media(prefers-reduced-motion:reduce)"));
+ assert(wazifaCss.includes("animation:none;"));
+
  assert(!wazifaCss.includes("#wz-estimate-date.wz-estimate-date-late"));
  assert(source.includes('set("wz-estimate-count",fmt(estimate.count))'));
  assert(source.includes('root.querySelector("#wz-estimate-bar")'));
