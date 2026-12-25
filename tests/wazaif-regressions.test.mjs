@@ -1235,66 +1235,15 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
 }
 
 
-// W2 estimated-date colors: later is red, equal is green, earlier is yellow.
-// Test actual markup too, so a correct comparison cannot pass while the card
-// still renders an uncoloured tile.
+// W2 dashboard: Estimated Date box and all related calculation/refresh code are removed.
 {
- const a=Math.min(source.indexOf("function w2EstimatedDateStatus("),source.indexOf("function w2EstimatedDateProgress("));
- const b=source.indexOf("function fixedPlan(",a);
- assert(a>=0&&b>a,"W2 estimated-date rendering helpers missing");
- const ctx=vm.createContext({
-  dayOk:s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T12:00:00Z")),
-  esc:s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),
-  Date,
-  fmt:s=>String(s)
- });
- vm.runInContext(source.slice(a,b),ctx);
- const helpers=vm.runInContext("({w2EstimatedDateStatus,isWazifaTwo,w2EstimatedDateProgress,w2EstimatedDateMarkup})",ctx);
- assert.equal(helpers.w2EstimatedDateStatus("2026-12-29","2026-12-25"),"after");
- assert.equal(helpers.w2EstimatedDateStatus("2026-12-25","2026-12-25"),"equal");
- assert.equal(helpers.w2EstimatedDateStatus("2026-12-20","2026-12-25"),"before");
- assert.equal(helpers.w2EstimatedDateStatus("","2026-12-25"),"");
- assert.equal(helpers.isWazifaTwo({wNumber:2}),true);
- assert.equal(helpers.isWazifaTwo({id:"FixedWazifa2"}),true);
- assert.equal(helpers.isWazifaTwo({title:"آیت الکرسی"}),true);
- assert.equal(helpers.isWazifaTwo({title:"عام روزانہ وظیفہ"}),false);
- const later=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-29","after","2026-12-25");
- const equal=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-25","equal","2026-12-25");
- const earlier=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-20","before","2026-12-25");
- const remainingExample=helpers.w2EstimatedDateProgress(9000,125000,4);
- assert.equal(remainingExample.percent,7,"Show remaining count as a whole percentage of the total goal");
- assert.equal(remainingExample.days,4,"Show four days for 9,000 remaining at a daily target of 2,800");
- const withProgress=helpers.w2EstimatedDateMarkup("Estimated تاریخ","2026-12-29","after","2026-12-25",remainingExample);
- assert(!withProgress.includes("<small"),"Estimated caption is removed from the compact tile");
- assert(!later.includes("<small"),"Estimated caption is removed even without progress");
- assert(withProgress.includes('aria-valuenow="7"'));
- assert(withProgress.includes("width:7%"));
- assert(withProgress.includes('<strong class="wz-estimate-progress-count" dir="ltr" style="color:#000000!important;-webkit-text-fill-color:#000000!important">4 Days</strong>'));
- assert(!withProgress.includes("اگلے دن کی کمی"));
- assert(!withProgress.includes("باقی"));
- assert(withProgress.includes('<strong style="color:#000000!important;-webkit-text-fill-color:#000000!important">7%</strong>'));
- assert(later.includes('data-wz-estimate-status="after"'));
- assert(later.includes("wz-estimate-after"));
- assert(later.includes("linear-gradient(145deg,#fff0f3,#ffe0e7) !important"));
- for(const markup of [equal]) {
-  assert(markup.includes('data-wz-estimate-status="equal"'));
-  assert(markup.includes("wz-estimate-equal"));
-  assert(markup.includes("linear-gradient(145deg,#effaf2,#ddf2e3) !important"));
- }
- assert(earlier.includes('data-wz-estimate-status="before"'));
- assert(earlier.includes("wz-estimate-before"));
- assert(earlier.includes("linear-gradient(145deg,#fff9e6,#fff0c2) !important"));
- assert(source.includes("w2EstimatedDateStatus(estimated,scheduledEndDate)"));
- assert(source.includes('function w2EstimatedDateMarkup(label,date,status="",endDate="",progress=null)'));
- assert(source.includes('dateBox("Estimated تاریخ",estimated,estimateStatus,estimateProgress)'));
- assert(source.includes("function refreshW2EstimatedDateLive(root,task,projectedTotal)"),"Live W2 estimate updater exists");
- assert(source.includes("refreshW2EstimatedDateLive(root,w,total);"),"Refresh W2 estimate after reader totals update");
- assert(source.includes("Number(liveTask.total)||0)+wzSync.pending(state.readerId)"),"Include unsaved live taps in W2 estimate");
- assert(source.includes("addDays(readingDay(),Math.max(0,extraDays-1))"),"Count today as day one in the W2 estimated finish date");
- assert(source.includes("const estimateRemaining=Math.max(0,plan.remainingCount-Math.max(0,(Number(projectedTotal)||0)-plan.total));"),"Calculate estimate from remaining balance without subtracting today twice");
- assert(source.includes("const dailyTarget=Math.max(0,Number(p.daily)||0);"),"Use the configured daily target for the initial remaining-days estimate");
- assert(source.includes("const dailyTarget=Math.max(0,Number(plan.daily)||0);"),"Use the configured daily target when refreshing the estimate live");
-  assert(source.includes("root.querySelector('[data-wz-estimate-kind=\"estimated\"]')"),"Live refresh targets only Estimated date tile");
-  assert(source.includes('data-wz-estimate-kind="estimated"'),"Estimated date tile has a unique target marker");
- console.log("W2 estimated date: comparison, remaining percentage, days, colors and live refresh passed");
+ assert(!source.includes("w2EstimatedDate"),"W2 Estimated Date calculation helpers must be removed");
+ assert(!source.includes("refreshW2EstimatedDateLive"),"W2 Estimated Date live updater must be removed");
+ assert(!source.includes("Estimated تاریخ"),"W2 Estimated Date tile must be removed");
+ assert(!source.includes("data-wz-estimate-kind"),"W2 Estimated Date DOM hooks must be removed");
+ assert(source.includes('dateTile("آغاز تاریخ",visible.startDate)+dateTile("اختتام تاریخ",visible.endDate||"جاری")'),
+  "W2 start and end date tiles remain available");
+ assert(css.includes(".wz-fixed-v2 .wz-plan-row-two{grid-template-columns:repeat(2,minmax(0,1fr))}"),
+  "W2 date row remains balanced after removing the third tile");
+ console.log("W2 Estimated Date: box, calculation, live refresh and styling removed; start/end dates retained");
 }
