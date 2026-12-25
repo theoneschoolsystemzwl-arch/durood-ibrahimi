@@ -1,0 +1,27 @@
+name: Validate W2 duration Save rules
+on:
+  pull_request:
+    paths:
+      - 'firestore.rules'
+      - 'tests/w2-plan-rules.cjs'
+      - 'firebase.json'
+  workflow_dispatch:
+jobs:
+  w2-duration-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Java 21 for Firestore Emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install isolated rules test dependencies
+        run: npm install --no-save --no-audit --no-fund firebase-tools@14 firebase@13.4.0 @firebase/rules-unit-testing@4
+      - name: Test W2-only duration update
+        run: npx firebase emulators:exec --only firestore --project demo-durood-w2 "node tests/w2-plan-rules.cjs"
