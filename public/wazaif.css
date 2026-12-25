@@ -528,12 +528,10 @@
 .wz-fixed-v2 .wz-w2-estimate progress{margin:2px 0 0}
 
 
-/* W2 estimated completion date vs. the plan's actual end date. */
-.wz-fixed-v2 #wz-estimate-date.wz-estimate-date-late{color:#dc2626}
-.wz-fixed-v2 #wz-estimate-date.wz-estimate-date-on-time{color:#16a34a}
-.wz-fixed-v2 #wz-estimate-date.wz-estimate-date-early{color:#d6a20b}
-
-/* W2 estimate date status colors must work in both dashboard cards and reader cards. */
-#wz-estimate-date.wz-estimate-date-late{color:#dc2626!important}
-#wz-estimate-date.wz-estimate-date-on-time{color:#16a34a!important}
-#wz-estimate-date.wz-estimate-date-early{color:#d6a20b!important}
+/* W2: color every font inside the Estimated Date tile using the visible end-date comparison. */
+.wz-w2-estimate.wz-w2-estimate-late,
+.wz-w2-estimate.wz-w2-estimate-late *{color:#dc2626!important}
+.wz-w2-estimate.wz-w2-estimate-on-time,
+.wz-w2-estimate.wz-w2-estimate-on-time *{color:#16a34a!important}
+.wz-w2-estimate.wz-w2-estimate-early,
+.wz-w2-estimate.wz-w2-estimate-early *{color:#d6a20b!important}
