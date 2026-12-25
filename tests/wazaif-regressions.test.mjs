@@ -1235,7 +1235,7 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
 }
 
 
-// W2 estimate date color compares its live finish date with the actual fixed-period end date.
+// W2 estimate date color compares the calculated finish date directly with the task endDate, including when a continuation is active.
 {
  const start=source.indexOf("function w2EstimateDateStatus("),end=source.indexOf("function w2EstimateMarkup(",start);
  const ctx=vm.createContext({dayOk:s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)});
@@ -1253,8 +1253,8 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert(source.includes("function w2EstimateDailyTarget("));
  assert(source.includes("function w2CompletionEstimate("));
  assert(source.includes("function w2EstimateDateStatus("));
- assert(source.includes('w2EstimateMarkup(p.remainingCount,dailyTarget,visible.endDate)'));
- assert(source.includes('visibleWazifaPeriod(w).endDate'));
+ assert(source.includes('w2EstimateMarkup(p.remainingCount,dailyTarget,task.endDate)'));
+ assert(source.includes('w2EstimateDateStatus(estimate.date,w.endDate)'));
  assert(wazifaCss.includes("#wz-estimate-date.wz-estimate-date-late{color:#dc2626}"));
  assert(wazifaCss.includes("#wz-estimate-date.wz-estimate-date-on-time{color:#16a34a}"));
  assert(wazifaCss.includes("#wz-estimate-date.wz-estimate-date-early{color:#d6a20b}"));
