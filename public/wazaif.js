@@ -1,3 +1,4 @@
+// W2 Estimated Date UI and calculation are intentionally removed; all other W2 counters remain unchanged.
 // Authenticated Wazaif: one owner-controlled group task and private member tasks.
 // No personal task is ever stored in another member's browser or Firestore path.
 import {auth,db} from "./firebase-client.js";
