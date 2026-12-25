@@ -1268,7 +1268,11 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert(source.includes("function w2CompletionEstimate("));
  assert(source.includes("function w2EstimateDateStatus("));
  assert(source.includes('w2EstimateMarkup(p.remainingCount,dailyTarget,visible.endDate)'));
- assert(source.includes('w2EstimateDateStatus(estimate.date,visibleWazifaPeriod(w).endDate)'));
+ assert(source.includes('root.querySelector("[data-wz-estimate-date]")'));
+  assert(source.includes('root.querySelector("[data-wz-visible-end-date]")'));
+  assert(source.includes('w2EstimateDateStatus(displayedEstimateDate,displayedEndDate)'));
+  assert(source.includes('dateTile("اختتام تاریخ",visible.endDate||"جاری","data-wz-visible-end-date")'));
+  assert(source.includes('data-wz-estimate-date'));
  assert(source.includes("if(!group&&isWazifaTwo(w)){"));
  // A continuation may display a different end date from the original task period.
  const dateCtx=vm.createContext({dayOk:s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)});
