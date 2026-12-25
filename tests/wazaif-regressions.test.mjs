@@ -1257,9 +1257,12 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert(source.includes('w2EstimateDateStatus(estimate.date,visibleWazifaPeriod(w).endDate)'));
  assert(source.includes("if(!group&&isWazifaTwo(w)){"));
  // A continuation may display a different end date from the original task period.
+ const dateCtx=vm.createContext({dayOk:s=>typeof s==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(s)});
+ vm.runInContext(source.slice(source.indexOf("function w2EstimateDateStatus("),source.indexOf("function w2EstimateDateColor(")),dateCtx);
+ const compareDate=dateCtx.w2EstimateDateStatus;
  const continuationEnd="2027-01-05",originalEnd="2026-12-28",estimated="2027-01-05";
- assert.equal(status(estimated,continuationEnd),"on-time","compare with the currently displayed continuation end date");
- assert.equal(status(estimated,originalEnd),"late","the original end date must not override the visible continuation end date");
+ assert.equal(compareDate(estimated,continuationEnd),"on-time","compare with the currently displayed continuation end date");
+ assert.equal(compareDate(estimated,originalEnd),"late","the original end date must not override the visible continuation end date");
  assert(wazifaCss.includes("#wz-estimate-date.wz-estimate-date-late{color:#dc2626}"));
  assert(wazifaCss.includes("#wz-estimate-date.wz-estimate-date-on-time{color:#16a34a}"));
  assert(wazifaCss.includes("#wz-estimate-date.wz-estimate-date-early{color:#d6a20b}"));
