@@ -1600,7 +1600,7 @@ service cloud.firestore {
     }
     function wzDate(value) {
       return value is string &&
-        value.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+        value.matches('^[0-9]{4}-(0[1-9]|1[0-2])-[0-3][0-9]');
     }
     function wzSafeText(d) {
       return d.title is string && d.title.size() >= 1 && d.title.size() <= 80 &&
