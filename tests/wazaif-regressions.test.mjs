@@ -1276,7 +1276,7 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert(source.includes("if(!group&&isWazifaTwo(w)){"));
  // A continuation may display a different end date from the original task period.
  const dateCtx=vm.createContext({dayOk:s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)});
- vm.runInContext(source.slice(source.indexOf("function w2EstimateDateStatus("),source.indexOf("function w2EstimateDateColor(")),dateCtx);
+ vm.runInContext(source.slice(source.indexOf("function w2EstimateDateStatus("),source.indexOf("function w2EstimateMarkup(")),dateCtx);
  const compareDate=dateCtx.w2EstimateDateStatus;
  const continuationEnd="2027-01-05",originalEnd="2026-12-28",estimated="2027-01-05";
  assert.equal(compareDate(estimated,continuationEnd),"on-time","compare with the currently displayed continuation end date");
@@ -1285,14 +1285,12 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert.equal(compareDate("2026-12-27","2026-12-25"),"late","27 Dec must be red against 25 Dec end");
  assert.equal(compareDate("2026-12-25","2026-12-25"),"on-time","equal dates must be green");
  assert.equal(compareDate("2026-12-23","2026-12-25"),"early","23 Dec must be yellow against 25 Dec end");
- const colorCtx=vm.createContext({});
- vm.runInContext(source.slice(source.indexOf("function w2EstimateDateColor("),source.indexOf("function w2EstimateMarkup(")),colorCtx);
- assert.equal(colorCtx.w2EstimateDateColor("late"),"#dc2626");
- assert.equal(colorCtx.w2EstimateDateColor("on-time"),"#16a34a");
- assert.equal(colorCtx.w2EstimateDateColor("early"),"#d6a20b");
- assert(wazifaCss.includes("#wz-estimate-date.wz-estimate-date-late{color:#dc2626}"));
- assert(wazifaCss.includes("#wz-estimate-date.wz-estimate-date-on-time{color:#16a34a}"));
- assert(wazifaCss.includes("#wz-estimate-date.wz-estimate-date-early{color:#d6a20b}"));
+ assert(source.includes('root.querySelector("[data-wz-estimate-box]")'));
+ assert(source.includes('estimateBoxNode.classList.toggle("wz-w2-estimate-"+name,status===name)'));
+ assert(wazifaCss.includes(".wz-w2-estimate.wz-w2-estimate-late *{color:#dc2626!important}"));
+ assert(wazifaCss.includes(".wz-w2-estimate.wz-w2-estimate-on-time *{color:#16a34a!important}"));
+ assert(wazifaCss.includes(".wz-w2-estimate.wz-w2-estimate-early *{color:#d6a20b!important}"));
+ assert(!wazifaCss.includes("#wz-estimate-date.wz-estimate-date-late"));
  assert(source.includes('set("wz-estimate-count",fmt(estimate.count))'));
  assert(source.includes('root.querySelector("#wz-estimate-bar")'));
  assert(fs.readFileSync("public/wazaif.css","utf8").includes(".wz-fixed-v2 .wz-plan-row-two{grid-template-columns:repeat(3,minmax(0,1fr))}"));
