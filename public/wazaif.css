@@ -504,7 +504,11 @@
 /* Isolated layout for W2 and newly-created personal fixed wazifas only. */
 .wz-fixed-v2 .wz-plan-row{display:grid;gap:5px;margin:0 0 5px}
 .wz-fixed-v2 .wz-plan-row-three{grid-template-columns:repeat(3,minmax(0,1fr))}
-.wz-fixed-v2 .wz-plan-row-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wz-fixed-v2 .wz-plan-row-two{grid-template-columns:repeat(3,minmax(0,1fr))}
+.wz-fixed-v2 .wz-w2-estimate{gap:2px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.wz-fixed-v2 .wz-w2-estimate-count{font-size:clamp(.78rem,3vw,1.05rem);font-weight:800;line-height:1.25}
+.wz-fixed-v2 .wz-w2-estimate progress{display:block;width:88%;height:5px;margin:3px 0 0;accent-color:#d5ad53}
+.wz-fixed-v2 .wz-w2-estimate-percent{font-size:.62rem;line-height:1;color:var(--wz-muted,#aaa)}
 .wz-fixed-v2 .wz-plan-row-four{grid-template-columns:repeat(4,minmax(0,1fr))}
 .wz-fixed-v2 .wz-plan-row .wz-stat{min-width:0;padding:6px 2px;min-height:48px}
 .wz-fixed-v2 .wz-plan-row .wz-stat small{font-size:clamp(.58rem,2.05vw,.78rem);line-height:1.35}
