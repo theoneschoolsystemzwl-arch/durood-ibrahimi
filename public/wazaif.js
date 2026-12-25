@@ -1,4 +1,4 @@
-// W2 Estimated Date UI and calculation are intentionally removed; all other W2 counters remain unchanged.
+// W2 estimate date colors compare the calculated finish date directly with the task endDate.
 // Authenticated Wazaif: one owner-controlled group task and private member tasks.
 // No personal task is ever stored in another member's browser or Firestore path.
 import {auth,db} from "./firebase-client.js";
@@ -268,7 +268,7 @@ function fixedPlanMarkup(task,reader=false){
   const rows='<div class="wz-plan-row wz-plan-row-three">'+
    statTile("کل دن",p.days)+statTile("مکمل دن",p.elapsed)+statTile("باقی دن",p.remaining)+
    '</div><div class="wz-plan-row wz-plan-row-two">'+
-   dateTile("آغاز تاریخ",visible.startDate)+dateTile("اختتام تاریخ",visible.endDate||"جاری")+w2EstimateMarkup(p.remainingCount,dailyTarget,visible.endDate)+
+   dateTile("آغاز تاریخ",visible.startDate)+dateTile("اختتام تاریخ",visible.endDate||"جاری")+w2EstimateMarkup(p.remainingCount,dailyTarget,task.endDate)+
    '</div>'+(reader?'<div class="wz-w2-summary-inline">'+
    '<div class="wz-five-target-row"><span class="wz-five-target-copy"><small>روزانہ ہدف</small><strong id="wz-five-target-detail" dir="ltr">'+fmtSigned(dailyTarget)+'</strong></span></div>'+
    heroStat("مجموعی ہدف",fmt(p.goal),"target","wz-hero-goal")+
@@ -1754,7 +1754,7 @@ function refreshHeroReader(){
   set("wz-estimate-date",estimate.date||"—");set("wz-estimate-count",fmt(estimate.count));
   const estimateDateNode=root.querySelector("#wz-estimate-date");
   if(estimateDateNode){
-   const status=w2EstimateDateStatus(estimate.date,visibleWazifaPeriod(w).endDate);
+   const status=w2EstimateDateStatus(estimate.date,w.endDate);
    for(const name of ["late","on-time","early"])estimateDateNode.classList.toggle("wz-estimate-date-"+name,status===name);
    const color=w2EstimateDateColor(status);
    if(color)estimateDateNode.style.setProperty("color",color,"important");
