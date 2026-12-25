@@ -260,7 +260,7 @@ function fixedPlanMarkup(task,reader=false){
 // Always compare against the saved scheduled end date. A daily continuation
   // intentionally hides visible.endDate, but must not erase the original deadline.
   const scheduledEndDate=dayOk(task.endDate)?task.endDate:visible.endDate;
-  const estimated=estimateRemaining<=0?readingDay():(scheduledEndDate&&extraDays?addDays(readingDay(),extraDays):"");
+  const estimated=estimateRemaining<=0?readingDay():(scheduledEndDate&&extraDays?addDays(readingDay(),Math.max(0,extraDays-1)):"");
   const estimateStatus=w2EstimatedDateStatus(estimated,scheduledEndDate);
   const estimateProgress=w2EstimatedDateProgress(estimateRemaining,dailyTarget);
   const dateBox=(label,date,status="",progress=null)=>w2EstimatedDateMarkup(label,date,status,scheduledEndDate,progress);
