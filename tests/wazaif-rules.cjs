@@ -93,18 +93,33 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
   if((await getDoc(privateRef)).data().wNumber!==1)throw Error("W-1 not assigned");
   // New fixed Wazifa creation includes the explicitly supported W2 layout version.
   const fixedCreate=doc(member,"memberWazaif",memberUid,"items","NewFixedWazifa001");
-  console.log("W1_RULE_TEST_FIXED_LAYOUT_CREATE");
-  await assertSucceeds(runTransaction(member,async tx=>{
-    const seq=await tx.get(memberSeq);
-    tx.set(fixedCreate,{...personal,kind:"fixed",goal:1000,startDate:day,
-      endDate:"2027-01-02",durationDays:41,fixedLayoutVersion:2,
-      total:0,today:0,day,wNumber:2,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
-    tx.update(memberSeq,{next:seq.data().next+1,lastNumber:2,
-      lastItemId:fixedCreate.id,updatedAt:serverTimestamp()});
+  console.log("W2_RULE_TEST_SEED_FIXTURE");
+  const ledger=Object.fromEntries(Array.from({length:44},(_,i)=>{
+    const date=new Date(Date.UTC(2026,10,23+i)).toISOString().slice(0,10);
+    return [date,{count:2718,durationMs:1000,intervals:1,tasbihCount:2718,manualCount:0}];
   }));
+  await env.withSecurityRulesDisabled(async ctx=>{
+    await setDoc(doc(ctx.firestore(),"memberWazaif",memberUid,"items",fixedCreate.id),{
+      ...personal,kind:"fixed",goal:1000,startDate:day,
+      endDate:"2027-01-02",durationDays:41,fixedLayoutVersion:2,
+      dailyLedger:ledger,goalSchedule:{[day]:1000},
+      total:119592,today:2718,day,wNumber:2,
+      createdAt:new Date(),updatedAt:new Date()
+    });
+  });
   if((await getDoc(fixedCreate)).data().fixedLayoutVersion!==2)
     throw Error("New fixed Wazifa layout version was not saved");
+  console.log("W2_RULE_TEST_MINIMAL_DURATION_PATCH");
+  // Only the duration, end date and server timestamp can change on W2.
+  await assertSucceeds(updateDoc(fixedCreate,{endDate:"2027-01-04",durationDays:43,updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(fixedCreate,{startDate:"2026-11-24",endDate:"2027-01-05",durationDays:44,updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(fixedCreate,{dailyLedger:{},endDate:"2027-01-05",durationDays:44,updatedAt:serverTimestamp()}));
   await assertFails(updateDoc(fixedCreate,{fixedLayoutVersion:3,updatedAt:serverTimestamp()}));
+  const protectedW2=(await getDoc(fixedCreate)).data();
+  if(protectedW2.endDate!=="2027-01-04"||protectedW2.durationDays!==43||
+     protectedW2.total!==119592||protectedW2.dailyLedger[day].count!==2718||
+     protectedW2.startDate!==day||protectedW2.goalSchedule[day]!==1000)
+    throw Error("W2 duration patch changed protected history or counters");
 
   await assertFails(updateDoc(privateRef,{wNumber:8,updatedAt:serverTimestamp()}));
   console.log("W1_RULE_TEST_STEP_6");await assertSucceeds(getDoc(privateRef));

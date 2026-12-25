@@ -192,6 +192,8 @@ exports.updateMyProfile = onCall({region,maxInstances:10},async request => {
 });
 
 
+
+
 // Production Durood counter. Only authenticated, active accounts may add readings.
 // Totals remain server-controlled and cannot be edited from the browser directly.
 exports.recordRecitations = onCall({region,maxInstances:20}, async request => {
