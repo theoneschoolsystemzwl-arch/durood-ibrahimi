@@ -1238,7 +1238,7 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
 // W2 estimate date color compares its live finish date with the actual fixed-period end date.
 {
  const start=source.indexOf("function w2EstimateDateStatus("),end=source.indexOf("function w2EstimateMarkup(",start);
- const ctx=vm.createContext({dayOk:s=>typeof s==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(s)});
+ const ctx=vm.createContext({dayOk:s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)});
  vm.runInContext(source.slice(start,end),ctx);
  const status=ctx.w2EstimateDateStatus;
  assert.equal(status("2026-12-29","2026-12-28"),"late","after end date is red");
