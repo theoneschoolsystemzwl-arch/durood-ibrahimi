@@ -1235,11 +1235,29 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
 }
 
 
+// W2 estimate date color compares its live finish date with the actual fixed-period end date.
+{
+ const start=source.indexOf("function w2EstimateDateStatus("),end=source.indexOf("function w2EstimateMarkup(",start);
+ const ctx=vm.createContext({dayOk:s=>typeof s==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(s)});
+ vm.runInContext(source.slice(start,end),ctx);
+ const status=ctx.w2EstimateDateStatus;
+ assert.equal(status("2026-12-29","2026-12-28"),"late","after end date is red");
+ assert.equal(status("2026-12-28","2026-12-28"),"on-time","same date is green");
+ assert.equal(status("2026-12-27","2026-12-28"),"early","before end date is yellow");
+ assert.equal(status("2026-12-27",""),"","no end date has no comparison color");
+ console.log("W2 estimate date colors: late/red, equal/green, early/yellow passed");
+}
+
 // W2 completion estimate: finish date/count segment is derived from the live remaining balance.
 {
  assert(source.includes("function w2EstimateDailyTarget("));
  assert(source.includes("function w2CompletionEstimate("));
- assert(source.includes('w2EstimateMarkup(p.remainingCount,dailyTarget)'));
+ assert(source.includes("function w2EstimateDateStatus("));
+ assert(source.includes('w2EstimateMarkup(p.remainingCount,dailyTarget,visible.endDate)'));
+ assert(source.includes('visibleWazifaPeriod(w).endDate'));
+ assert(wazifaCss.includes("#wz-estimate-date.wz-estimate-date-late{color:#dc2626}"));
+ assert(wazifaCss.includes("#wz-estimate-date.wz-estimate-date-on-time{color:#16a34a}"));
+ assert(wazifaCss.includes("#wz-estimate-date.wz-estimate-date-early{color:#d6a20b}"));
  assert(source.includes('set("wz-estimate-count",fmt(estimate.count))'));
  assert(source.includes('root.querySelector("#wz-estimate-bar")'));
  assert(fs.readFileSync("public/wazaif.css","utf8").includes(".wz-fixed-v2 .wz-plan-row-two{grid-template-columns:repeat(3,minmax(0,1fr))}"));
