@@ -2102,8 +2102,35 @@ service cloud.firestore {
         wzDate(d.startDate) && wzDate(d.endDate) &&
         d.endDate >= resource.data.endDate &&
         d.durationDays >= resource.data.get('durationDays',1) &&
-        d.diff(resource.data).affectedKeys().hasAny(['endDate','durationDays']) &&
-        d.diff(resource.data).affectedKeys().hasOnly(['endDate','durationDays','updatedAt']);
+        // Compare the small document key sets and every protected field directly.
+        // Avoid diffing a large dailyLedger/goalSchedule map: that can exceed
+        // Firestore's 1,000-expression budget for a valid two-field update.
+        d.keys().hasOnly(resource.data.keys()) &&
+        resource.data.keys().hasOnly(d.keys()) &&
+        d.title == resource.data.title &&
+        d.arabic == resource.data.arabic &&
+        d.instructions == resource.data.instructions &&
+        d.purpose == resource.data.purpose &&
+        d.kind == resource.data.kind &&
+        d.uid == resource.data.uid &&
+        d.startDate == resource.data.startDate &&
+        d.goal == resource.data.goal &&
+        d.total == resource.data.total &&
+        d.today == resource.data.today &&
+        d.day == resource.data.day &&
+        d.createdAt == resource.data.createdAt &&
+        d.fixedLayoutVersion == resource.data.fixedLayoutVersion &&
+        d.get('dailyLedger', {}) == resource.data.get('dailyLedger', {}) &&
+        d.get('goalSchedule', {}) == resource.data.get('goalSchedule', {}) &&
+        d.get('continueStartDate', null) == resource.data.get('continueStartDate', null) &&
+        d.get('continueDailyGoal', null) == resource.data.get('continueDailyGoal', null) &&
+        d.get('continueBaseTotal', null) == resource.data.get('continueBaseTotal', null) &&
+        d.get('continueGoalHistory', {}) == resource.data.get('continueGoalHistory', {}) &&
+        d.get('continuePeriods', []) == resource.data.get('continuePeriods', []) &&
+        d.get('lastReadingDay', null) == resource.data.get('lastReadingDay', null) &&
+        d.get('lastReadingSource', null) == resource.data.get('lastReadingSource', null) &&
+        d.get('pausePeriods', []) == resource.data.get('pausePeriods', []) &&
+        d.get('extraPhrases', []) == resource.data.get('extraPhrases', []);
     }
     // A count-only patch cannot alter the immutable, already validated
     // Wazifa text, plan, dates, membership or ownership. Check its compact
