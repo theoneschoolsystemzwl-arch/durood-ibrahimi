@@ -3363,3 +3363,5 @@ document.addEventListener("click",event=>{
  const launch=card.querySelector('[data-wazifa-action="read-personal"],[data-wazifa-action="read-group"]');
  if(launch&&!launch.disabled)launch.click();
 },true);
+
+// Hosting refresh: publish the already-merged W2 duration extension fix.
