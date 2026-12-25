@@ -526,3 +526,9 @@
 .wz-fixed-v2 .wz-w2-estimate-reading{display:flex;align-items:center;justify-content:center;gap:7px;line-height:1.1}
 .wz-fixed-v2 .wz-w2-estimate-percent{font-size:.68rem;font-weight:800;line-height:1;color:var(--wz-muted,#aaa)}
 .wz-fixed-v2 .wz-w2-estimate progress{margin:2px 0 0}
+
+
+/* W2 estimated completion date vs. the plan's actual end date. */
+.wz-fixed-v2 #wz-estimate-date.wz-estimate-date-late{color:#dc2626}
+.wz-fixed-v2 #wz-estimate-date.wz-estimate-date-on-time{color:#16a34a}
+.wz-fixed-v2 #wz-estimate-date.wz-estimate-date-early{color:#d6a20b}
