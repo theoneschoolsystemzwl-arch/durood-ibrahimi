@@ -1243,7 +1243,7 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert(!source.includes("data-wz-estimate-kind"),"W2 Estimated Date DOM hooks must be removed");
  assert(source.includes('dateTile("آغاز تاریخ",visible.startDate)+dateTile("اختتام تاریخ",visible.endDate||"جاری")'),
   "W2 start and end date tiles remain available");
- assert(css.includes(".wz-fixed-v2 .wz-plan-row-two{grid-template-columns:repeat(2,minmax(0,1fr))}"),
+ assert(fs.readFileSync("public/wazaif.css","utf8").includes(".wz-fixed-v2 .wz-plan-row-two{grid-template-columns:repeat(2,minmax(0,1fr))}"),
   "W2 date row remains balanced after removing the third tile");
  console.log("W2 Estimated Date: box, calculation, live refresh and styling removed; start/end dates retained");
 }
