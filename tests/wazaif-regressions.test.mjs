@@ -1277,6 +1277,15 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  const continuationEnd="2027-01-05",originalEnd="2026-12-28",estimated="2027-01-05";
  assert.equal(compareDate(estimated,continuationEnd),"on-time","compare with the currently displayed continuation end date");
  assert.equal(compareDate(estimated,originalEnd),"late","the original end date must not override the visible continuation end date");
+ // User's exact W2 dates: estimated 27 Dec is two days later than visible end 25 Dec.
+ assert.equal(compareDate("2026-12-27","2026-12-25"),"late","27 Dec must be red against 25 Dec end");
+ assert.equal(compareDate("2026-12-25","2026-12-25"),"on-time","equal dates must be green");
+ assert.equal(compareDate("2026-12-23","2026-12-25"),"early","23 Dec must be yellow against 25 Dec end");
+ const colorCtx=vm.createContext({});
+ vm.runInContext(source.slice(source.indexOf("function w2EstimateDateColor("),source.indexOf("function w2EstimateMarkup(")),colorCtx);
+ assert.equal(colorCtx.w2EstimateDateColor("late"),"#dc2626");
+ assert.equal(colorCtx.w2EstimateDateColor("on-time"),"#16a34a");
+ assert.equal(colorCtx.w2EstimateDateColor("early"),"#d6a20b");
  assert(wazifaCss.includes("#wz-estimate-date.wz-estimate-date-late{color:#dc2626}"));
  assert(wazifaCss.includes("#wz-estimate-date.wz-estimate-date-on-time{color:#16a34a}"));
  assert(wazifaCss.includes("#wz-estimate-date.wz-estimate-date-early{color:#d6a20b}"));
