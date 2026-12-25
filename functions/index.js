@@ -192,6 +192,51 @@ exports.updateMyProfile = onCall({region,maxInstances:10},async request => {
 });
 
 
+
+function strictWzDate(value) {
+  if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const date = new Date(value + "T00:00:00.000Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10) === value;
+}
+exports.updateWazifaTwoPlan = onCall({region,maxInstances:10}, async request => {
+  const uid = ensureMember(request);
+  await ensureLiveSession(request,uid);
+  const data = request.data || {};
+  if (Object.keys(data).some(key => !["id","durationDays","endDate"].includes(key)) ||
+      typeof data.id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(data.id) ||
+      !Number.isSafeInteger(data.durationDays) || data.durationDays < 1 || data.durationDays > 3650 ||
+      !strictWzDate(data.endDate)) {
+    throw new HttpsError("invalid-argument","Invalid W2 plan duration.");
+  }
+  const ref = db.doc("memberWazaif/" + uid + "/items/" + data.id);
+  const snap = await ref.get();
+  if (!snap.exists) throw new HttpsError("not-found","W2 plan was not found.");
+  const current = snap.data();
+  if (current.uid !== uid || current.wNumber !== 2 || current.fixedLayoutVersion !== 2 ||
+      current.kind !== "fixed" || current.continuePeriods?.length ||
+      current.continueStartDate) {
+    throw new HttpsError("failed-precondition","This is not an editable W2 fixed plan.");
+  }
+  const oldDuration = Number(current.durationDays || 1);
+  if (!Number.isSafeInteger(oldDuration) || data.durationDays < oldDuration) {
+    throw new HttpsError("failed-precondition","W2 duration can only stay the same or increase.");
+  }
+  const start = current.startDate;
+  if (!strictWzDate(start)) throw new HttpsError("failed-precondition","W2 start date is invalid.");
+  const expectedEnd = new Date(Date.parse(start + "T00:00:00.000Z") +
+    (data.durationDays - 1) * 86400000).toISOString().slice(0,10);
+  if (data.endDate !== expectedEnd || data.endDate < String(current.endDate || "")) {
+    throw new HttpsError("invalid-argument","W2 end date does not match the selected duration.");
+  }
+  // Admin SDK writes only these three fields. All counters, goals and history remain untouched.
+  await ref.update({
+    endDate: data.endDate,
+    durationDays: data.durationDays,
+    updatedAt: FieldValue.serverTimestamp()
+  });
+  return {id:data.id,durationDays:data.durationDays,endDate:data.endDate};
+});
+
 // Production Durood counter. Only authenticated, active accounts may add readings.
 // Totals remain server-controlled and cannot be edited from the browser directly.
 exports.recordRecitations = onCall({region,maxInstances:20}, async request => {
