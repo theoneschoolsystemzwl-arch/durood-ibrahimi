@@ -2519,7 +2519,7 @@ async function saveContinuationForm(form){
         if(startDay!==latest.startDate||endDay!==latest.endDate)throw Error("ہدف اور مدت کی تبدیلی الگ الگ محفوظ کریں۔");
         tx.update(ref,{goalSchedule:scopedGoalSchedule(current,[nextGoal],scope,readingDay(),latest.startDate,latest.mode,latest.endDate),updatedAt:serverTimestamp()});
        }else if(JSON.stringify(newPeriod)!==JSON.stringify(latest)){
-         if(Object.values(current.goalSchedule||{}).some(v=>v.phase===latest.startDate))throw Error("ہدف کی تاریخی تبدیلی کے بعد اس مرحلے کی تاریخ تبدیل نہیں ہو سکتی۔");
+         if(startDay!==latest.startDate&&Object.values(current.goalSchedule||{}).some(v=>v.phase===latest.startDate))throw Error("ہدف کی تاریخی تبدیلی کے بعد اس مرحلے کی آغاز تاریخ تبدیل نہیں ہو سکتی۔");
          tx.update(ref,{continuePeriods:[...old.slice(0,-1),newPeriod],updatedAt:serverTimestamp()});
        }
      }else{
