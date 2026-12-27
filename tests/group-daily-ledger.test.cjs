@@ -56,6 +56,14 @@ test('group UI keeps actual readings, turns cleared older rows green and leaves 
  assert(later[0].includes('پچھلے بقایا میں شامل 200'));
  const tomorrow=rows('2026-12-15');assert.match(tomorrow[0],/is-pending/);check(tomorrow[0],'باقی',100);
 });
+test('Tasbih attendance starts from the first positive group-wazifa target, not registration',()=>{
+ const helper=vm.runInNewContext(cut('function groupWazifaStartDate(', 'function dailyProgressSummary(')+';groupWazifaStartDate',{
+  targetDateValid:d=>typeof d==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(d)
+ });
+ assert.equal(helper('2026-11-22',[{date:'2026-11-24',goal:3500}]),'2026-11-24');
+ assert.equal(helper('2026-11-26',[{date:'2026-11-24',goal:3500}]),'2026-11-26');
+ assert.equal(helper('2026-11-22',[{date:'2026-11-24',goal:0},{date:'2026-11-25',goal:3500}]),'2026-11-25');
+});
 test('non-Durood group history uses the same backward-only settlement',()=>{
  const wz=fs.readFileSync('public/wazaif.js','utf8');
  const code=wz.slice(wz.indexOf('function groupHistoryMarkup('),wz.indexOf('function groupCounterSummaryMarkup('));
