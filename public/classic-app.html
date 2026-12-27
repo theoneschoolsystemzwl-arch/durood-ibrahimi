@@ -3374,12 +3374,20 @@ let todayReaders=null,previousDayReaders=null,readerListDay=null,readerListError
 let readerGoalsByUid=new Map();
 // Per-day consistency, separate from cumulative totals and backlog settlements.
 let dailyProgressDirectory=new Map(),dailyProgressReads={male:new Map(),female:new Map()},dailyProgressFetched={male:new Set(),female:new Set()};
+// Membership and group-wazifa start dates are distinct. Attendance begins
+// on the first positive dated group target, never on account registration alone.
+function groupWazifaStartDate(joined,goalRows){
+ const first=(goalRows||[]).filter(r=>targetDateValid(r?.date)&&Number.isSafeInteger(r.goal)&&r.goal>0)
+  .map(r=>r.date).sort()[0]||null;
+ if(!first)return targetDateValid(joined)?joined:null;
+ return targetDateValid(joined)&&joined>first?joined:first;
+}
 function dailyProgressSummary(meta,goals,end,readDay){
  if(!targetDateValid(meta?.joined)||!targetDateValid(end)||!Array.isArray(goals))return null;
  if(meta.active===false&&targetDateValid(meta.inactiveDay)&&meta.inactiveDay<end)end=meta.inactiveDay;
  const rows=goals.filter(r=>targetDateValid(r.date)&&Number.isSafeInteger(r.goal)&&r.goal>=0&&r.goal<=1000000).sort((a,b)=>a.date.localeCompare(b.date));
  if(!rows.length)return null;
- const from=meta.joined>rows[0].date?meta.joined:rows[0].date;
+ const from=groupWazifaStartDate(meta.joined,rows);
  let completed=0,days=0,readDays=0,i=0;
  for(let day=from;day<=end;day=targetAddDays(day,1)){
   while(i+1<rows.length&&rows[i+1].date<=day)i++;
@@ -4108,8 +4116,11 @@ function historyRows(person,today) {
   const ledger=readingFor(person.id);
   const registered=registrationDate(person);
   const joined=registered?globalDateKey(registered):null;
-  if(!joined||joined>today)return '<li class="ur">رکنیت کی اصل تاریخ دستیاب نہیں۔</li>';
-  const records=groupMemberDateLedger(person,joined,today,true);
+  const goalRows=Array.isArray(memberReaderGoalRows)?memberReaderGoalRows:
+    Object.entries(ledger.goals||{}).map(([date,goal])=>({date,goal}));
+  const start=groupWazifaStartDate(joined,goalRows);
+  if(!start||start>today)return '<li class="ur">وظیفے کے آغاز کی اصل تاریخ دستیاب نہیں۔</li>';
+  const records=groupMemberDateLedger(person,start,today,true);
   const cell=(name,number,klass='')=>'<div class="durood-ledger-cell '+klass+
     '"><small>'+name+'</small><strong>'+(number===null?"—":displayNumber(number))+'</strong></div>';
   const rows=records.slice(-readerHistoryLimit).reverse().map(r=>{
