@@ -39,7 +39,7 @@ test('group UI keeps actual readings, turns cleared older rows green and leaves 
  const joined='2026-12-09',today='2026-12-14';
  const reads={'2026-12-09':{taps:200,manual:0},'2026-12-10':{taps:200,manual:26},'2026-12-11':{taps:120,manual:0},'2026-12-12':{taps:0,manual:0},'2026-12-13':{taps:0,manual:0},'2026-12-14':{taps:27,manual:0},'2026-12-15':{taps:0,manual:0}};
  const count=d=>reads[d].taps+reads[d].manual;
- const ctx={readingFor:()=>({days:{}}),registrationDate:()=>new Date(joined+'T00:00:00Z'),globalDateKey:d=>d.toISOString().slice(0,10),readerGoalFor:()=>100,verifiedDuroodTaps:(_,d)=>reads[d].taps,verifiedDuroodManual:(_,d)=>reads[d].manual,groupKnownDayRead:(_,d)=>count(d),targetDateValid:d=>typeof d==='string',targetAddDays:(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*86400000).toISOString().slice(0,10),groupDailyLedger:settle,parseDay:d=>new Date(d+'T00:00:00Z'),readerHistoryLimit:31,displayNumber:String,tr:(_,ur)=>ur,joinDate:{format:d=>d.toISOString().slice(0,10)},durationLabel:()=>'-',esc:String};
+ const ctx={readingFor:()=>({days:{}}),registrationDate:()=>new Date(joined+'T00:00:00Z'),globalDateKey:d=>d.toISOString().slice(0,10),readerGoalFor:()=>100,verifiedDuroodTaps:(_,d)=>reads[d].taps,verifiedDuroodManual:(_,d)=>reads[d].manual,groupKnownDayRead:(_,d)=>count(d),targetDateValid:d=>typeof d==='string',targetAddDays:(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*86400000).toISOString().slice(0,10),groupDailyLedger:settle,parseDay:d=>new Date(d+'T00:00:00Z'),readerHistoryLimit:31,memberReaderGoalRows:null,groupWazifaStartDate:(joined,rows)=>{const first=(rows||[]).filter(r=>typeof r.date==='string'&&Number.isSafeInteger(r.goal)&&r.goal>0).map(r=>r.date).sort()[0]||null;return first?(joined&&joined>first?joined:first):joined;},displayNumber:String,tr:(_,ur)=>ur,joinDate:{format:d=>d.toISOString().slice(0,10)},durationLabel:()=>'-',esc:String};
  ctx.groupMemberDateLedger=vm.runInNewContext(cut('function groupMemberDateLedger(', '// The authenticated member')+';groupMemberDateLedger',ctx);
  const history=vm.runInNewContext(cut('function historyRows(', 'function readingDialogs(')+';historyRows',ctx);
  const rows=(d=today)=>history({id:1},d).split('</li>');
@@ -55,6 +55,14 @@ test('group UI keeps actual readings, turns cleared older rows green and leaves 
  check(later[1],'آج پڑھا گیا',0);assert(later[1].includes('بعد میں بقایا پورا کیا گیا 100'));
  assert(later[0].includes('پچھلے بقایا میں شامل 200'));
  const tomorrow=rows('2026-12-15');assert.match(tomorrow[0],/is-pending/);check(tomorrow[0],'باقی',100);
+});
+test('Tasbih attendance starts from the first positive group-wazifa target, not registration',()=>{
+ const helper=vm.runInNewContext(cut('function groupWazifaStartDate(', 'function dailyProgressSummary(')+';groupWazifaStartDate',{
+  targetDateValid:d=>typeof d==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(d)
+ });
+ assert.equal(helper('2026-11-22',[{date:'2026-11-24',goal:3500}]),'2026-11-24');
+ assert.equal(helper('2026-11-26',[{date:'2026-11-24',goal:3500}]),'2026-11-26');
+ assert.equal(helper('2026-11-22',[{date:'2026-11-24',goal:0},{date:'2026-11-25',goal:3500}]),'2026-11-25');
 });
 test('non-Durood group history uses the same backward-only settlement',()=>{
  const wz=fs.readFileSync('public/wazaif.js','utf8');
