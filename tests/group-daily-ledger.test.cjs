@@ -56,6 +56,13 @@ test('group UI keeps actual readings, turns cleared older rows green and leaves 
  assert(later[0].includes('پچھلے بقایا میں شامل 200'));
  const tomorrow=rows('2026-12-15');assert.match(tomorrow[0],/is-pending/);check(tomorrow[0],'باقی',100);
 });
+test('Tasbih server history window uses the first group target, not membership date',()=>{
+ const source=fs.readFileSync('public/classic-app.html','utf8');
+ const start=source.slice(source.indexOf('readerHistoryWindow(){'),source.indexOf('serverReaderHistory(uid,side,counts)'));
+ assert.match(start,/groupWazifaStartDate\(joined,goalRows\)/);
+ assert.match(start,/if\(!goalRows\.some\(r=>targetDateValid\(r\?\.date\).*r\.goal>0\)\)return null/);
+ assert.doesNotMatch(start,/first=joined/);
+});
 test('Tasbih attendance starts from the first positive group-wazifa target, not registration',()=>{
  const helper=vm.runInNewContext(cut('function groupWazifaStartDate(', 'function dailyProgressSummary(')+';groupWazifaStartDate',{
   targetDateValid:d=>typeof d==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(d)
