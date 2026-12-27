@@ -3387,7 +3387,8 @@ function dailyProgressSummary(meta,goals,end,readDay){
  if(meta.active===false&&targetDateValid(meta.inactiveDay)&&meta.inactiveDay<end)end=meta.inactiveDay;
  const rows=goals.filter(r=>targetDateValid(r.date)&&Number.isSafeInteger(r.goal)&&r.goal>=0&&r.goal<=1000000).sort((a,b)=>a.date.localeCompare(b.date));
  if(!rows.length)return null;
- const from=meta.joined>rows[0].date?meta.joined:rows[0].date;
+ const firstActive=rows.find(r=>r.goal>0)?.date||rows[0].date;
+ const from=meta.joined>firstActive?meta.joined:firstActive;
  let completed=0,days=0,readDays=0,i=0;
  for(let day=from;day<=end;day=targetAddDays(day,1)){
   while(i+1<rows.length&&rows[i+1].date<=day)i++;
