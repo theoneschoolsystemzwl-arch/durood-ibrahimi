@@ -6727,6 +6727,8 @@ window.duroodClassicBridge = {
     ledger.goals={...goals,...remote};ledger.goal=readerGoalFor(ledger,globalDateKey());
     persistReaderJournal(readerPendingTotals);
     refreshMemberGroupProgress();
+    // The initial history request may have waited for the first saved group target.
+    window.duroodRefreshGroupHistory?.();
     if(section==='wazifa-reader')updateReader();
   },
   readerHistoryWindow(){
@@ -6736,8 +6738,11 @@ window.duroodClassicBridge = {
     if(!['male','female'].includes(side))return null;
     const registered=registrationDate(person);
     if(!registered)return null;
-    const joined=globalDateKey(registered),today=globalDateKey(),first=joined,days=[];
-    if(first>today)return null;
+    const joined=globalDateKey(registered),today=globalDateKey(),ledger=readingFor(person.id);
+    const goalRows=Array.isArray(memberReaderGoalRows)?memberReaderGoalRows:Object.entries(ledger.goals||{}).map(([date,goal])=>({date,goal:Number(goal)}));
+    if(!goalRows.some(r=>targetDateValid(r?.date)&&Number.isSafeInteger(r.goal)&&r.goal>0))return null;
+    const first=groupWazifaStartDate(joined,goalRows),days=[];
+    if(!first||first>today)return null;
     let day=today;
     for(let i=0;day>=first&&i<readerHistoryLimit&&i<3660;i++){
       if(day!==today)days.push(day);
