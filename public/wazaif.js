@@ -2152,7 +2152,7 @@ async function readLogDay(key){
        if(cursor)filters.push(startAfter(cursor));
        const page=await getDocsFromServer(query(ref,...filters,limit(100)));
        if(logBook!==book||auth.currentUser?.uid!==uid)return;
-       book.events.push(...page.docs.map(doc=>({...doc.data(),receiptId:doc.id})).filter(row=>row.createdAt?.toDate));
+       book.events.push(...page.docs.map(doc=>({...doc.data(),receiptId:doc.id})).filter(row=>row.createdAt?.toDate&&!(row.kind==="personal"&&row.inputMethod==="manual")));
        cursor=page.size===100?page.docs[page.size-1]:null;
      }while(cursor);
    }
