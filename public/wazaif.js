@@ -2085,7 +2085,7 @@ function renderLog(root){
    const delta=signedChange(row);
    const change=delta===null?unknown+' <bdi dir="ltr">±'+fmt(row.amount)+'</bdi>':(delta<0?removed:added)+' '+signedNumber(delta);
    const balance=n=>hasBalances(row)?'<bdi>'+fmt(n)+'</bdi>':'—';
-   return '<tr><td><bdi>'+esc(stamp.format(row.createdAt.toDate()))+'</bdi></td><td>'+esc(nameOf(row.taskId))+'<br><small><bdi>'+esc(row.day)+'</bdi></small></td><td>'+balance(row.beforeTotal)+'</td><td>'+change+'<br><small>'+esc(source)+'</small></td><td>'+balance(row.afterTotal)+'</td></tr>';
+   return '<tr><td><bdi>'+esc(stamp.format(row.createdAt.toDate()))+'</bdi></td><td>'+esc(nameOf(row.taskId))+'<br><small><bdi>'+esc(row.day)+'</bdi></small></td><td>'+balance(row.beforeTotal)+'</td><td>'+change+'<br><small>'+esc(source)+(row.auditEntry?' · '+t("Immutable audit","ناقابلِ ترمیم آڈٹ","Audit tetap"):'')+'</small></td><td>'+balance(row.afterTotal)+'</td></tr>';
  }).join("");
  const key=JSON.stringify([state.profile.uid,logBook.task,day]);
  const hasDay=Object.hasOwn(ledger,day);
