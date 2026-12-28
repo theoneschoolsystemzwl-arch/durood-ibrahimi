@@ -2265,7 +2265,7 @@ service cloud.firestore {
           d.afterDay-d.beforeDay==d.delta &&
           d.beforeTotal is int && d.beforeTotal>=0 && d.afterTotal is int && d.afterTotal>=0 &&
           d.afterTotal-d.beforeTotal==d.delta &&
-          d.source=='manual' && d.inputMethod=='manual' && d.createdAt==request.time &&
+          d.source in ['manual','tasbih'] && d.inputMethod=='manual' && d.createdAt==request.time &&
           oldItem.get('total',0)==d.beforeTotal && newItem.get('total',0)==d.afterTotal &&
           oldItem.get('dailyLedger',{}).get(d.day,{}).get('count',0)==d.beforeDay &&
           newItem.get('dailyLedger',{}).get(d.day,{}).get('count',0)==d.afterDay;
