@@ -100,7 +100,7 @@ export async function recordPersonalWazifa(id,amount=1,day=readingDay(),
  if(!user)throw Error("لاگ اِن ضروری ہے۔");
  if(typeof id!=="string"||!/^[A-Za-z0-9]{10,30}$/.test(id)||
     !Number.isSafeInteger(amount)||amount===0||amount < -1000||amount>1000||
-    !["tasbih","manual"].includes(source)||(amount<0&&source!=="manual")||
+    !["tasbih","manual"].includes(source)||!["tasbih","manual"].includes(inputMethod)||(amount<0&&source!=="manual")||
     !Number.isSafeInteger(durationMs)||durationMs<0||durationMs>86400000||
     (amount<0&&durationMs!==0)||
     !Number.isSafeInteger(intervals)||intervals<0||intervals>Math.max(0,amount)||
@@ -108,6 +108,9 @@ export async function recordPersonalWazifa(id,amount=1,day=readingDay(),
     readingDay(new Date(day+"T12:00:00"))!==day ||
     (syncId!==null&&(!/^[a-f0-9]{32}$/.test(syncId)||amount===0)))
   throw Error("تعداد، وقت یا تاریخ درست نہیں۔");
+ const manualAuditRef=source==="manual"||inputMethod==="manual"
+  ?doc(db,"memberWazaif",user.uid,"manualAudit",crypto.randomUUID().replace(/-/g,""))
+  :null;
  const receipt=syncId?doc(db,"memberWazaif",user.uid,"syncReceipts",syncId):null;
  return runTransaction(db,async tx=>{
   if(receipt){
@@ -169,6 +172,16 @@ export async function recordPersonalWazifa(id,amount=1,day=readingDay(),
   const balances={beforeDay:prevCount,afterDay:newCount,beforeTotal:previous,afterTotal:previous+amount,delta:amount};
   if(receipt)tx.set(receipt,{uid:user.uid,kind:"personal",taskId:id,
     ...balances,inputMethod,day,amount:Math.abs(amount),source,createdAt:serverTimestamp()});
+  // Manual edits get a separate immutable audit event in the SAME transaction
+  // as the count update. This is independent of the Wazifa's active/completed state.
+  if(manualAuditRef)tx.set(manualAuditRef,{
+    uid:user.uid,taskId:id,wNumber:Number(w.wNumber)||Number(w.wazifaNumber)||0,
+    taskTitle:String(w.title||w.name||"").slice(0,120),
+    day,amount:Math.abs(amount),delta:amount,
+    beforeDay:prevCount,afterDay:newCount,
+    beforeTotal:previous,afterTotal:previous+amount,
+    source,inputMethod,createdAt:serverTimestamp()
+  });
   return {duplicate:false,...balances};
  });
 }

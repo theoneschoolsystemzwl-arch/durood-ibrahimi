@@ -23,6 +23,10 @@ on:
   pull_request:
     paths:
       - 'firestore.rules'
+      - 'public/wazaif-counter.js'
+      - 'public/wazaif.js'
+      - 'tests/wazaif-rules.cjs'
+      - 'firebase.json'
       - 'public/spark-data.js'
       - 'public/member-auth.js'
       - 'public/classic-app.html'

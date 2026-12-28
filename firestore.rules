@@ -2241,6 +2241,42 @@ service cloud.firestore {
       // numbered copy in this user's private items.
       allow delete: if self(uid) && currentMember();
     }
+    // Immutable audit trail for manual personal-Wazifa edits, including
+    // historical dates and tasks whose planned period has already completed.
+    match /memberWazaif/{uid}/manualAudit/{eventId} {
+      function validManualAudit() {
+        let d=request.resource.data;
+        let item=wzPersonalPath(uid,d.taskId);
+        let oldItem=get(item).data;
+        let newItem=getAfter(item).data;
+        return self(uid) && currentMember() &&
+          eventId.matches('^[a-f0-9]{32}$') &&
+          d.keys().hasOnly(['uid','taskId','wNumber','taskTitle','day','amount','delta',
+            'beforeDay','afterDay','beforeTotal','afterTotal','source','inputMethod','createdAt']) &&
+          d.keys().hasAll(['uid','taskId','wNumber','taskTitle','day','amount','delta',
+            'beforeDay','afterDay','beforeTotal','afterTotal','source','inputMethod','createdAt']) &&
+          d.uid==uid && d.taskId is string && d.taskId.size()>=10 && d.taskId.size()<=30 &&
+          d.wNumber is int && d.wNumber>=0 && d.wNumber<=1000 &&
+          d.taskTitle is string && d.taskTitle.size()<=120 &&
+          wzDate(d.day) && d.amount is int && d.amount>=1 && d.amount<=1000 &&
+          d.delta is int && d.delta!=0 && d.delta>=-1000 && d.delta<=1000 &&
+          d.amount==(d.delta<0 ? -d.delta : d.delta) &&
+          d.beforeDay is int && d.beforeDay>=0 && d.afterDay is int && d.afterDay>=0 &&
+          d.afterDay-d.beforeDay==d.delta &&
+          d.beforeTotal is int && d.beforeTotal>=0 && d.afterTotal is int && d.afterTotal>=0 &&
+          d.afterTotal-d.beforeTotal==d.delta &&
+          d.source in ['manual','tasbih'] && d.inputMethod=='manual' && d.createdAt==request.time &&
+          oldItem.get('total',0)==d.beforeTotal && newItem.get('total',0)==d.afterTotal &&
+          oldItem.get('dailyLedger',{}).get(d.day,{}).get('count',0)==d.beforeDay &&
+          newItem.get('dailyLedger',{}).get(d.day,{}).get('count',0)==d.afterDay;
+      }
+      allow get: if self(uid) && currentMember();
+      allow list: if self(uid) && currentMember() &&
+        request.query.limit!=null && request.query.limit<=100;
+      allow create: if validManualAudit();
+      allow update, delete: if false;
+    }
+
     // Exactly-once, self-only sync receipts; never allow updates or deletes.
     // Optional daily balance pairs support confirmed save notifications.
     match /memberWazaif/{uid}/syncReceipts/{receiptId} {

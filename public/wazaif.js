@@ -3,7 +3,7 @@
 // No personal task is ever stored in another member's browser or Firestore path.
 import {app,auth,db} from "./firebase-client.js";
 import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=manual-save-only-20261222-v68";
-import {readingDay,groupReadingDay,recordPersonalWazifa,recordGroupWazifaOnly} from "./wazaif-counter.js?v=receipt-day-balances-20261215-v80";
+import {readingDay,groupReadingDay,recordPersonalWazifa,recordGroupWazifaOnly} from "./wazaif-counter.js?v=immutable-manual-audit-20261228-v1";
 import {collection,doc,onSnapshot,query,limit,serverTimestamp,setDoc,updateDoc,deleteDoc,runTransaction,getDocFromServer,getDocsFromServer,where,startAfter,orderBy}
   from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import {wazifaSerial,validMemberSerial,assignLegacyWazifaSerial,createPersonalWazifaWithSerial,
@@ -2085,7 +2085,7 @@ function renderLog(root){
    const delta=signedChange(row);
    const change=delta===null?unknown+' <bdi dir="ltr">±'+fmt(row.amount)+'</bdi>':(delta<0?removed:added)+' '+signedNumber(delta);
    const balance=n=>hasBalances(row)?'<bdi>'+fmt(n)+'</bdi>':'—';
-   return '<tr><td><bdi>'+esc(stamp.format(row.createdAt.toDate()))+'</bdi></td><td>'+esc(nameOf(row.taskId))+'<br><small><bdi>'+esc(row.day)+'</bdi></small></td><td>'+balance(row.beforeTotal)+'</td><td>'+change+'<br><small>'+esc(source)+'</small></td><td>'+balance(row.afterTotal)+'</td></tr>';
+   return '<tr><td><bdi>'+esc(stamp.format(row.createdAt.toDate()))+'</bdi></td><td>'+esc(nameOf(row.taskId))+'<br><small><bdi>'+esc(row.day)+'</bdi></small></td><td>'+balance(row.beforeTotal)+'</td><td>'+change+'<br><small>'+esc(source)+(row.auditEntry?' · '+t("Immutable audit","ناقابلِ ترمیم آڈٹ","Audit tetap"):'')+'</small></td><td>'+balance(row.afterTotal)+'</td></tr>';
  }).join("");
  const key=JSON.stringify([state.profile.uid,logBook.task,day]);
  const hasDay=Object.hasOwn(ledger,day);
@@ -2140,22 +2140,49 @@ async function readLogDay(key){
  const root=$("#wazaif-root[data-log-view]");
  if(root)renderLog(root);
  try{
-   const ref=collection(db,"memberWazaif",uid,"syncReceipts");
-   const all=book.task==="_all_";
+   // The selected Log date means the date the action was MADE (Pakistan time),
+   // not the historical ledger date that the user may have edited.
    const start=new Date(book.day+"T00:00:00+05:00");
    const end=new Date(start.getTime()+86400000);
-   const ids=all?[null]:book.task==="_group_"?["_group_","_durood_"]:[book.task];
-   for(const id of ids){
-     let cursor=null;
+   const matchesTask=row=>book.task==="_all_"||
+     (book.task==="_group_"?["_group_","_durood_"].includes(row.taskId):row.taskId===book.task);
+   const receiptRef=collection(db,"memberWazaif",uid,"syncReceipts");
+   let receiptCursor=null;
+   do{
+     const filters=[where("createdAt",">=",start),where("createdAt","<",end),orderBy("createdAt","desc")];
+     if(receiptCursor)filters.push(startAfter(receiptCursor));
+     const page=await getDocsFromServer(query(receiptRef,...filters,limit(100)));
+     if(logBook!==book||auth.currentUser?.uid!==uid)return;
+     book.events.push(...page.docs.map(doc=>({...doc.data(),receiptId:doc.id}))
+       .filter(row=>row.createdAt?.toDate&&matchesTask(row)));
+     receiptCursor=page.size===100?page.docs[page.docs.length-1]:null;
+   }while(receiptCursor);
+   if(book.task!=="_group_"){
+     // Manual edits are separately retained even after a Wazifa is completed.
+     // Query by action timestamp so edits made today to any previous ledger
+     // date appear in today's Log.
+     const auditRef=collection(db,"memberWazaif",uid,"manualAudit");
+     let auditCursor=null;
      do{
-       const filters=all?[where("createdAt",">=",start),where("createdAt","<",end),orderBy("createdAt","desc")]:[where("taskId","==",id),where("day","==",book.day)];
-       if(cursor)filters.push(startAfter(cursor));
-       const page=await getDocsFromServer(query(ref,...filters,limit(100)));
+       const filters=[where("createdAt",">=",start),where("createdAt","<",end),orderBy("createdAt","desc")];
+       if(auditCursor)filters.push(startAfter(auditCursor));
+       const page=await getDocsFromServer(query(auditRef,...filters,limit(100)));
        if(logBook!==book||auth.currentUser?.uid!==uid)return;
-       book.events.push(...page.docs.map(doc=>({...doc.data(),receiptId:doc.id})).filter(row=>row.createdAt?.toDate));
-       cursor=page.size===100?page.docs[page.size-1]:null;
-     }while(cursor);
+       book.events.push(...page.docs.map(doc=>({...doc.data(),receiptId:doc.id,auditEntry:true}))
+         .filter(row=>row.createdAt?.toDate&&matchesTask(row)));
+       auditCursor=page.size===100?page.docs[page.docs.length-1]:null;
+     }while(auditCursor);
    }
+   // Avoid showing a manual receipt twice when its matching immutable audit
+   // event is also present.
+   const auditKeys=new Set(book.events.filter(row=>row.auditEntry).map(row=>[
+     row.taskId,row.day,row.amount,row.delta,row.createdAt?.seconds??0,row.createdAt?.nanoseconds??0
+   ].join("|")));
+   book.events=book.events.filter(row=>row.auditEntry||
+     !(row.kind==="personal"&&row.inputMethod==="manual"&&auditKeys.has([
+       row.taskId,row.day,row.amount,row.delta??row.amount,
+       row.createdAt?.seconds??0,row.createdAt?.nanoseconds??0
+     ].join("|"))));
    book.complete=true;
  }catch(error){book.error=true;console.warn("Wazifa log unavailable",error.code);}
  finally{
