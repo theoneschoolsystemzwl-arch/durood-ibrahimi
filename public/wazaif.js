@@ -2152,7 +2152,7 @@ async function readLogDay(key){
        if(cursor)filters.push(startAfter(cursor));
        const page=await getDocsFromServer(query(ref,...filters,limit(100)));
        if(logBook!==book||auth.currentUser?.uid!==uid)return;
-       book.events.push(...page.docs.map(doc=>({...doc.data(),receiptId:doc.id})).filter(row=>row.createdAt?.toDate&&!(row.kind==="personal"&&row.inputMethod==="manual")));
+       book.events.push(...page.docs.map(doc=>({...doc.data(),receiptId:doc.id})).filter(row=>row.createdAt?.toDate));
        cursor=page.size===100?page.docs[page.size-1]:null;
      }while(cursor);
    }
@@ -2174,6 +2174,8 @@ async function readLogDay(key){
     }while(auditCursor);
  
    }
+   const auditKeys=new Set(book.events.filter(row=>row.auditEntry).map(row=>[row.taskId,row.day,row.amount,row.delta,row.createdAt?.seconds??0,row.createdAt?.nanoseconds??0].join("|")));
+   book.events=book.events.filter(row=>row.auditEntry||!(row.kind==="personal"&&row.inputMethod==="manual"&&auditKeys.has([row.taskId,row.day,row.amount,row.delta??row.amount,row.createdAt?.seconds??0,row.createdAt?.nanoseconds??0].join("|"))));
    book.complete=true;
  }catch(error){book.error=true;console.warn("Wazifa log unavailable",error.code);}
  finally{
