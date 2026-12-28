@@ -108,6 +108,9 @@ export async function recordPersonalWazifa(id,amount=1,day=readingDay(),
     readingDay(new Date(day+"T12:00:00"))!==day ||
     (syncId!==null&&(!/^[a-f0-9]{32}$/.test(syncId)||amount===0)))
   throw Error("تعداد، وقت یا تاریخ درست نہیں۔");
+ const manualAuditRef=source==="manual"
+  ?doc(db,"memberWazaif",user.uid,"manualAudit",crypto.randomUUID().replace(/-/g,""))
+  :null;
  const receipt=syncId?doc(db,"memberWazaif",user.uid,"syncReceipts",syncId):null;
  return runTransaction(db,async tx=>{
   if(receipt){
@@ -169,6 +172,16 @@ export async function recordPersonalWazifa(id,amount=1,day=readingDay(),
   const balances={beforeDay:prevCount,afterDay:newCount,beforeTotal:previous,afterTotal:previous+amount,delta:amount};
   if(receipt)tx.set(receipt,{uid:user.uid,kind:"personal",taskId:id,
     ...balances,inputMethod,day,amount:Math.abs(amount),source,createdAt:serverTimestamp()});
+  // Manual edits get a separate immutable audit event in the SAME transaction
+  // as the count update. This is independent of the Wazifa's active/completed state.
+  if(manualAuditRef)tx.set(manualAuditRef,{
+    uid:user.uid,taskId:id,wNumber:Number(w.wNumber)||0,
+    taskTitle:String(w.title||w.name||"").slice(0,120),
+    day,amount:Math.abs(amount),delta:amount,
+    beforeDay:prevCount,afterDay:newCount,
+    beforeTotal:previous,afterTotal:previous+amount,
+    source:"manual",inputMethod:"manual",createdAt:serverTimestamp()
+  });
   return {duplicate:false,...balances};
  });
 }
