@@ -2354,7 +2354,7 @@ service cloud.firestore {
           d.keys().hasAll(['uid','taskId','wNumber','taskTitle','day','amount','delta',
             'beforeDay','afterDay','beforeTotal','afterTotal','source','inputMethod','createdAt']) &&
           d.uid==uid && d.taskId is string && d.taskId.size()>=10 && d.taskId.size()<=30 &&
-          d.wNumber is int && d.wNumber>=1 && d.wNumber<=1000 &&
+          d.wNumber is int && d.wNumber>=0 && d.wNumber<=1000 &&
           d.taskTitle is string && d.taskTitle.size()<=120 &&
           wzDate(d.day) && d.amount is int && d.amount>=1 && d.amount<=1000 &&
           d.delta is int && d.delta!=0 && d.delta>=-1000 && d.delta<=1000 &&
@@ -2364,7 +2364,7 @@ service cloud.firestore {
           d.beforeTotal is int && d.beforeTotal>=0 && d.afterTotal is int && d.afterTotal>=0 &&
           d.afterTotal-d.beforeTotal==d.delta &&
           d.source=='manual' && d.inputMethod=='manual' && d.createdAt==request.time &&
-          before.total==d.beforeTotal && after.total==d.afterTotal &&
+          before.get('total',0)==d.beforeTotal && after.get('total',0)==d.afterTotal &&
           before.get('dailyLedger',{}).get(d.day,{}).get('count',0)==d.beforeDay &&
           after.get('dailyLedger',{}).get(d.day,{}).get('count',0)==d.afterDay;
       }
