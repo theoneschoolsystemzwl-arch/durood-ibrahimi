@@ -204,7 +204,7 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
       lastReadingDay:priorDay,lastReadingSource:"manual",updatedAt:serverTimestamp()});
     tx.set(auditRef,{uid:memberUid,taskId:privateRef.id,wNumber:1,taskTitle:"آیت الکرسی",
       day:priorDay,amount:25,delta,beforeDay,afterDay,beforeTotal:d.total,afterTotal,
-      source:"manual",inputMethod:"manual",createdAt:serverTimestamp()});
+      source:"tasbih",inputMethod:"manual",createdAt:serverTimestamp()});
   }));
   const auditSnap=await getDoc(auditRef);
   if(!auditSnap.exists()||auditSnap.data().delta!==-25||auditSnap.data().day!==priorDay||
