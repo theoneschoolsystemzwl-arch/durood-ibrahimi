@@ -175,7 +175,7 @@ export async function recordPersonalWazifa(id,amount=1,day=readingDay(),
   // Manual edits get a separate immutable audit event in the SAME transaction
   // as the count update. This is independent of the Wazifa's active/completed state.
   if(manualAuditRef)tx.set(manualAuditRef,{
-    uid:user.uid,taskId:id,wNumber:Number(w.wNumber)||0,
+    uid:user.uid,taskId:id,wNumber:Number(w.wNumber)||Number(w.wazifaNumber)||0,
     taskTitle:String(w.title||w.name||"").slice(0,120),
     day,amount:Math.abs(amount),delta:amount,
     beforeDay:prevCount,afterDay:newCount,
