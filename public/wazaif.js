@@ -2161,16 +2161,15 @@ async function readLogDay(key){
     // the Log screen. Query by the selected ledger date, not save date, so a
     // correction made today to a completed historical Wazifa stays discoverable.
     const auditRef=collection(db,"memberWazaif",uid,"manualAudit");
-    const auditFilters=[where("day","==",book.day)];
-    if(book.task!=="_all_"&&book.task!=="_group_")auditFilters.push(where("taskId","==",book.task));
     let auditCursor=null;
     do{
-      const filters=auditFilters.slice();
+      const filters=[where("day","==",book.day)];
       if(auditCursor)filters.push(startAfter(auditCursor));
       const page=await getDocsFromServer(query(auditRef,...filters,limit(100)));
       if(logBook!==book||auth.currentUser?.uid!==uid)return;
       book.events.push(...page.docs.map(doc=>({...doc.data(),receiptId:doc.id,auditEntry:true}))
-        .filter(row=>row.createdAt?.toDate));
+        .filter(row=>row.createdAt?.toDate&&
+          (book.task==="_all_"||row.taskId===book.task)));
       auditCursor=page.size===100?page.docs[page.docs.length-1]:null;
     }while(auditCursor);
  
