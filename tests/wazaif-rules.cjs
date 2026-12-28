@@ -193,6 +193,29 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
      corrected.dailyLedger[priorDay].durationMs!==600000||
      corrected.dailyLedger[priorDay].manualCount!==400)
     throw Error("Manual-only correction changed the verified timer or tasbih count");
+  // Manual audit event must be created atomically with the same historical
+  // count correction, and remain private and append-only.
+  const auditRef=doc(member,"memberWazaif",memberUid,"manualAudit","abcdef0123456789abcdef0123456789");
+  await assertSucceeds(runTransaction(member,async tx=>{
+    const snap=await tx.get(privateRef),d=snap.data(),beforeDay=d.dailyLedger[priorDay].count,delta=-25;
+    const afterDay=beforeDay+delta,afterTotal=d.total+delta;
+    tx.update(privateRef,{total:afterTotal,today:d.today,day:d.day,
+      dailyLedger:{...d.dailyLedger,[priorDay]:{...d.dailyLedger[priorDay],count:afterDay,manualCount:afterDay}},
+      lastReadingDay:priorDay,lastReadingSource:"manual",updatedAt:serverTimestamp()});
+    tx.set(auditRef,{uid:memberUid,taskId:privateRef.id,wNumber:1,taskTitle:"آیت الکرسی",
+      day:priorDay,amount:25,delta,beforeDay,afterDay,beforeTotal:d.total,afterTotal,
+      source:"manual",inputMethod:"manual",createdAt:serverTimestamp()});
+  }));
+  const auditSnap=await getDoc(auditRef);
+  if(!auditSnap.exists()||auditSnap.data().delta!==-25||auditSnap.data().day!==priorDay||
+     auditSnap.data().beforeDay!==400||auditSnap.data().afterDay!==375)
+    throw Error("Manual audit event did not preserve the historical before/after values");
+  await assertSucceeds(getDocs(query(collection(member,"memberWazaif",memberUid,"manualAudit"),limit(100))));
+  await assertFails(getDoc(doc(other,"memberWazaif",memberUid,"manualAudit",auditRef.id)));
+  await assertFails(getDoc(doc(owner,"memberWazaif",memberUid,"manualAudit",auditRef.id)));
+  await assertFails(updateDoc(auditRef,{delta:10}));
+  await assertFails(deleteDoc(auditRef));
+
   await assertFails(updateDoc(privateRef,{lastReadingSource:"tasbih",updatedAt:serverTimestamp()}));
   await assertFails(updateDoc(privateRef,{total:999999,today:999999,updatedAt:serverTimestamp()}));
   await assertFails(updateDoc(privateRef,{dailyLedger:{[day]:{count:999,durationMs:999,intervals:999}},updatedAt:serverTimestamp()}));
