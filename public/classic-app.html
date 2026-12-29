@@ -3383,7 +3383,7 @@ function groupWazifaStartDate(joined,goalRows){
  return targetDateValid(joined)&&joined>first?joined:first;
 }
 function dailyProgressSummary(meta,goals,end,readDay){
- if(!targetDateValid(end)||!Array.isArray(goals))return null;
+ if(!targetDateValid(meta?.joined)||!targetDateValid(end)||!Array.isArray(goals))return null;
  if(meta.active===false&&targetDateValid(meta.inactiveDay)&&meta.inactiveDay<end)end=meta.inactiveDay;
  const rows=goals.filter(r=>targetDateValid(r.date)&&Number.isSafeInteger(r.goal)&&r.goal>=0&&r.goal<=1000000).sort((a,b)=>a.date.localeCompare(b.date));
  if(!rows.length)return null;
