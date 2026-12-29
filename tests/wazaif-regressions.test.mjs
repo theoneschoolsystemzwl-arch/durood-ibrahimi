@@ -1129,7 +1129,7 @@ assert(source.includes('if(prev?.effect?.target===line&&wzTickerSignature===sign
  assert.equal(calc({joined:null},goals,"2026-12-10",()=>10),null);
  assert.equal(calc(meta,[],"2026-12-10",()=>10),null);
  assert.equal(calc(meta,[{date:"2026-12-05",goal:10}],"2026-12-05",()=>10).days,1);
- assert.equal(calc({joined:"2026-12-05"},goals,"2026-12-05",()=>10).days,1);
+ assert.equal(calc({joined:"2026-12-05"},goals,"2026-12-05",()=>10).days,5,"Daily progress starts on the first saved positive goal date, not later account registration");
  assert.equal(calc(meta,[...goals,{date:"2026-12-02",goal:0},{date:"2026-12-03",goal:20}],"2026-12-03",()=>10).percent,50);
  assert.equal(calc(meta,[{date:"2026-12-01",goal:0}],"2026-12-10",()=>10),null);
  assert.equal(calc(meta,[...goals,{date:"2026-12-02",goal:20}],"2026-12-02",()=>10).percent,50);
