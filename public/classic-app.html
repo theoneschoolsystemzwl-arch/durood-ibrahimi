@@ -3266,8 +3266,11 @@ window.duroodGroupPendingNotice=()=>{
  if(!p?.uid||ownerViewingWomen()||!cfg||cfg.active!==true||!Array.isArray(memberReaderGoalRows))return null;
  const joined=registrationDate(p),today=globalDateKey();
  if(!joined)return null;
- const start=globalDateKey(joined);
- if(start>today)return null;
+ const joinedDay=globalDateKey(joined);
+ const goalRows=Array.isArray(memberReaderGoalRows)?memberReaderGoalRows:
+   Object.entries(readingFor(p.id).goals||{}).map(([date,goal])=>({date,goal:Number(goal)}));
+ const start=groupWazifaStartDate(joinedDay,goalRows);
+ if(!start||start>today)return null;
  const asDurood=cfg.countAsDurood!==false;
  const rows=groupMemberDateLedger(p,start,today,asDurood);
  const last=rows.at(-1);
@@ -4283,7 +4286,10 @@ window.duroodGroupCounterSummary=(asDurood=true,includeLive=false)=>{
  const joinedDay=joined?globalDateKey(joined):null;
  const membershipDays=joinedDay&&targetDateValid(joinedDay)&&joinedDay<=today?Math.round((Date.parse(today+"T00:00:00Z")-Date.parse(joinedDay+"T00:00:00Z"))/targetDayMs):null;
  const annualGoal=memberSessionPlan({joined:joinedDay,daily:memberReaderGoalRows},today,targetProjectionPeriod(dashboardGroupSettings,today)).annual;
- const dateLedger=groupMemberDateLedger(person,joinedDay,today,asDurood,ownToday);
+ const goalRows=Array.isArray(memberReaderGoalRows)?memberReaderGoalRows:
+   Object.entries(readingFor(person.id).goals||{}).map(([date,goal])=>({date,goal:Number(goal)}));
+ const wazifaStart=groupWazifaStartDate(joinedDay,goalRows);
+ const dateLedger=groupMemberDateLedger(person,wazifaStart,today,asDurood,ownToday);
  const last=dateLedger.at(-1);
  // Accrued target uses each actual dated goal; surplus never reduces a future goal.
  const targetToDate=goal!==null&&dateLedger.length?dateLedger.reduce((sum,row)=>sum+row.goal,0):null;
