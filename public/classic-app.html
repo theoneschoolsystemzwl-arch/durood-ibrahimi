@@ -3427,7 +3427,7 @@ function dailyProgressContents(uid,end,kind){
    const tile=(label,value,cls)=>'<span class="reader-consistency-tile '+cls+'"><small>'+label+'</small><bdi dir="ltr">'+value+'</bdi></span>';
    return '<span class="reader-consistency-grid">'+
      tile(tr("Days read","پڑھنے کے دن"),p?fmt(p.readDays)+' / '+fmt(p.days):"—","did-read")+
-     tile(tr("Days not read","نہ پڑھنے کے دن"),p?fmt(p.unreadDays):"—","did-not-read")+
+     tile(tr("Incomplete days","نامکمل دن"),p?fmt(p.missed):"—","did-not-read")+
      tile(tr("Daily Progress","ڈیلی پروگریس"),'<span class="dp-percent'+color+'" title="'+esc(tooltip)+'">'+value+'</span>',"consistency-percent")+
      '</span><progress class="dp-bar" dir="ltr" aria-label="'+tr("Daily Progress","ڈیلی پروگریس")+'" max="100" value="'+(p?.percent??0)+'"></progress>'+
      '<small class="reader-consistency-caption">'+(p?tr("Targets completed: ","ہدف مکمل دن: ")+fmt(p.completed)+' / '+fmt(p.days):esc(tooltip))+'</small>';
