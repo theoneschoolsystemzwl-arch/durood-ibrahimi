@@ -3383,12 +3383,15 @@ function groupWazifaStartDate(joined,goalRows){
  return targetDateValid(joined)&&joined>first?joined:first;
 }
 function dailyProgressSummary(meta,goals,end,readDay){
- if(!targetDateValid(meta?.joined)||!targetDateValid(end)||!Array.isArray(goals))return null;
+ if(!targetDateValid(end)||!Array.isArray(goals))return null;
  if(meta.active===false&&targetDateValid(meta.inactiveDay)&&meta.inactiveDay<end)end=meta.inactiveDay;
  const rows=goals.filter(r=>targetDateValid(r.date)&&Number.isSafeInteger(r.goal)&&r.goal>=0&&r.goal<=1000000).sort((a,b)=>a.date.localeCompare(b.date));
  if(!rows.length)return null;
- const firstActive=rows.find(r=>r.goal>0)?.date||rows[0].date;
- const from=meta.joined>firstActive?meta.joined:firstActive;
+ const firstActive=rows.find(r=>r.goal>0)?.date;
+ if(!firstActive)return null;
+ // Personal/group daily progress starts on the first date a positive target was saved.
+ // Account registration is not a substitute for the target's own start date.
+ const from=firstActive;
  let completed=0,days=0,readDays=0,i=0;
  for(let day=from;day<=end;day=targetAddDays(day,1)){
   while(i+1<rows.length&&rows[i+1].date<=day)i++;
@@ -3410,7 +3413,7 @@ function currentCycleMeta(meta,day){
 function dailyProgressFor(uid,end=globalDateKey()){
  const entry=dailyProgressDirectory.get(uid);
  if(!entry)return null;
- return dailyProgressSummary(currentCycleMeta(entry.meta,end),entry.daily,end,day=>{
+ return dailyProgressSummary(entry.meta,entry.daily,end,day=>{
   const records=dailyProgressReads[entry.meta.gender]?.get(day);
   return records?(records.has(uid)?records.get(uid):0):null;
  });
@@ -7597,7 +7600,7 @@ function observeCounters(side){
     for(const gender of [side]){
       const earliest=[...dailyProgressDirectory.values()].filter(r=>r.meta.gender===gender&&targetDateValid(r.meta.joined)&&Array.isArray(r.daily)).map(r=>{
         const first=r.daily.filter(g=>targetDateValid(g.date)&&Number.isSafeInteger(g.goal)&&g.goal>0).sort((a,b)=>a.date.localeCompare(b.date))[0];
-        return first?(r.meta.joined>first.date?r.meta.joined:first.date):null;
+        return first?first.date:null;
       }).filter(Boolean).sort()[0];
       if(!earliest)continue;
       for(let day=earliest;day<today;day=targetAddDays(day,1)){
