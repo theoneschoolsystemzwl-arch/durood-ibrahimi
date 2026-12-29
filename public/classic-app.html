@@ -1928,48 +1928,48 @@ recovery-notices[hidden]{display:none!important}
 <style id="disable-pull-refresh">html,body{overscroll-behavior-y:none!important}</style>
 
 <style id="manual-tasbih-save-led">
-/* Manual Save directly above the tasbih counter; visual-only, action remains unchanged. */
-button.group-save-inline[data-action="save-durood"],
-.group-reader-compact button.group-save-inline[data-action="save-durood"]{
-  position:relative!important;
-  display:flex!important;
-  align-items:center!important;
-  justify-content:center!important;
-  gap:7px!important;
-  min-height:48px!important;
-  padding:7px 9px!important;
-  border:2px solid #b8ffd5!important;
-  border-radius:14px!important;
-  background:linear-gradient(145deg,#20dc83,#008b50)!important;
-  color:#fff!important;
-  font-weight:900!important;
-  text-shadow:0 1px 2px #003b22!important;
-  box-shadow:inset 0 1px 0 #ffffff9c,0 0 0 2px #18b96b55,0 0 15px #26e68b99,0 4px 12px #001c14a8!important;
-  filter:none!important;
+/* Full-button LED treatment for the Save control in the reading counter strip. */
+.reader .pace-grid button.group-save-inline[data-action="save-durood"],
+:root[data-theme] .group-reader-compact .pace-grid button.group-save-inline[data-action="save-durood"],
+button.group-save-inline[data-action="save-durood"]{
+  position:relative!important;isolation:isolate!important;overflow:visible!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  gap:9px!important;min-height:48px!important;padding:8px 12px!important;
+  border:2px solid #baffd7!important;border-radius:12px!important;
+  color:#f3fff8!important;font-weight:900!important;letter-spacing:.2px!important;
+  background:linear-gradient(115deg,#063b2c 0%,#087a4b 22%,#12b96c 48%,#075d3d 72%,#063b2c 100%)!important;
+  background-size:220% 100%!important;
+  text-shadow:0 0 5px #fff,0 0 12px #9dffca!important;
+  box-shadow:inset 0 0 8px #caffdf99,inset 0 0 22px #31ff9b55,
+    0 0 4px 2px #caffdf,0 0 12px 4px #23f58b,0 0 26px 7px #00d87999!important;
+  animation:manual-save-full-led 2s ease-in-out infinite!important;
+  opacity:1!important;filter:none!important;
 }
-button.group-save-inline[data-action="save-durood"]::before,
-.group-reader-compact button.group-save-inline[data-action="save-durood"]::before{
-  content:"";
-  display:inline-block;
-  flex:0 0 10px;
-  width:10px;height:10px;
-  border-radius:50%;
-  background:#fff;
-  box-shadow:0 0 4px 2px #fff,0 0 11px 4px #8dffc2;
+.reader .pace-grid button.group-save-inline[data-action="save-durood"]::before,
+:root[data-theme] .group-reader-compact .pace-grid button.group-save-inline[data-action="save-durood"]::before,
+button.group-save-inline[data-action="save-durood"]::before{
+  content:""!important;display:inline-block!important;flex:0 0 11px!important;
+  width:11px!important;height:11px!important;border-radius:50%!important;
+  background:#fff!important;
+  box-shadow:0 0 4px 2px #fff,0 0 10px 4px #9dffca,0 0 20px 7px #16f58b!important;
+  animation:manual-save-led-dot .85s ease-in-out infinite alternate!important;
 }
-button.group-save-inline[data-action="save-durood"] b{font-size:1.15em!important}
+button.group-save-inline[data-action="save-durood"] b{font-size:1.2em!important;color:#fff!important;text-shadow:0 0 8px #fff,0 0 14px #8dffc2!important}
 button.group-save-inline[data-action="save-durood"]:disabled{
-  opacity:.9!important;
-  background:linear-gradient(145deg,#168b59,#08643e)!important;
-  box-shadow:inset 0 1px 0 #ffffff55,0 0 8px #26e68b55!important;
+  opacity:1!important;filter:none!important;
+  background:linear-gradient(115deg,#063b2c,#087a4b,#12b96c,#075d3d)!important;
+  box-shadow:inset 0 0 9px #caffdf88,0 0 5px 2px #caffdf,0 0 15px 5px #23f58b99!important;
 }
-button.group-save-inline[data-action="save-durood"]:focus-visible{
-  outline:3px solid #fff2a8!important;outline-offset:3px!important;
+button.group-save-inline[data-action="save-durood"]:focus-visible{outline:3px solid #fff2a8!important;outline-offset:3px!important}
+@keyframes manual-save-full-led{
+  0%,100%{background-position:0% 50%;box-shadow:inset 0 0 8px #caffdf99,inset 0 0 22px #31ff9b55,0 0 4px 2px #caffdf,0 0 12px 4px #23f58b,0 0 26px 7px #00d87999}
+  50%{background-position:100% 50%;box-shadow:inset 0 0 13px #fff,inset 0 0 28px #31ff9b99,0 0 7px 3px #fff,0 0 20px 8px #23f58b,0 0 38px 12px #00d879cc}
 }
-@media(prefers-reduced-motion:no-preference){
- button.group-save-inline[data-action="save-durood"]:not(:disabled)::before{animation:manual-save-led-pulse 1.5s ease-in-out infinite}
+@keyframes manual-save-led-dot{from{opacity:.55;transform:scale(.82)}to{opacity:1;transform:scale(1.12)}}
+@media(prefers-reduced-motion:reduce){
+ button.group-save-inline[data-action="save-durood"]{animation:none!important}
+ button.group-save-inline[data-action="save-durood"]::before{animation:none!important}
 }
-@keyframes manual-save-led-pulse{50%{opacity:.65;box-shadow:0 0 2px 1px #fff,0 0 15px 6px #8dffc2}}
 </style>
 
 </head>
