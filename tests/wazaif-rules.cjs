@@ -91,16 +91,11 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
     tx.set(memberSeq,{next:1,lastItemId:privateRef.id,updatedAt:serverTimestamp()});
   }));
   if((await getDoc(privateRef)).data().wNumber!==1)throw Error("W-1 not assigned");
-  // A five-passage DAILY Wazifa must pass the same private-create rules.
-  const phraseItem=doc(femaleFriend,"memberWazaif",femaleFriendUid,"items","FivePassageDaily001");
+  // A DAILY Wazifa with twelve Arabic passages must pass private-create rules.
+  const phraseItem=doc(femaleFriend,"memberWazaif",femaleFriendUid,"items","TwelvePassageDaily001");
   const phraseSeq=doc(femaleFriend,"memberWazaif",femaleFriendUid,"meta","sequence");
-  const fivePassages=[
-    {arabic:"العبارة الثانية",goal:100},
-    {arabic:"العبارة الثالثة",goal:100},
-    {arabic:"العبارة الرابعة",goal:100},
-    {arabic:"العبارة الخامسة",goal:100}
-  ];
-  console.log("WAZIFA_FIVE_PASSAGE_DAILY_CREATE");
+  const fivePassages=Array.from({length:11},(_,i)=>({arabic:"عربی عبارت نمبر "+(i+2),goal:100}));
+  console.log("WAZIFA_TWELVE_PASSAGE_DAILY_CREATE");
   await assertSucceeds(runTransaction(femaleFriend,async tx=>{
     tx.set(phraseItem,{...personal,uid:femaleFriendUid,kind:"daily",goal:500,
       extraPhrases:fivePassages,wNumber:1,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});

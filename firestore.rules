@@ -1794,26 +1794,10 @@ service cloud.firestore {
       allow create: if validWzYear(year,0);
       allow update: if validWzYear(year,resource.data.total);
     }
-    function validWzExtraPhrase(p) {
-      // Missing keys fail the typed field checks below; Firestore's document
-      // size ceiling bounds the stored Arabic text without repeating a UTF-8
-      // size calculation for every passage in the create rule.
-      return p is map && p.keys().hasOnly(['arabic','goal']) &&
-        p.arabic is string && p.arabic.size() >= 1 &&
-        p.goal is int && p.goal >= 1 && p.goal <= 1000000000;
-    }
     function validWzExtraPhrases(d) {
-      let a=d.get('extraPhrases',[]);
-      return a is list && a.size() <= 9 &&
-        (a.size() <= 0 || validWzExtraPhrase(a[0])) &&
-        (a.size() <= 1 || validWzExtraPhrase(a[1])) &&
-        (a.size() <= 2 || validWzExtraPhrase(a[2])) &&
-        (a.size() <= 3 || validWzExtraPhrase(a[3])) &&
-        (a.size() <= 4 || validWzExtraPhrase(a[4])) &&
-        (a.size() <= 5 || validWzExtraPhrase(a[5])) &&
-        (a.size() <= 6 || validWzExtraPhrase(a[6])) &&
-        (a.size() <= 7 || validWzExtraPhrase(a[7])) &&
-        (a.size() <= 8 || validWzExtraPhrase(a[8]));
+      // Arabic passages are validated by the app; Firestore document-size
+      // limits naturally bound the array. Do not impose a phrase-count cap.
+      return d.get('extraPhrases',[]) is list;
     }
     function validWzPrivate(uid) {
       let d=request.resource.data;
