@@ -2104,6 +2104,25 @@ service cloud.firestore {
            validWzDatedCount(d,changes,amount) :
            validWzOldCount(d,changes,amount));
     }
+    // A compact validator for appending a daily continuation to W-1.
+    function validWzDailyPeriodAppend(d,changed) {
+      let before=resource.data.get('continuePeriods',[]);
+      let after=d.get('continuePeriods',[]);
+      let latest=after[after.size()-1];
+      let lastEnd=before.size()==0 ? resource.data.endDate : before[before.size()-1].endDate;
+      return changed.hasOnly(['continuePeriods','updatedAt']) &&
+        self(request.auth.uid) && currentMember() && d.uid==request.auth.uid &&
+        d.updatedAt==request.time && resource.data.kind=='fixed' && d.kind=='fixed' &&
+        !resource.data.keys().hasAny(['continueStartDate','continueDailyGoal','continueBaseTotal']) &&
+        before is list && after is list && after.size()==before.size()+1 &&
+        after.size()<=50 && (before.size()==0 || after[0:before.size()]==before) &&
+        (before.size()==0 || before[before.size()-1].mode=='fixed') &&
+        latest is map && latest.keys().hasAll(['mode','startDate','endDate','goal','durationDays']) &&
+        latest.keys().hasOnly(['mode','startDate','endDate','goal','durationDays']) &&
+        latest.mode=='daily' && wzDate(latest.startDate) && latest.startDate>lastEnd &&
+        latest.endDate=='' && latest.durationDays==0 &&
+        latest.goal is int && latest.goal>=1 && latest.goal<=1000000000;
+    }
     // A continuation-only patch leaves all previously validated private data
     // intact. Validate the changed list directly rather than rechecking the
     // entire plan and ledger, which exceeds the rules expression budget.
@@ -2117,7 +2136,8 @@ service cloud.firestore {
         self(uid) && currentMember() && d.uid==uid &&
         d.updatedAt==request.time &&
         before is list && after is list &&
-        (after.size()==before.size()+1 ? validWzPeriodAppend(d,changed) :
+        (after.size()==before.size()+1 ?
+          (validWzDailyPeriodAppend(d,changed) || validWzPeriodAppend(d,changed)) :
           validWzPeriodRevision(d,changed));
     }
     // A legacy continuation's goal-only revision preserves all other fields.
