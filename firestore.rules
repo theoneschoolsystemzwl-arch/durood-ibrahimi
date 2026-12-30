@@ -2114,7 +2114,7 @@ service cloud.firestore {
         resource.data.kind=='fixed' && d.kind=='fixed' &&
         before is list && after is list &&
         after.size()==before.size()+1 && after.size()<=50 &&
-        (before.size()==0 || after[0:before.size()]==before) &&
+        (before.size()==0 ? true : after[0:before.size()]==before) &&
         latest is map && latest.mode=='daily' &&
         latest.startDate is string && latest.startDate>resource.data.endDate &&
         latest.endDate=='' && latest.durationDays==0 &&
