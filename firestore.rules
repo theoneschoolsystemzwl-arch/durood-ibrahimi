@@ -2174,7 +2174,7 @@ service cloud.firestore {
       let arabicEdit=changed.hasAny(['arabic']) &&
         changed.hasOnly(['arabic','updatedAt']) &&
         d.arabic is string && d.arabic.size()>=1 &&
-        d.arabic.toUtf8().size()<=600000;
+        d.arabic.size()<=150000 && d.arabic.toUtf8().size()<=600000;
       return self(uid) && currentMember() && d.uid==uid &&
         resource.data.get('wNumber',0)==1 && d.updatedAt==request.time &&
         (durationEdit || arabicEdit || (resource.data.kind=='fixed' && cancelEdit));
