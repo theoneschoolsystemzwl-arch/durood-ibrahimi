@@ -2169,9 +2169,15 @@ service cloud.firestore {
         d.total==resource.data.total && d.today==resource.data.today &&
         d.startDate==resource.data.startDate && d.endDate==resource.data.endDate &&
         d.goal==resource.data.goal;
+      // Full Quranic Arabic text can contain 25,000 words. Validate its byte
+      // ceiling directly here instead of invoking the expensive split-count path.
+      let arabicEdit=changed.hasAny(['arabic']) &&
+        changed.hasOnly(['arabic','updatedAt']) &&
+        d.arabic is string && d.arabic.size()>=1 &&
+        d.arabic.toUtf8().size()<=600000;
       return self(uid) && currentMember() && d.uid==uid &&
         resource.data.get('wNumber',0)==1 && d.updatedAt==request.time &&
-        (durationEdit || (resource.data.kind=='fixed' && cancelEdit));
+        (durationEdit || arabicEdit || (resource.data.kind=='fixed' && cancelEdit));
     }
     // Every allocation increments the event counter. The displayed W number
     // may reuse the lowest vacant slot; concurrent writes still serialize.
