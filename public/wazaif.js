@@ -2519,8 +2519,8 @@ async function saveForm(form){
          title,arabic,instructions:common.instructions,purpose:common.purpose,updatedAt:serverTimestamp()
        });
      }else if(state.editId&&Number(existing?.wNumber)===2){
-       // W2-only duration extension: preserve all personal content and reading history.
-       // Keep its title, text, start date, goals, counters and history untouched.
+       // W2 permits a title-only rename after completion, or a duration extension.
+       // The saved text, start date, goals, counters and reading history stay protected.
        if(kind!=="fixed"||startDate!==existing.startDate||
           endDate<existing.endDate||durationDays<Number(existing.durationDays||1)){
          throw Error("W2 میں صرف مدت بڑھائی جا سکتی ہے؛ آغاز اور سابقہ ریکارڈ تبدیل نہیں ہوں گے۔");
