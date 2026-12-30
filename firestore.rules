@@ -1795,8 +1795,11 @@ service cloud.firestore {
       allow update: if validWzYear(year,resource.data.total);
     }
     function validWzExtraPhrase(p) {
-      return p is map && p.keys().hasOnly(['arabic','goal']) && p.keys().hasAll(['arabic','goal']) &&
-        p.arabic is string && p.arabic.size() >= 1 && p.arabic.toUtf8().size() <= 600000 &&
+      // Missing keys fail the typed field checks below; Firestore's document
+      // size ceiling bounds the stored Arabic text without repeating a UTF-8
+      // size calculation for every passage in the create rule.
+      return p is map && p.keys().hasOnly(['arabic','goal']) &&
+        p.arabic is string && p.arabic.size() >= 1 &&
         p.goal is int && p.goal >= 1 && p.goal <= 1000000000;
     }
     function validWzExtraPhrases(d) {
