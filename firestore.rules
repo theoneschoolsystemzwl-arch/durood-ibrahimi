@@ -1935,7 +1935,7 @@ service cloud.firestore {
     function validWzPeriodAppend(d,changed) {
       let before=resource.data.get('continuePeriods',[]);
       let after=d.get('continuePeriods',[]);
-      let latest=after[after.size()-1];
+      let latest=after[before.size()];
       let lastEnd=before.size() == 0 ? resource.data.endDate :
         before[before.size()-1].endDate;
       return changed.hasOnly(['continuePeriods','updatedAt']) &&
@@ -2108,7 +2108,7 @@ service cloud.firestore {
     function validWzDailyPeriodAppend(uid,d,changed) {
       let before=resource.data.get('continuePeriods',[]);
       let after=d.get('continuePeriods',[]);
-      let latest=after[after.size()-1];
+      let latest=after[before.size()];
       return self(uid) && currentMember() && d.uid==uid &&
         changed.hasOnly(['continuePeriods','updatedAt']) &&
         d.updatedAt==request.time &&
@@ -2136,7 +2136,7 @@ service cloud.firestore {
         d.updatedAt==request.time &&
         before is list && after is list &&
         (after.size()==before.size()+1 ?
-          (after[after.size()-1].mode=='daily' ?
+          (after[before.size()].mode=='daily' ?
             validWzDailyPeriodAppend(uid,d,changed) : validWzPeriodAppend(d,changed)) :
           validWzPeriodRevision(d,changed));
     }
@@ -2227,7 +2227,7 @@ service cloud.firestore {
       let after=d.get('continuePeriods',[]);
       return changed.hasAny(['continuePeriods']) ?
         (after is list && before is list && after.size()==before.size()+1 &&
-         after[after.size()-1].mode=='daily' ?
+         after[before.size()].mode=='daily' ?
            validWzDailyPeriodAppend(uid,d,changed) : validWzFastPeriod(uid)) :
         (changed.hasAny(['total','today']) ? validWzFastCount(uid) :
          (changed.hasAny(['continueDailyGoal','continueGoalHistory']) ? validWzFastLegacyGoal(uid) :
