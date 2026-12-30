@@ -2381,7 +2381,7 @@ service cloud.firestore {
       allow update: if resource.data.get('wNumber',0) == 2 ?
         (validWzFastW2Plan(uid) || validWzFastCount(uid)) :
         (!('wNumber' in resource.data) && self(uid) && currentMember() && wzLegacySerialAssignment(uid,wazifaId)) ||
-        (validWzFastW1Edit(uid) || validWzFastCount(uid) || validWzFastPeriod(uid) ||
+        (validWzFastPeriod(uid) || validWzFastW1Edit(uid) || validWzFastCount(uid) ||
          validWzFastLegacyGoal(uid) ||
          (validWzPrivate(uid) && validWzPrivateChange()));
       allow delete: if self(uid) && currentMember();
