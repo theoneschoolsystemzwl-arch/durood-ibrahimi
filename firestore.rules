@@ -2130,13 +2130,14 @@ service cloud.firestore {
       let changed=d.diff(resource.data).affectedKeys();
       let before=resource.data.get('continuePeriods',[]);
       let after=d.get('continuePeriods',[]);
+      let latest=after.size()>0 ? after[after.size()-1] : {};
       return changed.hasAny(['continuePeriods']) &&
         changed.hasOnly(['continuePeriods','updatedAt']) &&
         self(uid) && currentMember() && d.uid==uid &&
         d.updatedAt==request.time &&
         before is list && after is list &&
         (after.size()==before.size()+1 ?
-          (after[before.size()].mode=='daily' ?
+          (latest is map && latest.get('mode','')=='daily' ?
             validWzDailyPeriodAppend(uid,d,changed) : validWzPeriodAppend(d,changed)) :
           validWzPeriodRevision(d,changed));
     }
@@ -2225,10 +2226,7 @@ service cloud.firestore {
       let changed=d.diff(resource.data).affectedKeys();
       let before=resource.data.get('continuePeriods',[]);
       let after=d.get('continuePeriods',[]);
-      return changed.hasAny(['continuePeriods']) ?
-        (after is list && before is list && after.size()==before.size()+1 &&
-         after[before.size()].mode=='daily' ?
-           validWzDailyPeriodAppend(uid,d,changed) : validWzFastPeriod(uid)) :
+      return changed.hasAny(['continuePeriods']) ? validWzFastPeriod(uid) :
         (changed.hasAny(['total','today']) ? validWzFastCount(uid) :
          (changed.hasAny(['continueDailyGoal','continueGoalHistory']) ? validWzFastLegacyGoal(uid) :
           (validWzFastW1Edit(uid) ||
