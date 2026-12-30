@@ -558,6 +558,8 @@ function personalArrearsDays(task){
  return datedProgress(task).filter(row=>row.remaining>0).length;
 }
 const personalList=()=>state.personal.slice().sort((a,b)=>{
+ const aComplete=taskStatus(a)==="مکمل",bComplete=taskStatus(b)==="مکمل";
+ if(aComplete!==bComplete)return aComplete?1:-1;
  const aDays=personalArrearsDays(a),bDays=personalArrearsDays(b);
  if((aDays>0)!==(bDays>0))return aDays>0?-1:1;
  if(aDays>0&&bDays>0&&aDays!==bDays)return aDays-bDays;
@@ -960,7 +962,7 @@ function personalCard(task){
  const stateText=taskStatus(task);
  return '<article class="wz-card wz-personal"><details class="wz-accordion">'+
  '<summary class="wz-accordion-heading"><span class="wz-accordion-name"><small>ذاتی وظیفہ · '+esc((periodOnDay(task)?.mode==="daily"||legacyContinuation(task))?"ڈیلی":({daily:"ڈیلی",fixed:"فکس",open:"اوپن"}[task.kind]||""))+'</small><h3><bdi dir="ltr" class="wz-serial">'+esc(wazifaSerial(task))+'</bdi> · '+esc(task.title)+'</h3><span class="wz-today-under-title">'+todayRemainingMarkup(personalTodayLeft(task))+'</span></span>'+
- '<span class="wz-accordion-meta"><span class="wz-state'+(stateText==="جاری"?' on':'')+'">'+(stateText==="جاری"?'<i class="wz-led" aria-hidden="true"></i>جاری ہے':stateText)+'</span><span class="wz-arrears-circle" title="آج سمیت نہ پڑھے گئے دن">'+fmt(personalArrearsDays(task))+'</span><span class="wz-accordion-chevron" aria-hidden="true">⌄</span></span></summary>'+
+ '<span class="wz-accordion-meta"><span class="wz-state'+(stateText==="جاری"?' on':stateText==="مکمل"?' wz-completed':'')+'">'+(stateText==="جاری"?'<i class="wz-led" aria-hidden="true"></i>جاری ہے':stateText==="مکمل"?'<i class="wz-complete-led" aria-hidden="true"></i><strong>مکمل</strong>':stateText)+'</span><span class="wz-arrears-circle" title="آج سمیت نہ پڑھے گئے دن">'+fmt(personalArrearsDays(task))+'</span><span class="wz-accordion-chevron" aria-hidden="true">⌄</span></span></summary>'+
  '<div class="wz-accordion-body">'+
  '<button type="button" hidden data-wazifa-action="read-personal" data-wazifa-id="'+esc(task.id)+'" '+(stateText==="شروع نہیں ہوا"?'disabled':'')+' aria-label="'+esc(tasbihTabLabel(task.title))+' کھولیں">'+wazifaLaunchTitle(task.title,wazifaSerial(task),personalTodayLeft(task))+'</button>'+
  personalCardArabic(task)+personalCardSummary(task)+
