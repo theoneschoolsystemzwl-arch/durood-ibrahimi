@@ -2,7 +2,7 @@
 // group accounting atomic and closed when group is inactive.
 const fs=require("node:fs");
 const {initializeTestEnvironment,assertSucceeds,assertFails}=require("@firebase/rules-unit-testing");
-const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDoc,runTransaction,serverTimestamp,increment,Bytes}=require("firebase/firestore");
+const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDoc,runTransaction,serverTimestamp,increment,Bytes,deleteField}=require("firebase/firestore");
 (async()=>{
  const env=await initializeTestEnvironment({projectId:"demo-durood",
    firestore:{rules:fs.readFileSync("firestore.rules","utf8")}});
@@ -112,6 +112,10 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
   console.log("W2_RULE_TEST_MINIMAL_DURATION_PATCH");
   // Only the duration, end date and server timestamp can change on W2.
   await assertSucceeds(updateDoc(fixedCreate,{endDate:"2027-01-04",durationDays:43,updatedAt:serverTimestamp()}));
+  // A completed W2 can be renamed without changing its dates or plan.
+  await assertSucceeds(updateDoc(fixedCreate,{title:"آیت الکرسی مکمل",updatedAt:serverTimestamp()}));
+  if((await getDoc(fixedCreate)).data().title!=="آیت الکرسی مکمل")
+    throw Error("W2 title-only rename was not saved");
   await assertFails(updateDoc(fixedCreate,{startDate:"2026-11-24",endDate:"2027-01-05",durationDays:44,updatedAt:serverTimestamp()}));
   await assertFails(updateDoc(fixedCreate,{dailyLedger:{},endDate:"2027-01-05",durationDays:44,updatedAt:serverTimestamp()}));
   await assertFails(updateDoc(fixedCreate,{fixedLayoutVersion:3,updatedAt:serverTimestamp()}));
@@ -609,6 +613,19 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
      savedDates.continuePeriods[0].endDate!=="2026-12-30"||
      savedDates.startDate!=="2026-11-01"||savedDates.endDate!=="2026-11-14")
     throw Error("Corrected last period dates were not saved or original dates changed");
+  // Cancel W-1 extension without touching its original plan or any readings.
+  const beforeCancel=(await getDoc(nextW)).data();
+  await assertSucceeds(updateDoc(nextW,{
+    continuePeriods:deleteField(),continueStartDate:deleteField(),
+    continueDailyGoal:deleteField(),continueBaseTotal:deleteField(),
+    continueGoalHistory:deleteField(),updatedAt:serverTimestamp()
+  }));
+  const afterCancel=(await getDoc(nextW)).data();
+  if(afterCancel.continuePeriods!==undefined||afterCancel.total!==beforeCancel.total||
+     afterCancel.today!==beforeCancel.today||afterCancel.goal!==beforeCancel.goal||
+     afterCancel.startDate!==beforeCancel.startDate||afterCancel.endDate!==beforeCancel.endDate||
+     afterCancel.wNumber!==beforeCancel.wNumber)
+    throw Error("W-1 extension cancellation changed original plan, identity, or reading totals");
   // An expired fixed plan remains locked until its member explicitly
   // opts into a new daily goal. Original fixed dates, counts and W-number
   // remain immutable across the opt-in and future days.

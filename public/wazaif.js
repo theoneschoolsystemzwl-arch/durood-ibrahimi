@@ -4,7 +4,7 @@
 import {app,auth,db} from "./firebase-client.js";
 import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=manual-save-only-20261222-v68";
 import {readingDay,groupReadingDay,recordPersonalWazifa,recordGroupWazifaOnly} from "./wazaif-counter.js?v=immutable-manual-audit-20261228-v1";
-import {collection,doc,onSnapshot,query,limit,serverTimestamp,setDoc,updateDoc,deleteDoc,runTransaction,getDocFromServer,getDocsFromServer,where,startAfter,orderBy}
+import {collection,doc,onSnapshot,query,limit,serverTimestamp,setDoc,updateDoc,deleteDoc,deleteField,runTransaction,getDocFromServer,getDocsFromServer,where,startAfter,orderBy}
   from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import {wazifaSerial,validMemberSerial,assignLegacyWazifaSerial,createPersonalWazifaWithSerial,
   sharePersonalWazifa,acceptSharedWazifa,discardSharedWazifa,inboxCollection}
@@ -1140,6 +1140,7 @@ function formMarkup(){
  dailyConversionHint(original)+
  (state.editId&&!g&&expired?'<div class="wz-continue-prompt"><p>مقررہ مدت مکمل ہوگئی۔ کیا آپ اس وظیفے کو اگلے دن سے جاری رکھنا چاہتے ہیں؟ سابقہ ہدف اور ریکارڈ محفوظ رہیں گے۔</p><button type="button" class="wz-button wz-primary" data-wazifa-action="continue-personal" data-wazifa-id="'+esc(original.id)+'">اگلا ہدف مقرر کریں</button></div>':'')+
  (state.editId&&!g&&continuationPeriods(original).length?'<div class="wz-continue-prompt"><p>موجودہ مرحلے کا ہدف، آغاز یا اختتامی تاریخ درست کر سکتے ہیں۔ پہلے کا ریکارڈ محفوظ رہے گا۔</p><button type="button" class="wz-button wz-primary" data-wazifa-action="edit-continuation" data-wazifa-id="'+esc(original.id)+'">موجودہ ہدف اور تاریخ تبدیل کریں</button></div>':'')+
+ (state.editId&&!g&&Number(original.wNumber)===1&&hasContinuation(original)?'<div class="wz-continue-prompt"><p>W1 کی ایکسٹینشن واپس کرنے سے اصل اختتامی تاریخ اور اصل ہدف بحال ہوں گے۔ ایکسٹینشن کے دوران محفوظ شدہ پڑھائی اور کل گنتی برقرار رہے گی۔</p><button type="button" class="wz-button wz-delete" data-wazifa-action="cancel-extension" data-wazifa-id="'+esc(original.id)+'">ایکسٹینشن منسوخ کریں</button></div>':'')+
  '<div class="wz-date-preview" id="wz-date-preview" role="status"></div>'+
  '<label class="wz-toggle" data-wz-group><input type="checkbox" name="active" '+(g&&original.active===false?'':'checked')+'> گروپ وظیفہ فعال رکھیں</label>'+
  '<label class="wz-toggle" data-wz-group><input type="checkbox" name="countAsDurood" '+(!g||original.countAsDurood!==false?'checked':'')+'> یہ درود شریف ہے (مجموعی درود میں بھی شمار کریں)</label>'+
@@ -2331,6 +2332,37 @@ function syncForm(){
     "یہ گروپ وظیفہ تمام ممبرز کو سب سے اوپر نظر آئے گا۔";
  }
 }
+async function cancelPersonalExtension(id,button){
+  const uid=auth.currentUser?.uid;
+  const task=state.personal.find(item=>item.id===id);
+  if(!uid||!task||Number(task.wNumber)!==1||!hasContinuation(task)||state.busy)return;
+  if(wzSync.pending(id)>0){
+    setError("پہلے زیرِ التوا پڑھائی محفوظ کریں، پھر ایکسٹینشن منسوخ کریں۔");return;
+  }
+  if(!window.confirm("W1 کی ایکسٹینشن منسوخ کر کے اصل اختتامی تاریخ اور اصل ہدف بحال کریں؟ ایکسٹینشن کے دوران پڑھی گئی تعداد اور روزانہ ریکارڈ محفوظ رہیں گے۔"))return;
+  state.busy=true;button.disabled=true;
+  try{
+    const ref=doc(db,"memberWazaif",uid,"items",id);
+    await runTransaction(db,async tx=>{
+      const snap=await tx.get(ref);
+      if(auth.currentUser?.uid!==uid||!snap.exists())throw Error("وظیفہ یا اکاؤنٹ تبدیل ہو گیا۔");
+      const fresh=snap.data();
+      if(Number(fresh.wNumber)!==1||!hasContinuation(fresh))throw Error("W1 کی ایکسٹینشن پہلے ہی تبدیل ہو چکی ہے۔ صفحہ تازہ کریں۔");
+      tx.update(ref,{
+        continuePeriods:deleteField(),
+        continueStartDate:deleteField(),
+        continueDailyGoal:deleteField(),
+        continueBaseTotal:deleteField(),
+        continueGoalHistory:deleteField(),
+        updatedAt:serverTimestamp()
+      });
+    });
+    state.error="";
+    state.shareNotice="W1 کی ایکسٹینشن منسوخ ہو گئی؛ اصل ہدف اور اختتامی تاریخ بحال ہیں۔ محفوظ شدہ پڑھائی برقرار ہے۔";
+    state.mode="list";state.editId=null;render();
+  }catch(error){setError("ایکسٹینشن منسوخ نہیں ہو سکی: "+(error.code||error.message));}
+  finally{state.busy=false;if(button.isConnected)button.disabled=false;}
+}
 function openContinuationForm(id,edit=false){
  const task=state.personal.find(item=>item.id===id);
  if(!task||(edit?!continuationPeriods(task).length:!fixedExpired(task)))return;
@@ -2445,7 +2477,21 @@ async function saveForm(form){
        endDate,durationDays:kind==="fixed"?durationDays:0,updatedAt:serverTimestamp()};
      const uid=auth.currentUser.uid;
      const existing=state.editId?state.personal.find(item=>item.id===state.editId):null;
-     if(kind==="fixed"&&(!existing||Number(existing.wNumber)===2||Number(existing.fixedLayoutVersion)===2))config.fixedLayoutVersion=2;
+     // W-2 title rename must be handled before generic continuation edits.
+     // A completed/continued W-2 can change its title without touching its plan,
+     // Arabic text, totals, dates or reading history.
+     if(existing&&isWazifaTwo(existing)){
+       if(kind!=="fixed"||startDate!==existing.startDate)
+         throw Error("W2 کا آغاز اور وظیفے کی قسم تبدیل نہیں ہو سکتی۔");
+       const samePlan=endDate===existing.endDate&&durationDays===Number(existing.durationDays||spanDays(existing.startDate,existing.endDate)||1);
+       if(hasContinuation(existing)&&!samePlan)
+         throw Error("جاری W2 میں صرف نام تبدیل کیا جا سکتا ہے؛ مدت اور سابقہ ریکارڈ محفوظ رہیں گے۔");
+       if(!samePlan&&(endDate<existing.endDate||durationDays<Number(existing.durationDays||1)))
+         throw Error("W2 میں صرف مدت بڑھائی جا سکتی ہے؛ آغاز اور سابقہ ریکارڈ تبدیل نہیں ہوں گے۔");
+       const patch={title,updatedAt:serverTimestamp()};
+       if(!samePlan){patch.durationDays=durationDays;patch.endDate=endDate;}
+       await updateDoc(doc(db,"memberWazaif",uid,"items",state.editId),patch);
+     }else if(kind==="fixed"&&(!existing||Number(existing.wNumber)===2||Number(existing.fixedLayoutVersion)===2))config.fixedLayoutVersion=2;
       if(existing&&!hasContinuation(existing)&&kind===existing.kind){
        const parts=[Number(kind==="daily"?data.get("dailyGoal"):data.get("goal")),...phrases.map(p=>p.goal)];
        const oldParts=[firstPhraseGoal(existing),...extraPhrases(existing).map(p=>p.goal)];
@@ -2467,7 +2513,10 @@ async function saveForm(form){
        const next=[{arabic,goal:Number(kind==="daily"?data.get("dailyGoal"):data.get("goal"))},...phrases];
        if(saved>0&&(kind!==existing.kind||next.length<old.length))throw Error("محفوظ گنتی کے ساتھ سابقہ عبارت حذف یا وظیفے کی قسم تبدیل نہیں ہو سکتی؛ عبارت اور ہدف کی اصلاح کر سکتے ہیں۔");
       }
-     if(existing&&existing.kind==="fixed"&&kind==="daily"&&(legacyContinuation(existing)||fixedExpired(existing))){
+     if(existing&&isWazifaTwo(existing)){
+       // W2 was saved by the dedicated title/plan handler above; do not run
+       // generic edit persistence afterwards.
+     }else if(existing&&existing.kind==="fixed"&&kind==="daily"&&(legacyContinuation(existing)||fixedExpired(existing))){
        if(!valid(dailyGoal))throw Error("درست روزانہ ہدف درج کریں۔");
        const already=hasContinuation(existing),start=addDays(existing.endDate,1),today=readingDay();
        const effectiveDay=today<start?start:today;
@@ -2485,16 +2534,6 @@ async function saveForm(form){
        }
        await updateDoc(doc(db,"memberWazaif",uid,"items",state.editId),{
          title,arabic,instructions:common.instructions,purpose:common.purpose,updatedAt:serverTimestamp()
-       });
-     }else if(state.editId&&Number(existing?.wNumber)===2){
-       // W2-only duration extension: preserve all personal content and reading history.
-       // Keep its title, text, start date, goals, counters and history untouched.
-       if(kind!=="fixed"||startDate!==existing.startDate||
-          endDate<existing.endDate||durationDays<Number(existing.durationDays||1)){
-         throw Error("W2 میں صرف مدت بڑھائی جا سکتی ہے؛ آغاز اور سابقہ ریکارڈ تبدیل نہیں ہوں گے۔");
-       }
-       await updateDoc(doc(db,"memberWazaif",uid,"items",state.editId),{
-         durationDays,endDate,updatedAt:serverTimestamp()
        });
      }else if(state.editId)await updateDoc(doc(db,"memberWazaif",uid,"items",state.editId),config);
      else {
@@ -3140,6 +3179,7 @@ document.addEventListener("click",event=>{
  if(action==="edit-personal")return openForm("personal",id);
  if(action==="continue-personal")return openContinuationForm(id);
  if(action==="edit-continuation")return openContinuationForm(id,true);
+ if(action==="cancel-extension"&&id){void cancelPersonalExtension(id,button);return;}
  if(action==="back")return back();
  if(action==="read-group"){
    if(!state.groupExists||currentGroup().active!==true)return;
