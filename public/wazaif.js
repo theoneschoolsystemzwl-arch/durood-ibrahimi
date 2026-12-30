@@ -1102,7 +1102,7 @@ function syncPhraseEditor(form){
   // from day one even if the current numeric goal is unchanged.
   if(show&&daily&&!scope.querySelector("input:checked"))scope.querySelector('[value="today"]').checked=true;
  }
- host.querySelector('[data-wazifa-action="add-phrase"]').disabled=rows.length>=9||pdfMark(form.elements.arabic.value);
+ host.querySelector('[data-wazifa-action="add-phrase"]').disabled=pdfMark(form.elements.arabic.value);
 }
 function goalScopeMarkup(){return '<fieldset data-wz-goal-scope hidden style="border:1px solid #35b995;border-radius:10px;padding:10px;margin:6px 0"><legend>ہدف کی تبدیلی کب سے؟</legend><label class="wz-toggle"><input type="radio" name="goalScope" value="today"> آج سے — پچھلے اہداف برقرار</label><label class="wz-toggle"><input type="radio" name="goalScope" value="start"> پہلے دن سے — سابقہ ہدف اور بقایا بھی درست کریں</label><p class="wz-help">صرف ہدف اور بقایا حساب تبدیل ہوگا؛ پڑھی ہوئی گنتی نہیں بدلے گی۔</p></fieldset>';}
 function formMarkup(){
@@ -2399,7 +2399,7 @@ async function saveForm(form){
  const endDate=kind==="fixed"&&Number.isSafeInteger(durationDays)&&durationDays>=1&&durationDays<=3650?
    addDays(startDate,durationDays-1):"";
  const phrases=kind==="group"?[]:[...form.querySelectorAll("[data-wz-extra-row]")].map(row=>({arabic:row.querySelector("textarea").value.trim(),goal:Number(row.querySelector("input").value)}));
- if(phrases.some(p=>!p.arabic||arabicLengthError(p.arabic)||!Number.isSafeInteger(p.goal)||p.goal<1||p.goal>1000000000)||phrases.length>9||new TextEncoder().encode(arabic+phrases.map(p=>p.arabic).join("")).length>600000){setError("تمام عبارتیں اور ہدف درست درج کریں؛ مجموعی عربی ڈیٹا 600,000 بائٹس سے زیادہ نہیں ہو سکتا۔");return;}
+ if(phrases.some(p=>!p.arabic||arabicLengthError(p.arabic)||!Number.isSafeInteger(p.goal)||p.goal<1||p.goal>1000000000)||new TextEncoder().encode(arabic+phrases.map(p=>p.arabic).join("")).length>600000){setError("تمام عبارتیں اور ہدف درست درج کریں؛ مجموعی عربی ڈیٹا 600,000 بائٹس سے زیادہ نہیں ہو سکتا۔");return;}
  if(phrases.length&&pdfMark(arabic)){setError("متعدد عبارتوں کے لیے پہلی عبارت بھی متن کی صورت میں لکھیں۔");return;}
  const extraGoal=phrases.reduce((n,p)=>n+p.goal,0);
  const goal=Number(data.get("goal"))+extraGoal,dailyGoal=Number(data.get("dailyGoal"))+extraGoal,yearlyGoal=Number(data.get("yearlyGoal")),weeklyGoal=Number(data.get("weeklyGoal")),monthlyGoal=Number(data.get("monthlyGoal"));
@@ -3026,7 +3026,7 @@ document.addEventListener("click",event=>{
  if(action==="add-phrase"||action==="remove-phrase"){
   const form=button.closest("#wazifa-form");if(!form)return;
   const rows=form.querySelector("#wz-extra-rows");if(!rows)return;
-  if(action==="add-phrase"&&rows.children.length<9){rows.insertAdjacentHTML("beforeend",phraseEditorRow({},rows.children.length));syncForm();rows.lastElementChild.querySelector("textarea").focus();}
+  if(action==="add-phrase"){rows.insertAdjacentHTML("beforeend",phraseEditorRow({},rows.children.length));syncForm();rows.lastElementChild.querySelector("textarea").focus();}
   if(action==="remove-phrase"){button.closest("[data-wz-extra-row]")?.remove();syncForm();}
   return;
  }
