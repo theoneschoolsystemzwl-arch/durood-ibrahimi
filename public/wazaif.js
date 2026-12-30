@@ -2496,6 +2496,7 @@ async function saveForm(form){
        await updateDoc(doc(db,"memberWazaif",uid,"items",state.editId),{
          title,durationDays,endDate,updatedAt:serverTimestamp()
        });
+     }else if(state.editId)await updateDoc(doc(db,"memberWazaif",uid,"items",state.editId),config);
      else {
        await reconcileLegacySerials();
        const result=await createPersonalWazifaWithSerial(config);
