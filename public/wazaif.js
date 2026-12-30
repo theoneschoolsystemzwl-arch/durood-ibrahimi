@@ -1,3 +1,4 @@
+// Unlimited Arabic passage editor: no fixed phrase-count ceiling.
 // W2 estimate date colors compare with the same visible end date shown in the W2 card/reader.
 // Authenticated Wazaif: one owner-controlled group task and private member tasks.
 // No personal task is ever stored in another member's browser or Firestore path.
