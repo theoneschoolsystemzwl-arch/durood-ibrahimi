@@ -2344,6 +2344,10 @@ service cloud.firestore {
          request.resource.data.diff(resource.data).affectedKeys().hasAny([
            'continuePeriods','continueStartDate','continueDailyGoal',
            'continueBaseTotal','continueGoalHistory'
+         ]) &&
+         !request.resource.data.keys().hasAny([
+           'continuePeriods','continueStartDate','continueDailyGoal',
+           'continueBaseTotal','continueGoalHistory'
          ]) ? validWzFastW1Cancel(uid) :
          (validWzFastCount(uid) || validWzFastPeriod(uid) || validWzFastLegacyGoal(uid) ||
           (validWzPrivate(uid) &&
