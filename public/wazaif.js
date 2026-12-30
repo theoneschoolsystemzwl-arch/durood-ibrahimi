@@ -4,7 +4,7 @@
 import {app,auth,db} from "./firebase-client.js";
 import {createDurableTasbihSync} from "./tasbih-durable-sync.js?v=manual-save-only-20261222-v68";
 import {readingDay,groupReadingDay,recordPersonalWazifa,recordGroupWazifaOnly} from "./wazaif-counter.js?v=immutable-manual-audit-20261228-v1";
-import {collection,doc,onSnapshot,query,limit,serverTimestamp,setDoc,updateDoc,deleteDoc,runTransaction,getDocFromServer,getDocsFromServer,where,startAfter,orderBy}
+import {collection,doc,onSnapshot,query,limit,serverTimestamp,setDoc,updateDoc,deleteDoc,deleteField,runTransaction,getDocFromServer,getDocsFromServer,where,startAfter,orderBy}
   from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import {wazifaSerial,validMemberSerial,assignLegacyWazifaSerial,createPersonalWazifaWithSerial,
   sharePersonalWazifa,acceptSharedWazifa,discardSharedWazifa,inboxCollection}
@@ -1140,6 +1140,7 @@ function formMarkup(){
  dailyConversionHint(original)+
  (state.editId&&!g&&expired?'<div class="wz-continue-prompt"><p>مقررہ مدت مکمل ہوگئی۔ کیا آپ اس وظیفے کو اگلے دن سے جاری رکھنا چاہتے ہیں؟ سابقہ ہدف اور ریکارڈ محفوظ رہیں گے۔</p><button type="button" class="wz-button wz-primary" data-wazifa-action="continue-personal" data-wazifa-id="'+esc(original.id)+'">اگلا ہدف مقرر کریں</button></div>':'')+
  (state.editId&&!g&&continuationPeriods(original).length?'<div class="wz-continue-prompt"><p>موجودہ مرحلے کا ہدف، آغاز یا اختتامی تاریخ درست کر سکتے ہیں۔ پہلے کا ریکارڈ محفوظ رہے گا۔</p><button type="button" class="wz-button wz-primary" data-wazifa-action="edit-continuation" data-wazifa-id="'+esc(original.id)+'">موجودہ ہدف اور تاریخ تبدیل کریں</button></div>':'')+
+ (state.editId&&!g&&Number(original.wNumber)===1&&hasContinuation(original)?'<div class="wz-continue-prompt"><p>W1 کی ایکسٹینشن واپس کرنے سے اصل اختتامی تاریخ اور اصل ہدف بحال ہوں گے۔ ایکسٹینشن کے دوران محفوظ شدہ پڑھائی اور کل گنتی برقرار رہے گی۔</p><button type="button" class="wz-button wz-delete" data-wazifa-action="cancel-extension" data-wazifa-id="'+esc(original.id)+'">ایکسٹینشن منسوخ کریں</button></div>':'')+
  '<div class="wz-date-preview" id="wz-date-preview" role="status"></div>'+
  '<label class="wz-toggle" data-wz-group><input type="checkbox" name="active" '+(g&&original.active===false?'':'checked')+'> گروپ وظیفہ فعال رکھیں</label>'+
  '<label class="wz-toggle" data-wz-group><input type="checkbox" name="countAsDurood" '+(!g||original.countAsDurood!==false?'checked':'')+'> یہ درود شریف ہے (مجموعی درود میں بھی شمار کریں)</label>'+
@@ -2331,6 +2332,37 @@ function syncForm(){
     "یہ گروپ وظیفہ تمام ممبرز کو سب سے اوپر نظر آئے گا۔";
  }
 }
+async function cancelPersonalExtension(id,button){
+  const uid=auth.currentUser?.uid;
+  const task=state.personal.find(item=>item.id===id);
+  if(!uid||!task||Number(task.wNumber)!==1||!hasContinuation(task)||state.busy)return;
+  if(wzSync.pending(id)>0){
+    setError("پہلے زیرِ التوا پڑھائی محفوظ کریں، پھر ایکسٹینشن منسوخ کریں۔");return;
+  }
+  if(!window.confirm("W1 کی ایکسٹینشن منسوخ کر کے اصل اختتامی تاریخ اور اصل ہدف بحال کریں؟ ایکسٹینشن کے دوران پڑھی گئی تعداد اور روزانہ ریکارڈ محفوظ رہیں گے۔"))return;
+  state.busy=true;button.disabled=true;
+  try{
+    const ref=doc(db,"memberWazaif",uid,"items",id);
+    await runTransaction(db,async tx=>{
+      const snap=await tx.get(ref);
+      if(auth.currentUser?.uid!==uid||!snap.exists())throw Error("وظیفہ یا اکاؤنٹ تبدیل ہو گیا۔");
+      const fresh=snap.data();
+      if(Number(fresh.wNumber)!==1||!hasContinuation(fresh))throw Error("W1 کی ایکسٹینشن پہلے ہی تبدیل ہو چکی ہے۔ صفحہ تازہ کریں۔");
+      tx.update(ref,{
+        continuePeriods:deleteField(),
+        continueStartDate:deleteField(),
+        continueDailyGoal:deleteField(),
+        continueBaseTotal:deleteField(),
+        continueGoalHistory:deleteField(),
+        updatedAt:serverTimestamp()
+      });
+    });
+    state.error="";
+    state.shareNotice="W1 کی ایکسٹینشن منسوخ ہو گئی؛ اصل ہدف اور اختتامی تاریخ بحال ہیں۔ محفوظ شدہ پڑھائی برقرار ہے۔";
+    state.mode="list";state.editId=null;render();
+  }catch(error){setError("ایکسٹینشن منسوخ نہیں ہو سکی: "+(error.code||error.message));}
+  finally{state.busy=false;if(button.isConnected)button.disabled=false;}
+}
 function openContinuationForm(id,edit=false){
  const task=state.personal.find(item=>item.id===id);
  if(!task||(edit?!continuationPeriods(task).length:!fixedExpired(task)))return;
@@ -2494,7 +2526,7 @@ async function saveForm(form){
          throw Error("W2 میں صرف مدت بڑھائی جا سکتی ہے؛ آغاز اور سابقہ ریکارڈ تبدیل نہیں ہوں گے۔");
        }
        await updateDoc(doc(db,"memberWazaif",uid,"items",state.editId),{
-         durationDays,endDate,updatedAt:serverTimestamp()
+         title,durationDays,endDate,updatedAt:serverTimestamp()
        });
      }else if(state.editId)await updateDoc(doc(db,"memberWazaif",uid,"items",state.editId),config);
      else {
@@ -3140,6 +3172,7 @@ document.addEventListener("click",event=>{
  if(action==="edit-personal")return openForm("personal",id);
  if(action==="continue-personal")return openContinuationForm(id);
  if(action==="edit-continuation")return openContinuationForm(id,true);
+ if(action==="cancel-extension"&&id){void cancelPersonalExtension(id,button);return;}
  if(action==="back")return back();
  if(action==="read-group"){
    if(!state.groupExists||currentGroup().active!==true)return;
