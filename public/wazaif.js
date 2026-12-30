@@ -2477,7 +2477,21 @@ async function saveForm(form){
        endDate,durationDays:kind==="fixed"?durationDays:0,updatedAt:serverTimestamp()};
      const uid=auth.currentUser.uid;
      const existing=state.editId?state.personal.find(item=>item.id===state.editId):null;
-     if(kind==="fixed"&&(!existing||Number(existing.wNumber)===2||Number(existing.fixedLayoutVersion)===2))config.fixedLayoutVersion=2;
+     // W-2 title rename must be handled before generic continuation edits.
+     // A completed/continued W-2 can change its title without touching its plan,
+     // Arabic text, totals, dates or reading history.
+     if(existing&&isWazifaTwo(existing)){
+       if(kind!=="fixed"||startDate!==existing.startDate)
+         throw Error("W2 کا آغاز اور وظیفے کی قسم تبدیل نہیں ہو سکتی۔");
+       const samePlan=endDate===existing.endDate&&durationDays===Number(existing.durationDays||spanDays(existing.startDate,existing.endDate)||1);
+       if(hasContinuation(existing)&&!samePlan)
+         throw Error("جاری W2 میں صرف نام تبدیل کیا جا سکتا ہے؛ مدت اور سابقہ ریکارڈ محفوظ رہیں گے۔");
+       if(!samePlan&&(endDate<existing.endDate||durationDays<Number(existing.durationDays||1)))
+         throw Error("W2 میں صرف مدت بڑھائی جا سکتی ہے؛ آغاز اور سابقہ ریکارڈ تبدیل نہیں ہوں گے۔");
+       const patch={title,updatedAt:serverTimestamp()};
+       if(!samePlan){patch.durationDays=durationDays;patch.endDate=endDate;}
+       await updateDoc(doc(db,"memberWazaif",uid,"items",state.editId),patch);
+     }else if(kind==="fixed"&&(!existing||Number(existing.wNumber)===2||Number(existing.fixedLayoutVersion)===2))config.fixedLayoutVersion=2;
       if(existing&&!hasContinuation(existing)&&kind===existing.kind){
        const parts=[Number(kind==="daily"?data.get("dailyGoal"):data.get("goal")),...phrases.map(p=>p.goal)];
        const oldParts=[firstPhraseGoal(existing),...extraPhrases(existing).map(p=>p.goal)];
@@ -2517,16 +2531,6 @@ async function saveForm(form){
        }
        await updateDoc(doc(db,"memberWazaif",uid,"items",state.editId),{
          title,arabic,instructions:common.instructions,purpose:common.purpose,updatedAt:serverTimestamp()
-       });
-     }else if(state.editId&&isWazifaTwo(existing)){
-       // W2 permits a title-only rename after completion, or a duration extension.
-       // The saved text, start date, goals, counters and reading history stay protected.
-       if(kind!=="fixed"||startDate!==existing.startDate||
-          endDate<existing.endDate||durationDays<Number(existing.durationDays||1)){
-         throw Error("W2 میں صرف مدت بڑھائی جا سکتی ہے؛ آغاز اور سابقہ ریکارڈ تبدیل نہیں ہوں گے۔");
-       }
-       await updateDoc(doc(db,"memberWazaif",uid,"items",state.editId),{
-         title,durationDays,endDate,updatedAt:serverTimestamp()
        });
      }else if(state.editId)await updateDoc(doc(db,"memberWazaif",uid,"items",state.editId),config);
      else {
