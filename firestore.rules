@@ -2414,6 +2414,11 @@ service cloud.firestore {
       allow update: if resource.data.get('wNumber',0) == 2 ?
         (validWzFastW2Plan(uid) || validWzFastCount(uid)) :
         ((!('wNumber' in resource.data) && self(uid) && currentMember() && wzLegacySerialAssignment(uid,wazifaId)) ||
+         (resource.data.get('wNumber',0)==1 &&
+          request.resource.data.diff(resource.data).affectedKeys().hasAny(['continuePeriods']) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['continuePeriods','updatedAt']) &&
+          self(uid) && currentMember() && request.resource.data.uid==uid &&
+          request.resource.data.updatedAt==request.time) ||
          (resource.data.get('wNumber',0)==1 ? validWzFastW1Update(uid) :
           (validWzFastCount(uid) || validWzFastPeriod(uid) || validWzFastLegacyGoal(uid) ||
            (validWzPrivate(uid) &&
