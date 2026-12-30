@@ -503,6 +503,7 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
     durationDays:14,updatedAt:serverTimestamp()
   }));
   console.log("W1_RULE_TEST_CONTINUATION_APPEND");
+  console.log("W1_RULE_TEST_CONTINUATION_DOC",JSON.stringify((await getDoc(nextW)).data()));
   await assertSucceeds(updateDoc(nextW,{
     continuePeriods:[{mode:"daily",startDate:"2026-11-15",endDate:"",durationDays:0,goal:100}],
     updatedAt:serverTimestamp()
