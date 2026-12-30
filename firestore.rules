@@ -2164,7 +2164,6 @@ service cloud.firestore {
         !d.keys().hasAny(['continuePeriods','continueStartDate','continueDailyGoal',
                           'continueBaseTotal','continueGoalHistory']) &&
         d.total==resource.data.total && d.today==resource.data.today &&
-        d.dailyLedger==resource.data.get('dailyLedger',{}) &&
         d.startDate==resource.data.startDate && d.endDate==resource.data.endDate &&
         d.goal==resource.data.goal && d.updatedAt==request.time;
     }
