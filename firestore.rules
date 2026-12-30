@@ -2111,9 +2111,7 @@ service cloud.firestore {
       let latest=after[after.size()-1];
       let lastEnd=before.size()==0 ? resource.data.endDate : before[before.size()-1].endDate;
       return changed.hasOnly(['continuePeriods','updatedAt']) &&
-        self(request.auth.uid) && currentMember() && d.uid==request.auth.uid &&
         d.updatedAt==request.time && resource.data.kind=='fixed' && d.kind=='fixed' &&
-        !resource.data.keys().hasAny(['continueStartDate','continueDailyGoal','continueBaseTotal']) &&
         before is list && after is list && after.size()==before.size()+1 &&
         after.size()<=50 && (before.size()==0 || after[0:before.size()]==before) &&
         (before.size()==0 || before[before.size()-1].mode=='fixed') &&
@@ -2137,7 +2135,8 @@ service cloud.firestore {
         d.updatedAt==request.time &&
         before is list && after is list &&
         (after.size()==before.size()+1 ?
-          (validWzDailyPeriodAppend(d,changed) || validWzPeriodAppend(d,changed)) :
+          (after[after.size()-1].mode=='daily' ?
+            validWzDailyPeriodAppend(d,changed) : validWzPeriodAppend(d,changed)) :
           validWzPeriodRevision(d,changed));
     }
     // A legacy continuation's goal-only revision preserves all other fields.
