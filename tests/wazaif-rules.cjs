@@ -125,6 +125,12 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
   console.log("W2_RULE_TEST_MINIMAL_DURATION_PATCH");
   // Only the duration, end date and server timestamp can change on W2.
   await assertSucceeds(updateDoc(fixedCreate,{endDate:"2027-01-04",durationDays:43,updatedAt:serverTimestamp()}));
+  await assertSucceeds(updateDoc(fixedCreate,{title:"آیت الکرسی مکمل",updatedAt:serverTimestamp()}));
+  const renamedFixed=(await getDoc(fixedCreate)).data();
+  if(renamedFixed.title!=="آیت الکرسی مکمل" || renamedFixed.arabic!==personal.arabic ||
+     renamedFixed.total!==119592 || renamedFixed.dailyLedger[day].count!==2718)
+    throw Error("W2 rename must preserve Arabic text, totals and reading history");
+  await assertFails(updateDoc(fixedCreate,{title:"محفوظ",arabic:"متن تبدیل",updatedAt:serverTimestamp()}));
   await assertFails(updateDoc(fixedCreate,{startDate:"2026-11-24",endDate:"2027-01-05",durationDays:44,updatedAt:serverTimestamp()}));
   await assertFails(updateDoc(fixedCreate,{dailyLedger:{},endDate:"2027-01-05",durationDays:44,updatedAt:serverTimestamp()}));
   await assertFails(updateDoc(fixedCreate,{fixedLayoutVersion:3,updatedAt:serverTimestamp()}));

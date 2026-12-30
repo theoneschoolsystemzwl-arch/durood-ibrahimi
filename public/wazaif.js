@@ -2488,14 +2488,13 @@ async function saveForm(form){
          title,arabic,instructions:common.instructions,purpose:common.purpose,updatedAt:serverTimestamp()
        });
      }else if(state.editId&&Number(existing?.wNumber)===2){
-       // W2-only duration extension: preserve all personal content and reading history.
-       // Keep its title, text, start date, goals, counters and history untouched.
+       // Preserve W2 history and settings while permitting its title to be renamed.
        if(kind!=="fixed"||startDate!==existing.startDate||
           endDate<existing.endDate||durationDays<Number(existing.durationDays||1)){
-         throw Error("W2 میں صرف مدت بڑھائی جا سکتی ہے؛ آغاز اور سابقہ ریکارڈ تبدیل نہیں ہوں گے۔");
+         throw Error("W2 میں صرف نام یا مدت تبدیل ہو سکتی ہے؛ آغاز اور سابقہ ریکارڈ نہیں بدلیں گے۔");
        }
        await updateDoc(doc(db,"memberWazaif",uid,"items",state.editId),{
-         durationDays,endDate,updatedAt:serverTimestamp()
+         title,durationDays,endDate,updatedAt:serverTimestamp()
        });
      }else if(state.editId)await updateDoc(doc(db,"memberWazaif",uid,"items",state.editId),config);
      else {
