@@ -2369,7 +2369,7 @@ service cloud.firestore {
       // W1/W8 retain their existing update paths.
       allow update: if resource.data.get('wNumber',0) == 2 ?
         (validWzFastW2Plan(uid) || validWzFastCount(uid)) :
-        (self(uid) && currentMember() && wzLegacySerialAssignment(uid,wazifaId)) ||
+        (!('wNumber' in resource.data) && self(uid) && currentMember() && wzLegacySerialAssignment(uid,wazifaId)) ||
         (validWzFastW1Edit(uid) || validWzFastCount(uid) || validWzFastPeriod(uid) ||
          validWzFastLegacyGoal(uid) ||
          (validWzPrivate(uid) && validWzPrivateChange()));
