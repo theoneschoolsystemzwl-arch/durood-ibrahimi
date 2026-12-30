@@ -2516,7 +2516,7 @@ async function saveForm(form){
      if(existing&&isWazifaTwo(existing)){
        // W2 was saved by the dedicated title/plan handler above; do not run
        // generic edit persistence afterwards.
-     }else if(existing&&existing.kind==="fixed"&&kind==="daily"&&(legacyContinuation(existing)||fixedExpired(existing)){
+     }else if(existing&&existing.kind==="fixed"&&kind==="daily"&&(legacyContinuation(existing)||fixedExpired(existing))){
        if(!valid(dailyGoal))throw Error("درست روزانہ ہدف درج کریں۔");
        const already=hasContinuation(existing),start=addDays(existing.endDate,1),today=readingDay();
        const effectiveDay=today<start?start:today;
