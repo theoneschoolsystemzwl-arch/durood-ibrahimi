@@ -2,7 +2,7 @@
 // group accounting atomic and closed when group is inactive.
 const fs=require("node:fs");
 const {initializeTestEnvironment,assertSucceeds,assertFails}=require("@firebase/rules-unit-testing");
-const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDoc,runTransaction,serverTimestamp,increment,Bytes}=require("firebase/firestore");
+const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDoc,runTransaction,serverTimestamp,increment,Bytes,deleteField}=require("firebase/firestore");
 (async()=>{
  const env=await initializeTestEnvironment({projectId:"demo-durood",
    firestore:{rules:fs.readFileSync("firestore.rules","utf8")}});
@@ -628,6 +628,21 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
      savedDates.continuePeriods[0].endDate!=="2026-12-30"||
      savedDates.startDate!=="2026-11-01"||savedDates.endDate!=="2026-11-14")
     throw Error("Corrected last period dates were not saved or original dates changed");
+  // Cancel W1 continuation without altering the original plan or reading ledger.
+  const beforeCancel=(await getDoc(nextW)).data();
+  await assertSucceeds(updateDoc(nextW,{
+    continuePeriods:deleteField(),continueStartDate:deleteField(),
+    continueDailyGoal:deleteField(),continueBaseTotal:deleteField(),
+    continueGoalHistory:deleteField(),updatedAt:serverTimestamp()
+  }));
+  const afterCancel=(await getDoc(nextW)).data();
+  if(afterCancel.continuePeriods!==undefined||afterCancel.continueStartDate!==undefined||
+     afterCancel.continueDailyGoal!==undefined||afterCancel.continueBaseTotal!==undefined||
+     afterCancel.continueGoalHistory!==undefined||afterCancel.total!==beforeCancel.total||
+     afterCancel.today!==beforeCancel.today||afterCancel.goal!==beforeCancel.goal||
+     afterCancel.startDate!==beforeCancel.startDate||afterCancel.endDate!==beforeCancel.endDate||
+     afterCancel.wNumber!==beforeCancel.wNumber||JSON.stringify(afterCancel.dailyLedger)!==JSON.stringify(beforeCancel.dailyLedger))
+    throw Error("W1 extension cancellation changed original plan, identity, or reading history");
   // An expired fixed plan remains locked until its member explicitly
   // opts into a new daily goal. Original fixed dates, counts and W-number
   // remain immutable across the opt-in and future days.
