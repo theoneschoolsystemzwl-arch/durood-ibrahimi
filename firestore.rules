@@ -2119,6 +2119,24 @@ service cloud.firestore {
         d.continueDailyGoal is int && d.continueDailyGoal>=1 && d.continueDailyGoal<=1000000000 &&
         validWzContinuingEdit(d,changed);
     }
+    // W-1 extension cancellation only removes continuation metadata.
+    // The original fixed plan and every reading total/date remain immutable.
+    function validWzFastW1Cancel(uid) {
+      let d=request.resource.data;
+      let changed=d.diff(resource.data).affectedKeys();
+      let fields=['continuePeriods','continueStartDate','continueDailyGoal',
+                  'continueBaseTotal','continueGoalHistory'];
+      return resource.data.get('wNumber',0)==1 && resource.data.kind=='fixed' &&
+        changed.hasAny(fields) &&
+        changed.hasOnly(['continuePeriods','continueStartDate','continueDailyGoal',
+                         'continueBaseTotal','continueGoalHistory','updatedAt']) &&
+        resource.data.keys().hasAny(fields) && !d.keys().hasAny(fields) &&
+        self(uid) && currentMember() && d.uid==uid &&
+        d.updatedAt==request.time &&
+        d.total==resource.data.total && d.today==resource.data.today &&
+        d.goal==resource.data.goal && d.startDate==resource.data.startDate &&
+        d.endDate==resource.data.endDate;
+    }
     // Minimal W2-only plan edit: no ledger, goal, count or content validation.
     // The affected-key allowlist keeps this path cheap under the 1,000-expression cap.
     function validWzFastW2Plan(uid) {
@@ -2322,9 +2340,14 @@ service cloud.firestore {
         resource.data.kind == 'fixed' &&
         request.resource.data.diff(resource.data).affectedKeys().hasAny(['title','durationDays','endDate']) ?
         validWzFastW2Plan(uid) :
-        (validWzFastCount(uid) || validWzFastPeriod(uid) || validWzFastLegacyGoal(uid) ||
-         (validWzPrivate(uid) &&
-          (validWzPrivateChange() || wzLegacySerialAssignment(uid,wazifaId))));
+        (resource.data.get('wNumber',0) == 1 &&
+         request.resource.data.diff(resource.data).affectedKeys().hasAny([
+           'continuePeriods','continueStartDate','continueDailyGoal',
+           'continueBaseTotal','continueGoalHistory'
+         ]) ? validWzFastW1Cancel(uid) :
+         (validWzFastCount(uid) || validWzFastPeriod(uid) || validWzFastLegacyGoal(uid) ||
+          (validWzPrivate(uid) &&
+           (validWzPrivateChange() || wzLegacySerialAssignment(uid,wazifaId)))));
       allow delete: if self(uid) && currentMember();
     }
 
