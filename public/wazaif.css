@@ -656,3 +656,8 @@
   #wazifa-form button[data-wazifa-action="save-arabic-only"],
   .wz-modal-actions > button[type="submit"]{transition:none}
 }
+
+/* Completed personal wazifas: bold illuminated status label. */
+.wz-state.wz-completed{display:inline-flex;align-items:center;gap:5px;color:#ffe68a!important;font-weight:900!important;text-shadow:0 0 5px #ffd54a,0 0 11px #ffb300,0 0 18px #ff8f00;letter-spacing:.01em;border:1px solid #e9b949;background:linear-gradient(135deg,#49360b,#76520b);border-radius:999px;padding:3px 10px;box-shadow:0 0 7px #ffc10788,inset 0 0 7px #ffdf6b44;}
+.wz-complete-led{display:inline-block;width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#ffe36e;box-shadow:0 0 5px #ffe36e,0 0 11px #ffb300,0 0 17px #ff9800;animation:wzCompleteGlow 1.4s ease-in-out infinite alternate;}
+@keyframes wzCompleteGlow{from{opacity:.72;filter:brightness(.9)}to{opacity:1;filter:brightness(1.45)}}
