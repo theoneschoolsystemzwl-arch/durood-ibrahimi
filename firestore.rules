@@ -2108,19 +2108,18 @@ service cloud.firestore {
     function validWzDailyPeriodAppend(uid,d,changed) {
       let before=resource.data.get('continuePeriods',[]);
       let after=d.get('continuePeriods',[]);
-      let latest=after[before.size()];
+      let latest=after[after.size()-1];
       return self(uid) && currentMember() && d.uid==uid &&
         changed.hasOnly(['continuePeriods','updatedAt']) &&
         d.updatedAt==request.time &&
         resource.data.kind=='fixed' && d.kind=='fixed' &&
         before is list && after is list &&
         after.size()==before.size()+1 && after.size()<=50 &&
-        (before.size()==0 || after[0:before.size()]==before) &&
-        latest is map && latest.mode=='daily' &&
-        latest.startDate is string && latest.endDate is string &&
-        latest.endDate=='' && latest.durationDays is int &&
-        latest.durationDays==0 && latest.goal is int &&
-        latest.goal>=1 && latest.goal<=1000000000;
+        latest is map && latest.get('mode','')=='daily' &&
+        latest.get('endDate','x')=='' &&
+        latest.get('durationDays',-1)==0 &&
+        latest.get('goal',0) is int &&
+        latest.get('goal',0)>=1 && latest.get('goal',0)<=1000000000;
     }
     // A continuation-only patch leaves all previously validated private data
     // intact. Validate the changed list directly rather than rechecking the
