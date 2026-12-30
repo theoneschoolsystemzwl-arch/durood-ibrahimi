@@ -2158,7 +2158,7 @@ service cloud.firestore {
       return changed.hasAny(['durationDays']) &&
         changed.hasOnly(['durationDays','updatedAt']) &&
         self(uid) && currentMember() && d.uid==uid &&
-        resource.data.get('wNumber',0)==1 && resource.data.kind=='fixed' &&
+        resource.data.get('wNumber',0)==1 &&
         d.durationDays is int && d.durationDays>=1 && d.durationDays<=3650 &&
         d.updatedAt==request.time;
     }
