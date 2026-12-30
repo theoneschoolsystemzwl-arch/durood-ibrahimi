@@ -102,8 +102,8 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
     tx.set(phraseSeq,{next:1,lastNumber:1,lastItemId:phraseItem.id,updatedAt:serverTimestamp()});
   }));
   const savedFive=(await getDoc(phraseItem)).data();
-  if(savedFive.extraPhrases?.length!==4||savedFive.kind!=="daily")
-    throw Error("Five-passage daily Wazifa did not preserve all Arabic passages");
+  if(savedFive.extraPhrases?.length!==11||savedFive.kind!=="daily")
+    throw Error("Twelve-passage daily Wazifa did not preserve all Arabic passages");
   // New fixed Wazifa creation includes the explicitly supported W2 layout version.
   const fixedCreate=doc(member,"memberWazaif",memberUid,"items","NewFixedWazifa001");
   console.log("W2_RULE_TEST_SEED_FIXTURE");
