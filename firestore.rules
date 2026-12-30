@@ -2169,15 +2169,21 @@ service cloud.firestore {
         d.total==resource.data.total && d.today==resource.data.today &&
         d.startDate==resource.data.startDate && d.endDate==resource.data.endDate &&
         d.goal==resource.data.goal;
-      // Full Quranic Arabic text can contain 25,000 words. Validate its byte
-      // ceiling directly here instead of invoking the expensive split-count path.
-      let arabicEdit=changed.hasAny(['arabic']) &&
-        changed.hasOnly(['arabic','updatedAt']) &&
-        d.arabic is string && d.arabic.size()>=1 &&
-        d.arabic.size()<=150000 && d.arabic.toUtf8().size()<=600000;
+      // Bounded text-only edits avoid revalidating the full legacy document.
+      let textEdit=changed.hasAny(['title','arabic','instructions','purpose']) &&
+        changed.hasOnly(['title','arabic','instructions','purpose','updatedAt']) &&
+        (!changed.hasAny(['title']) ||
+          (d.title is string && d.title.size()>=1 && d.title.size()<=80)) &&
+        (!changed.hasAny(['arabic']) ||
+          (d.arabic is string && d.arabic.size()>=1 &&
+           d.arabic.size()<=150000 && d.arabic.toUtf8().size()<=600000)) &&
+        (!changed.hasAny(['instructions']) ||
+          (d.instructions is string && d.instructions.size()<=1200)) &&
+        (!changed.hasAny(['purpose']) ||
+          (d.purpose is string && d.purpose.size()<=1200));
       return self(uid) && currentMember() && d.uid==uid &&
         resource.data.get('wNumber',0)==1 && d.updatedAt==request.time &&
-        (durationEdit || arabicEdit || (resource.data.kind=='fixed' && cancelEdit));
+        (durationEdit || textEdit || (resource.data.kind=='fixed' && cancelEdit));
     }
     // Every allocation increments the event counter. The displayed W number
     // may reuse the lowest vacant slot; concurrent writes still serialize.
