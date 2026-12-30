@@ -2513,7 +2513,10 @@ async function saveForm(form){
        const next=[{arabic,goal:Number(kind==="daily"?data.get("dailyGoal"):data.get("goal"))},...phrases];
        if(saved>0&&(kind!==existing.kind||next.length<old.length))throw Error("محفوظ گنتی کے ساتھ سابقہ عبارت حذف یا وظیفے کی قسم تبدیل نہیں ہو سکتی؛ عبارت اور ہدف کی اصلاح کر سکتے ہیں۔");
       }
-     if(existing&&existing.kind==="fixed"&&kind==="daily"&&(legacyContinuation(existing)||fixedExpired(existing))){
+     if(existing&&isWazifaTwo(existing)){
+       // W2 was saved by the dedicated title/plan handler above; do not run
+       // generic edit persistence afterwards.
+     }else if(existing&&existing.kind==="fixed"&&kind==="daily"&&(legacyContinuation(existing)||fixedExpired(existing)){
        if(!valid(dailyGoal))throw Error("درست روزانہ ہدف درج کریں۔");
        const already=hasContinuation(existing),start=addDays(existing.endDate,1),today=readingDay();
        const effectiveDay=today<start?start:today;
