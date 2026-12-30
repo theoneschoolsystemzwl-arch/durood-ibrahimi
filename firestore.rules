@@ -2109,7 +2109,6 @@ service cloud.firestore {
       let before=resource.data.get('continuePeriods',[]);
       let after=d.get('continuePeriods',[]);
       let latest=after[after.size()-1];
-      let lastEnd=before.size()==0 ? resource.data.endDate : before[before.size()-1].endDate;
       return changed.hasOnly(['continuePeriods','updatedAt']) &&
         d.updatedAt==request.time &&
         resource.data.kind=='fixed' && d.kind=='fixed' &&
@@ -2117,7 +2116,7 @@ service cloud.firestore {
         after.size()==before.size()+1 && after.size()<=50 &&
         (before.size()==0 || after[0:before.size()]==before) &&
         latest is map && latest.mode=='daily' &&
-        wzDate(latest.startDate) && latest.startDate>lastEnd &&
+        latest.startDate is string && latest.startDate>resource.data.endDate &&
         latest.endDate=='' && latest.durationDays==0 &&
         latest.goal is int && latest.goal>=1 && latest.goal<=1000000000;
     }
