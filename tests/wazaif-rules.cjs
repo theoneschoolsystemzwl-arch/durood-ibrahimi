@@ -112,6 +112,10 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
   console.log("W2_RULE_TEST_MINIMAL_DURATION_PATCH");
   // Only the duration, end date and server timestamp can change on W2.
   await assertSucceeds(updateDoc(fixedCreate,{endDate:"2027-01-04",durationDays:43,updatedAt:serverTimestamp()}));
+  // A completed W2 can be renamed without changing its dates or plan.
+  await assertSucceeds(updateDoc(fixedCreate,{title:"آیت الکرسی مکمل",updatedAt:serverTimestamp()}));
+  if((await getDoc(fixedCreate)).data().title!=="آیت الکرسی مکمل")
+    throw Error("W2 title-only rename was not saved");
   await assertFails(updateDoc(fixedCreate,{startDate:"2026-11-24",endDate:"2027-01-05",durationDays:44,updatedAt:serverTimestamp()}));
   await assertFails(updateDoc(fixedCreate,{dailyLedger:{},endDate:"2027-01-05",durationDays:44,updatedAt:serverTimestamp()}));
   await assertFails(updateDoc(fixedCreate,{fixedLayoutVersion:3,updatedAt:serverTimestamp()}));
