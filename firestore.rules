@@ -2150,27 +2150,16 @@ service cloud.firestore {
            d.endDate>resource.data.endDate)) &&
         d.updatedAt==request.time;
     }
-    // Minimal W-1 duration edit. The narrow changed-key check avoids
-    // revalidating large daily ledgers on a plan-only update.
-    function validWzFastW1Duration(uid) {
+    // Compact W-1-only plan edit or extension cancellation. Keeping both
+    // patches in one predicate limits expression cost for large legacy records.
+    function validWzFastW1Edit(uid) {
       let d=request.resource.data;
       let changed=d.diff(resource.data).affectedKeys();
-      return changed.hasAny(['durationDays']) &&
+      let durationEdit=changed.hasAny(['durationDays']) &&
         changed.hasOnly(['durationDays','updatedAt']) &&
-        self(uid) && currentMember() && d.uid==uid &&
-        resource.data.get('wNumber',0)==1 &&
-        d.durationDays is int && d.durationDays>=1 && d.durationDays<=3650 &&
-        d.updatedAt==request.time;
-    }
-    // W1 extension cancellation removes only continuation metadata. Counts,
-    // dates, identity, and all saved reading history remain unchanged.
-    function validWzFastCancelW1(uid) {
-      let d=request.resource.data;
-      let changed=d.diff(resource.data).affectedKeys();
-      return self(uid) && currentMember() && d.uid==uid &&
-        resource.data.get('wNumber',0)==1 && resource.data.kind=='fixed' &&
-        changed.hasAny(['continuePeriods','continueStartDate','continueDailyGoal',
-                        'continueBaseTotal','continueGoalHistory']) &&
+        d.durationDays is int && d.durationDays>=1 && d.durationDays<=3650;
+      let cancelEdit=changed.hasAny(['continuePeriods','continueStartDate','continueDailyGoal',
+                                     'continueBaseTotal','continueGoalHistory']) &&
         changed.hasOnly(['continuePeriods','continueStartDate','continueDailyGoal',
                          'continueBaseTotal','continueGoalHistory','updatedAt']) &&
         resource.data.keys().hasAny(['continuePeriods','continueStartDate',
@@ -2179,7 +2168,10 @@ service cloud.firestore {
                           'continueBaseTotal','continueGoalHistory']) &&
         d.total==resource.data.total && d.today==resource.data.today &&
         d.startDate==resource.data.startDate && d.endDate==resource.data.endDate &&
-        d.goal==resource.data.goal && d.updatedAt==request.time;
+        d.goal==resource.data.goal;
+      return self(uid) && currentMember() && d.uid==uid &&
+        resource.data.get('wNumber',0)==1 && d.updatedAt==request.time &&
+        (durationEdit || (resource.data.kind=='fixed' && cancelEdit));
     }
     // Every allocation increments the event counter. The displayed W number
     // may reuse the lowest vacant slot; concurrent writes still serialize.
@@ -2364,7 +2356,7 @@ service cloud.firestore {
       allow update: if resource.data.get('wNumber',0) == 2 ?
         (validWzFastW2Plan(uid) || validWzFastCount(uid)) :
         (validWzFastCount(uid) || validWzFastPeriod(uid) || validWzFastLegacyGoal(uid) ||
-         validWzFastW1Duration(uid) || validWzFastCancelW1(uid) ||
+         validWzFastW1Edit(uid) ||
          (validWzPrivate(uid) &&
           (validWzPrivateChange() || wzLegacySerialAssignment(uid,wazifaId))));
       allow delete: if self(uid) && currentMember();
