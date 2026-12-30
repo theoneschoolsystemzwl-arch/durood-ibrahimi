@@ -2105,11 +2105,12 @@ service cloud.firestore {
            validWzOldCount(d,changes,amount));
     }
     // A compact validator for appending a daily continuation to W-1.
-    function validWzDailyPeriodAppend(d,changed) {
+    function validWzDailyPeriodAppend(uid,d,changed) {
       let before=resource.data.get('continuePeriods',[]);
       let after=d.get('continuePeriods',[]);
       let latest=after[after.size()-1];
-      return changed.hasOnly(['continuePeriods','updatedAt']) &&
+      return self(uid) && currentMember() && d.uid==uid &&
+        changed.hasOnly(['continuePeriods','updatedAt']) &&
         d.updatedAt==request.time &&
         resource.data.kind=='fixed' && d.kind=='fixed' &&
         before is list && after is list &&
@@ -2219,8 +2220,14 @@ service cloud.firestore {
     // Dispatch W-1 updates to exactly one narrow validator. This prevents
     // unrelated validators from consuming the expression budget on large ledgers.
     function validWzFastW1Update(uid) {
-      let changed=request.resource.data.diff(resource.data).affectedKeys();
-      return changed.hasAny(['continuePeriods']) ? validWzFastPeriod(uid) :
+      let d=request.resource.data;
+      let changed=d.diff(resource.data).affectedKeys();
+      let before=resource.data.get('continuePeriods',[]);
+      let after=d.get('continuePeriods',[]);
+      return changed.hasAny(['continuePeriods']) ?
+        (after is list && before is list && after.size()==before.size()+1 &&
+         after[after.size()-1].mode=='daily' ?
+           validWzDailyPeriodAppend(uid,d,changed) : validWzFastPeriod(uid)) :
         (changed.hasAny(['total','today']) ? validWzFastCount(uid) :
          (changed.hasAny(['continueDailyGoal','continueGoalHistory']) ? validWzFastLegacyGoal(uid) :
           (validWzFastW1Edit(uid) ||
