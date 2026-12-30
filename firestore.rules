@@ -2160,6 +2160,17 @@ service cloud.firestore {
         d.durationDays is int && d.durationDays>=1 && d.durationDays<=3650;
       let dateEdit=changed.hasAny(['startDate']) &&
         changed.hasOnly(['startDate','updatedAt']) && wzDate(d.startDate);
+      let planEdit=changed.hasAny(['kind','goal','startDate','endDate']) &&
+        changed.hasOnly(['kind','goal','startDate','endDate','durationDays','updatedAt']) &&
+        d.kind in ['daily','fixed','open'] &&
+        d.goal is int && d.goal>=1 && d.goal<=1000000000 &&
+        wzDate(d.startDate) && d.endDate is string &&
+        (d.kind=='fixed' ? (wzDate(d.endDate) && d.endDate>=d.startDate) : d.endDate=='') &&
+        (!('durationDays' in d) || (d.durationDays is int && d.durationDays>=0 && d.durationDays<=3650)) &&
+        (!resource.data.keys().hasAny(['continueStartDate','continuePeriods']) ||
+          (d.kind==resource.data.kind && d.goal==resource.data.goal &&
+           d.startDate==resource.data.startDate && d.endDate==resource.data.endDate &&
+           d.get('durationDays',0)==resource.data.get('durationDays',0)));
       let cancelEdit=changed.hasAny(['continuePeriods','continueStartDate','continueDailyGoal',
                                      'continueBaseTotal','continueGoalHistory']) &&
         changed.hasOnly(['continuePeriods','continueStartDate','continueDailyGoal',
@@ -2185,7 +2196,7 @@ service cloud.firestore {
           (d.purpose is string && d.purpose.size()<=1200));
       return self(uid) && currentMember() && d.uid==uid &&
         resource.data.get('wNumber',0)==1 && d.updatedAt==request.time &&
-        (durationEdit || dateEdit || textEdit || (resource.data.kind=='fixed' && cancelEdit));
+        (durationEdit || dateEdit || planEdit || textEdit || (resource.data.kind=='fixed' && cancelEdit));
     }
     // Every allocation increments the event counter. The displayed W number
     // may reuse the lowest vacant slot; concurrent writes still serialize.
