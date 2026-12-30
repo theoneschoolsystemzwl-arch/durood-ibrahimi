@@ -2518,7 +2518,7 @@ async function saveForm(form){
        await updateDoc(doc(db,"memberWazaif",uid,"items",state.editId),{
          title,arabic,instructions:common.instructions,purpose:common.purpose,updatedAt:serverTimestamp()
        });
-     }else if(state.editId&&Number(existing?.wNumber)===2){
+     }else if(state.editId&&isWazifaTwo(existing)){
        // W2 permits a title-only rename after completion, or a duration extension.
        // The saved text, start date, goals, counters and reading history stay protected.
        if(kind!=="fixed"||startDate!==existing.startDate||
