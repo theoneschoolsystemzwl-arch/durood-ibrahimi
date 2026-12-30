@@ -2109,10 +2109,9 @@ service cloud.firestore {
       let before=resource.data.get('continuePeriods',[]);
       let after=d.get('continuePeriods',[]);
       let latest=after[after.size()-1];
-      return self(uid) && currentMember() && d.uid==uid &&
-        changed.hasOnly(['continuePeriods','updatedAt']) &&
-        d.updatedAt==request.time &&
-        resource.data.kind=='fixed' && d.kind=='fixed' &&
+      // Parent validWzFastPeriod already checks identity, changed keys,
+      // timestamp and list growth. Keep this helper focused on daily-period shape.
+      return resource.data.kind=='fixed' && d.kind=='fixed' &&
         before is list && after is list &&
         after.size()==before.size()+1 && after.size()<=50 &&
         latest is map && latest.get('mode','')=='daily' &&
@@ -2175,6 +2174,9 @@ service cloud.firestore {
     function validWzFastW1Edit(uid) {
       let d=request.resource.data;
       let changed=d.diff(resource.data).affectedKeys();
+      let titleEdit=changed.hasAny(['title']) &&
+        changed.hasOnly(['title','updatedAt']) &&
+        d.title is string && d.title.size()>=1 && d.title.size()<=120;
       let durationEdit=changed.hasAny(['durationDays']) &&
         changed.hasOnly(['durationDays','updatedAt']) &&
         d.durationDays is int && d.durationDays>=1 && d.durationDays<=3650;
@@ -2216,7 +2218,8 @@ service cloud.firestore {
           (d.purpose is string && d.purpose.size()<=1200));
       return self(uid) && currentMember() && d.uid==uid &&
         resource.data.get('wNumber',0)==1 && d.updatedAt==request.time &&
-        (durationEdit || dateEdit || planEdit || textEdit || (resource.data.kind=='fixed' && cancelEdit));
+        (titleEdit || durationEdit || dateEdit || planEdit || textEdit ||
+         (resource.data.kind=='fixed' && cancelEdit));
     }
     // Dispatch W-1 updates to exactly one narrow validator. This prevents
     // unrelated validators from consuming the expression budget on large ledgers.
