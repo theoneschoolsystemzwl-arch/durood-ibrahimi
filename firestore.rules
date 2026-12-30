@@ -2115,10 +2115,12 @@ service cloud.firestore {
         resource.data.kind=='fixed' && d.kind=='fixed' &&
         before is list && after is list &&
         after.size()==before.size()+1 && after.size()<=50 &&
-        (before.size()==0 ? true : after[0:before.size()]==before) &&
-        latest is map && latest.mode=='daily' &&
-        latest.startDate is string && latest.startDate>resource.data.endDate &&
-        latest.endDate=='' && latest.durationDays==0 &&
+        (before.size()==0 || after[0:before.size()]==before) &&
+        latest is map &&
+        latest.keys().hasAll(['mode','startDate','endDate','durationDays','goal']) &&
+        latest.mode=='daily' &&
+        wzDate(latest.startDate) && latest.startDate>resource.data.endDate &&
+        latest.endDate=='' && latest.durationDays is int && latest.durationDays==0 &&
         latest.goal is int && latest.goal>=1 && latest.goal<=1000000000;
     }
     // A continuation-only patch leaves all previously validated private data
@@ -2136,7 +2138,7 @@ service cloud.firestore {
         before is list && after is list &&
         (after.size()==before.size()+1 ?
           (after[after.size()-1].mode=='daily' ?
-            validWzDailyPeriodAppend(d,changed) : validWzPeriodAppend(d,changed)) :
+            validWzDailyPeriodAppend(uid,d,changed) : validWzPeriodAppend(d,changed)) :
           validWzPeriodRevision(d,changed));
     }
     // A legacy continuation's goal-only revision preserves all other fields.
