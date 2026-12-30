@@ -497,10 +497,12 @@ const {doc,collection,query,where,limit,getDoc,getDocs,setDoc,updateDoc,deleteDo
   // Repro: W-1 originally ended 14 Nov. Saving a DAILY continuation
   // beginning 15 Nov must not be blocked by Firestore rules.
   console.log("W1_RULE_TEST_CONTINUATION_REPRO");
+  console.log("W1_RULE_TEST_CONTINUATION_BASE_PLAN");
   await assertSucceeds(updateDoc(nextW,{
     kind:"fixed",goal:1400,startDate:"2026-11-01",endDate:"2026-11-14",
     durationDays:14,updatedAt:serverTimestamp()
   }));
+  console.log("W1_RULE_TEST_CONTINUATION_APPEND");
   await assertSucceeds(updateDoc(nextW,{
     continuePeriods:[{mode:"daily",startDate:"2026-11-15",endDate:"",durationDays:0,goal:100}],
     updatedAt:serverTimestamp()
