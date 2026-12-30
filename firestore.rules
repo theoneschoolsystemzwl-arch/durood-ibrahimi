@@ -2361,8 +2361,8 @@ service cloud.firestore {
       // W1/W8 retain their existing update paths.
       allow update: if resource.data.get('wNumber',0) == 2 ?
         (validWzFastW2Plan(uid) || validWzFastCount(uid)) :
-        (validWzFastCount(uid) || validWzFastPeriod(uid) || validWzFastLegacyGoal(uid) ||
-         validWzFastW1Edit(uid) ||
+        (validWzFastW1Edit(uid) || validWzFastCount(uid) || validWzFastPeriod(uid) ||
+         validWzFastLegacyGoal(uid) ||
          (validWzPrivate(uid) &&
           (validWzPrivateChange() || wzLegacySerialAssignment(uid,wazifaId))));
       allow delete: if self(uid) && currentMember();
