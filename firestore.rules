@@ -2158,6 +2158,8 @@ service cloud.firestore {
       let durationEdit=changed.hasAny(['durationDays']) &&
         changed.hasOnly(['durationDays','updatedAt']) &&
         d.durationDays is int && d.durationDays>=1 && d.durationDays<=3650;
+      let dateEdit=changed.hasAny(['startDate']) &&
+        changed.hasOnly(['startDate','updatedAt']) && wzDate(d.startDate);
       let cancelEdit=changed.hasAny(['continuePeriods','continueStartDate','continueDailyGoal',
                                      'continueBaseTotal','continueGoalHistory']) &&
         changed.hasOnly(['continuePeriods','continueStartDate','continueDailyGoal',
@@ -2183,7 +2185,7 @@ service cloud.firestore {
           (d.purpose is string && d.purpose.size()<=1200));
       return self(uid) && currentMember() && d.uid==uid &&
         resource.data.get('wNumber',0)==1 && d.updatedAt==request.time &&
-        (durationEdit || textEdit || (resource.data.kind=='fixed' && cancelEdit));
+        (durationEdit || dateEdit || textEdit || (resource.data.kind=='fixed' && cancelEdit));
     }
     // Every allocation increments the event counter. The displayed W number
     // may reuse the lowest vacant slot; concurrent writes still serialize.
